@@ -444,7 +444,11 @@ SCREEN_MARGIN = 8        # minimum gap from screen edge
 TASKBAR_GAP   = 50       # keep dialogs clear of the taskbar
 
 # ─── Logging ────────────────────────────────────────
-LOG_FILE = os.path.join(DIR, 'widget.log')
+# A bench writes to a log of its own: sharing widget.log, of which only the
+# last 200 lines are kept, it pushed the installed widget's history out during
+# a test of the real one (2026-11-17).
+LOG_FILE = os.path.join(DIR, 'widget-dev.log' if os.environ.get('CLAUDE_USAGE_DEV') == '1'
+                        else 'widget.log')
 CRASH_LOG_FILE = os.path.join(DIR, 'crash.log')
 MAX_LOG_LINES = 200
 MAX_CRASH_LOG_BYTES = 256 * 1024  # 256 KB cap; older entries are dropped.
@@ -822,9 +826,29 @@ LANG = {
         'acct_cc_dead_how': 'Sign in to Claude Code with this account: the widget brings the saved login up to date by itself.',
         'acct_switch_here': 'Switch to this account',
         'acct_save_login': 'Save this login',
-        'acct_key_why': 'Lets the widget read this account while Claude Code is signed in as another one.',
+        'acct_key_why': 'Lets the widget update this account as often as you set, and read it while Claude Code is signed in as another one.',
         'acct_advanced': 'Advanced options',
         'acct_read_with': 'Read the data with',
+        'key_expired_via_login': 'Session key expired: the numbers come through the Claude Code login, at most every 2 minutes, until you renew it.',
+        'key_failing_via_login': 'The session key is not answering: the numbers come through the Claude Code login, at most every 2 minutes.',
+        'acct_key_freq': 'Updates as often as you set: claude.ai sets no limit.',
+        'acct_cc_freq': "At most every 2 minutes: a limit of Anthropic's server, shared with Claude Code.",
+        'acct_pref_hint': 'Automatic: the session key when there is one, otherwise the Claude Code login.',
+        'key_state_expired': 'Expired',
+        'key_state_failing': 'Not answering',
+        'dlg_interval_accounts': 'How each account is updated:',
+        'dlg_interval_row_key': '{name}: every {every}, session key',
+        'dlg_interval_row_cc': '{name}: every {every}, Claude Code login (server limit)',
+        'dlg_interval_row_none': '{name}: no way to read it yet',
+        'dlg_interval_login_nokey': "{name} is read through the Claude Code login, and Anthropic's server does not allow it more often than every 2 minutes. Add its session key to update it more often.",
+        'dlg_interval_login_pref': "{name} is set to be read through the Claude Code login, and Anthropic's server does not allow it more often than every 2 minutes. Choose Automatic on its page to use its session key.",
+        'dlg_interval_login_trouble': "{name} is read through the Claude Code login because its session key is not working, and Anthropic's server does not allow it more often than every 2 minutes. Renew the key to update it more often.",
+        'dlg_interval_add_key': 'Add session key',
+        'dlg_interval_renew_key': 'Renew session key',
+        'dlg_interval_open_page': 'Open its page',
+        'every_s': '{n} s',
+        'every_min': '{n} min',
+        'every_min_s': '{m} min {s} s',
         'acct_saved_login': 'Saved login valid until {when}',
         'acct_saved_copy': 'saved {when}',
         'acct_refresh_copy': 'Update the saved login',
@@ -1096,9 +1120,29 @@ LANG = {
         'acct_cc_dead_how': 'Accedi a Claude Code con questo account: il widget rimette in pari da solo l’accesso salvato.',
         'acct_switch_here': 'Passa a questo account',
         'acct_save_login': 'Salva questo accesso',
-        'acct_key_why': 'Permette di leggere questo account mentre Claude Code è autenticato con un altro.',
+        'acct_key_why': 'Permette di aggiornare questo account alla frequenza impostata, e di leggerlo mentre Claude Code è autenticato con un altro.',
         'acct_advanced': 'Opzioni avanzate',
         'acct_read_with': 'Leggi i dati con',
+        'key_expired_via_login': 'Session key scaduta: i numeri arrivano dal login di Claude Code, al massimo ogni 2 minuti, finché non la rinnovi.',
+        'key_failing_via_login': 'La session key non risponde: i numeri arrivano dal login di Claude Code, al massimo ogni 2 minuti.',
+        'acct_key_freq': 'Aggiorna alla frequenza impostata: claude.ai non pone limiti.',
+        'acct_cc_freq': 'Al massimo ogni 2 minuti: un limite del server di Anthropic, condiviso con Claude Code.',
+        'acct_pref_hint': "Automatico: la session key se c'è, altrimenti il login di Claude Code.",
+        'key_state_expired': 'Scaduta',
+        'key_state_failing': 'Non risponde',
+        'dlg_interval_accounts': 'Come si aggiorna ogni account:',
+        'dlg_interval_row_key': '{name}: ogni {every}, session key',
+        'dlg_interval_row_cc': '{name}: ogni {every}, login di Claude Code (limite del server)',
+        'dlg_interval_row_none': '{name}: ancora nessun modo per leggerlo',
+        'dlg_interval_login_nokey': '{name} si legge dal login di Claude Code, e il server di Anthropic non permette di aggiornarlo più spesso di ogni 2 minuti. Aggiungi la sua session key per aggiornarlo più spesso.',
+        'dlg_interval_login_pref': '{name} è impostato per leggersi dal login di Claude Code, e il server di Anthropic non permette di aggiornarlo più spesso di ogni 2 minuti. Scegli Automatico nella sua pagina per usare la session key.',
+        'dlg_interval_login_trouble': '{name} si legge dal login di Claude Code perché la sua session key non funziona, e il server di Anthropic non permette di aggiornarlo più spesso di ogni 2 minuti. Rinnova la chiave per aggiornarlo più spesso.',
+        'dlg_interval_add_key': 'Aggiungi la session key',
+        'dlg_interval_renew_key': 'Rinnova la session key',
+        'dlg_interval_open_page': 'Apri la sua pagina',
+        'every_s': '{n} s',
+        'every_min': '{n} min',
+        'every_min_s': '{m} min {s} s',
         'acct_saved_login': 'Accesso salvato valido fino al {when}',
         'acct_saved_copy': 'salvato il {when}',
         'acct_refresh_copy': 'Aggiorna l’accesso salvato',
@@ -1384,9 +1428,29 @@ LANG = {
         'acct_cc_dead_how': 'このアカウントで Claude Code にサインインしてください。保存済みのログインはウィジェットが自動で更新します。',
         'acct_switch_here': 'このアカウントに切り替え',
         'acct_save_login': 'このログインを保存',
-        'acct_key_why': 'Claude Code が別のアカウントでサインインしている間も、このアカウントを読み取れます。',
+        'acct_key_why': '設定した間隔でこのアカウントを更新でき、Claude Code が別のアカウントでサインインしている間も読み取れます。',
         'acct_advanced': '詳細設定',
         'acct_read_with': 'データの取得方法',
+        'key_expired_via_login': 'セッションキーの期限が切れています。更新するまで、数値は Claude Code のログインから最短2分ごとに取得します。',
+        'key_failing_via_login': 'セッションキーが応答しません。数値は Claude Code のログインから最短2分ごとに取得します。',
+        'acct_key_freq': '設定した間隔で更新します。claude.ai 側の制限はありません。',
+        'acct_cc_freq': '最短2分ごと：Anthropic のサーバーによる制限で、Claude Code と共有されています。',
+        'acct_pref_hint': '自動：セッションキーがあればそれを、なければ Claude Code のログインを使います。',
+        'key_state_expired': '期限切れ',
+        'key_state_failing': '応答なし',
+        'dlg_interval_accounts': '各アカウントの更新:',
+        'dlg_interval_row_key': '{name}：{every}ごと（セッションキー）',
+        'dlg_interval_row_cc': '{name}：{every}ごと（Claude Code ログイン、サーバーの制限）',
+        'dlg_interval_row_none': '{name}：まだ取得方法がありません',
+        'dlg_interval_login_nokey': '{name} は Claude Code のログインで取得しており、Anthropic のサーバーにより2分より短い間隔では更新できません。より頻繁に更新するには、セッションキーを追加してください。',
+        'dlg_interval_login_pref': '{name} は Claude Code のログインで取得する設定で、Anthropic のサーバーにより2分より短い間隔では更新できません。セッションキーを使うには、そのページで「自動」を選んでください。',
+        'dlg_interval_login_trouble': '{name} はセッションキーが機能していないため Claude Code のログインで取得しており、Anthropic のサーバーにより2分より短い間隔では更新できません。より頻繁に更新するには、キーを更新してください。',
+        'dlg_interval_add_key': 'セッションキーを追加',
+        'dlg_interval_renew_key': 'セッションキーを更新',
+        'dlg_interval_open_page': 'ページを開く',
+        'every_s': '{n}秒',
+        'every_min': '{n}分',
+        'every_min_s': '{m}分{s}秒',
         'acct_saved_login': '保存済みログインの有効期限: {when}',
         'acct_saved_copy': '{when} に保存',
         'acct_refresh_copy': '保存済みのログインを更新',
@@ -2514,15 +2578,21 @@ def elide(text, font, limit):
 def account_methods(acc):
     """Which ways in this account has, best first.
 
-    On auto the Claude Code login comes first, because it renews itself for as
-    long as the CLI is used, while a session key has to be pasted again by hand
-    every few weeks. An explicit preference moves its own method to the front.
+    On auto the session key comes first. claude.ai sets no limit on how often
+    it is read, while the endpoint the Claude Code login reads is shared with
+    Claude Code itself and gives about one reading every few minutes once a
+    short burst is spent, with blocks of an hour (measured on 2026-11-17). The
+    login is the way back when there is no key or it stops working. It used
+    to come first, because it renews itself while a session key has to be
+    pasted again every few weeks, and the bar was then refreshed every three
+    minutes whatever the interval. An explicit preference moves its own
+    method to the front.
     """
     out = []
-    if acc.get('cc_linked'):
-        out.append(AUTH_CC)
     if str(acc.get('session_key') or '').startswith(SESSION_KEY_PREFIX):
         out.append(AUTH_KEY)
+    if acc.get('cc_linked'):
+        out.append(AUTH_CC)
     pref = acc.get('auth_pref', AUTH_AUTO)
     if pref in out:
         out.remove(pref)
@@ -2935,6 +3005,15 @@ def render_markdown_into(text_widget, markdown_str, *, base_font, fg, header_fg)
 
 
 _PILL_IMAGE_CACHE = {}
+
+
+def _every_text(secs):
+    """A refresh interval in words: '30 s', '2 min', '1 min 30 s'."""
+    secs = int(secs)
+    if secs < 60:
+        return t('every_s').format(n=secs)
+    m, s = divmod(secs, 60)
+    return t('every_min').format(n=m) if not s else t('every_min_s').format(m=m, s=s)
 
 
 def _animations_on():
@@ -3810,6 +3889,13 @@ def _http_status(headers):
     return int(codes[-1]) if codes else None
 
 
+def _retry_after(headers):
+    """The seconds a refusal asks to wait (its Retry-After), or 0 when it
+    names none. Anthropic's API sends a number of seconds."""
+    found = re.findall(r'(?im)^retry-after:\s*(\d+)', headers or '')
+    return int(found[-1]) if found else 0
+
+
 def _curl_get(url, session_key):
     """Authenticated GET returning the response body, or raising."""
     headers, body = _curl_call(url, f'sessionKey={session_key}')
@@ -4222,7 +4308,7 @@ def fetch_claude_code_profile(force=False):
     if code == 429:
         # Named here too, so that the caller can tell "the login does not
         # work" from "wait a moment": they are two different things.
-        raise RateLimited(t('cc_rate_limited'))
+        raise RateLimited(t('cc_rate_limited'), retry_after=_retry_after(headers))
     if code and code >= 400:
         raise RuntimeError(f'HTTP {code}')
     try:
@@ -4335,11 +4421,21 @@ def cc_post(url, body, headers=()):
         return None, ''
 
 
-# 🔴 Claude Code's OAuth endpoint does not bear a widget that refreshes
-# every 30 seconds: on 25 September it answered 429, and from then on every
-# refresh tried again and earned another one. The numbers change slowly, so
-# the answer is reused for this long instead of being asked for again.
+# 🔴 The usage endpoint the Claude Code login reads is shared with Claude Code
+# itself (its fetchUtilization reads it too) and rations it. Measured on
+# 2026-11-17 with the login read every 30 seconds: 26 readings, then about one
+# every 4 to 5 minutes; earlier the same day a block of one hour (Retry-After
+# 3600). An account read this way is refreshed at most this often (the
+# interval is raised to it, _effective_refresh_ms), and the session key, which
+# claude.ai does not ration, comes first when there is one (account_methods).
+# Until 2.12 this was only a reuse of the answer counted from its arrival: a
+# 60-second refresh found it a fraction of a second too young at 120 s, and
+# the numbers were three minutes old whatever the interval.
 CC_MIN_GAP_S = 120
+# How long an answer is reused, counted from when it was asked for: a little
+# under the gap, so that the refresh at the gap reads it anew, while a click on
+# Refresh or a page opened in between does not ask again.
+CC_REUSE_S = CC_MIN_GAP_S - 5
 _CC_USAGE_CACHE = {'key': None, 'at': 0.0, 'data': None}
 
 
@@ -4392,7 +4488,13 @@ class CCNoOrg(RuntimeError):
 
 class RateLimited(RuntimeError):
     """The endpoint asked us to slow down. It says nothing about the
-    credential, so it must never be reported as an expired login."""
+    credential, so it must never be reported as an expired login.
+    `retry_after`: the seconds the server asked to wait, 0 when it named
+    none."""
+
+    def __init__(self, msg='', retry_after=0):
+        super().__init__(msg)
+        self.retry_after = retry_after
 
 
 # How long the Claude Code reading is left alone after a 429. Measured on
@@ -4401,6 +4503,10 @@ class RateLimited(RuntimeError):
 # the credential was fine and only the polling was too eager. Asking again a
 # minute later keeps the limit tripped and the reading never comes back.
 CC_RATE_LIMIT_PAUSE_S = 5 * 60
+# The longest wait a 429's Retry-After is followed for. The server names one
+# when it blocks for long (an hour on 2026-11-17) and 0 when it only rations;
+# asking again during the hour got nothing but more refusals.
+CC_RATE_LIMIT_MAX_S = 2 * 60 * 60
 # organization -> until when its Claude Code reading is left alone. Per
 # account: a rate limit on one login says nothing about another's, and one
 # timestamp for everybody paused the account on show for the other's refusal
@@ -4547,11 +4653,14 @@ def fetch_usage_claude_code(retry_transient=True, expect_org=None, token=None):
     cache_key = _cc_cache_key(token, expect_org)
     cached = _CC_USAGE_CACHE['data']
     if (_CC_USAGE_CACHE['key'] == cache_key
-            and time.time() - _CC_USAGE_CACHE['at'] < CC_MIN_GAP_S
+            and time.time() - _CC_USAGE_CACHE['at'] < CC_REUSE_S
             and not _windows_passed(cached)):
         if no_active_plan(cached):
             raise NoActivePlan(t('plan_inactive'))
-        return cached
+        # With the time it was read: shown as "updated" at the time of this
+        # refresh, a reused answer looked fresh (2026-11-17).
+        return dict(cached, _read_at=_CC_USAGE_CACHE['at'])
+    asked = time.time()
     headers, body = _curl_call(
         CC_USAGE_URL, None, retry_transient=retry_transient,
         headers=(f'Authorization: Bearer {token}', 'anthropic-beta: oauth-2025-04-20'))
@@ -4559,7 +4668,7 @@ def fetch_usage_claude_code(retry_transient=True, expect_org=None, token=None):
     if code in (401, 403):
         raise CCLoginExpired()
     if code == 429:
-        raise RateLimited(t('cc_rate_limited'))
+        raise RateLimited(t('cc_rate_limited'), retry_after=_retry_after(headers))
     if code and code >= 400:
         raise RuntimeError(f'HTTP {code}')
     if not body:
@@ -4569,11 +4678,13 @@ def fetch_usage_claude_code(retry_transient=True, expect_org=None, token=None):
     except json.JSONDecodeError as e:
         raise RuntimeError(f'invalid response: {e}')
     # Kept before the lapsed check: a lapsed account asked at every refresh
-    # was exactly the storm the reuse exists to stop.
-    _CC_USAGE_CACHE.update(key=cache_key, at=time.time(), data=data)
+    # was exactly the storm the reuse exists to stop. Counted from the request:
+    # from the answer's arrival, the refresh at the gap found it a fraction of
+    # a second too young and the numbers came every third minute.
+    _CC_USAGE_CACHE.update(key=cache_key, at=asked, data=data)
     if no_active_plan(data):
         raise NoActivePlan(t('plan_inactive'))
-    return data
+    return dict(data, _read_at=asked)
 
 
 def saved_login_token(org):
@@ -4690,6 +4801,20 @@ def fetch_usage(cfg):
         wlog('FETCH  no usable credential stored, asking for one')
         raise PermissionError(t('session_expired_short'))
     errors = {}
+
+    def read_by(via, data, rotation=None):
+        """The answer with where it came from, when, and whether a session key
+        tried before it failed: expired (refused), or not answering. The widget
+        says so when it then reads through the login, which is limited to one
+        reading every CC_MIN_GAP_S (2.12)."""
+        out = dict(data)
+        out['_read_via'] = via
+        out.setdefault('_read_at', time.time())
+        trouble = errors.get(AUTH_KEY) if via != AUTH_KEY else None
+        out['_key_trouble'] = (None if trouble is None else 'expired'
+                               if isinstance(trouble, PermissionError) else 'failing')
+        return out, rotation
+
     for method in methods:
         # 🔴 The pause ALWAYS holds, even when it is the only way to read.
         # It used to be respected only when there was another credential:
@@ -4713,7 +4838,7 @@ def fetch_usage(cfg):
                     errors[method] = CCNoOrg()
                     continue
                 try:
-                    return fetch_usage_claude_code(expect_org=org), None
+                    return read_by(AUTH_CC, fetch_usage_claude_code(expect_org=org))
                 except CCLoginElsewhere as elsewhere:
                     # Claude Code has moved to another account: read this one
                     # with the copy of its login saved at the switch, while
@@ -4723,20 +4848,27 @@ def fetch_usage(cfg):
                     if not saved:
                         raise
                     try:
-                        return fetch_usage_claude_code(expect_org=org,
-                                                       token=saved), None
+                        return read_by(AUTH_CC, fetch_usage_claude_code(expect_org=org,
+                                                                        token=saved))
                     except PermissionError:
                         raise elsewhere
-            return _fetch_usage_key(acc)
+            return read_by(AUTH_KEY, *_fetch_usage_key(acc))
         except RateLimited as e:
             if method == AUTH_CC:
                 org_key = acc.get('org_id') or ''
                 # A pause already running is not stretched: every attempt
                 # used to push it forward, and the widget never came out of it.
                 if time.time() >= _cc_paused.get(org_key, 0.0):
-                    _cc_paused[org_key] = time.time() + CC_RATE_LIMIT_PAUSE_S
+                    # As long as the server asked when it named a time: it
+                    # blocked for an hour on 2026-11-17, and a try every five
+                    # minutes in it got only refusals. With none named, five
+                    # minutes, about how long it takes to give one back.
+                    wait = CC_RATE_LIMIT_PAUSE_S
+                    if getattr(e, 'retry_after', 0) > wait:
+                        wait = min(e.retry_after, CC_RATE_LIMIT_MAX_S)
+                    _cc_paused[org_key] = time.time() + wait
                     wlog(f'FETCH  {method} is rate limited, leaving it alone for '
-                         f'{CC_RATE_LIMIT_PAUSE_S // 60} minutes')
+                         f'{round(wait / 60)} minutes')
                 # With the time in it from the very first refusal: the generic
                 # sentence went on screen once per start before the timed one
                 # took over, and it was the one the user read.
@@ -4938,7 +5070,10 @@ def _selftest_curlrc():
 def _selftest_api(cfg):
     """The end-to-end check: the usage endpoint, with the configured key."""
     account = active_account(cfg) or {}
-    if AUTH_CC in account_methods(account):
+    # The way the widget reads it: the session key first when there is one,
+    # unless the login was chosen (2.12).
+    methods = account_methods(account)
+    if methods and methods[0] == AUTH_CC:
         try:
             fetch_usage_claude_code(retry_transient=False,
                                     expect_org=account.get('org_id'))
@@ -5629,6 +5764,8 @@ class Widget:
         # describing the previous one and dropped (see _set_active_account).
         self._fetch_gen = 0
         self._soft_note = None  # a wait, not a fault: said in the bars' hover text
+        self._read_via = {}     # account id -> the credential its last reading came through
+        self._key_trouble = {}  # account id -> 'expired' / 'failing' while the login stands in
         self._panel_down = None  # the error panel grew downward (see _fit_panel_height)
         self._dx = self._dy = 0
         self._expanded = False
@@ -6998,6 +7135,24 @@ class Widget:
         self._has_usage = True
         self._soft_note = None
         self._clear_error()
+        # Which way it was read decides how often it can be read again: the
+        # Claude Code login no more often than CC_MIN_GAP_S. A change of way
+        # (a session key expired, or renewed) takes the next refresh with it.
+        acc = active_account(self.cfg)
+        acc_id = acc.get('id') if acc else None
+        via = d.get('_read_via')
+        reschedule = False
+        if via and acc_id:
+            reschedule = self._read_via.get(acc_id, via) != via
+            self._read_via[acc_id] = via
+        trouble = d.get('_key_trouble')
+        if acc_id:
+            self._key_trouble[acc_id] = trouble
+        if trouble:
+            # Not an error: the numbers are there. But they now come every two
+            # minutes, and only the user can renew the key (2.12).
+            self._soft_note = t('key_expired_via_login' if trouble == 'expired'
+                                else 'key_failing_via_login')
         fh = d.get('five_hour')
         self.s_session.update(fh['utilization'] if fh else None,
                               fh.get('resets_at') if fh else None)
@@ -7025,7 +7180,11 @@ class Widget:
                     continue
                 if when.tzinfo is not None and when > now_utc:
                     self._resets_at.append(when)
-        now = f'{datetime.now():%H:%M}'
+        # The time the numbers were read, not the time of this refresh: a
+        # reused answer shown at the time of each refresh looked fresh while it
+        # was three minutes old (2026-11-17).
+        read_at = d.get('_read_at')
+        now = f'{datetime.fromtimestamp(read_at) if read_at else datetime.now():%H:%M}'
         self._last_time = now
         self.btn_r.config(fg=DIM)
         wlog(f'FETCH  ok: session={fh["utilization"] if fh else "?"} weekly={sd["utilization"] if sd else "?"} {self._model_label}={sp if sp is not None else "?"}')
@@ -7035,6 +7194,10 @@ class Widget:
                                    fh.get('resets_at'))
             self._last_session_pct = fh['utilization']
             self._push_taskbar_state()
+        if reschedule:
+            wlog(f'SCHED  {acc.get("name")} now read through {via}: refresh every '
+                 f'{self._effective_refresh_ms() // 1000}s')
+            self._schedule()
         self._start_countdown()
         self._update_minsize()
         # Again, now that the countdown has written the clock into the strip's
@@ -7181,8 +7344,29 @@ class Widget:
         """Start countdown timer to next refresh."""
         if self._countdown_job:
             self.root.after_cancel(self._countdown_job)
-        self._countdown_secs = self.cfg.get('refresh_ms', REFRESH) // 1000
+        self._countdown_secs = self._effective_refresh_ms() // 1000
         self._tick_countdown()
+
+    def _reads_by_login(self, acc=None):
+        """Whether `acc` (the account on show by default) is read through the
+        Claude Code login: what its last reading came through, or else the
+        first of its ways."""
+        acc = acc if acc is not None else active_account(self.cfg)
+        if acc is None:
+            return False
+        via = self._read_via.get(acc.get('id'))
+        if via is None:
+            methods = account_methods(acc)
+            via = methods[0] if methods else None
+        return via == AUTH_CC
+
+    def _effective_refresh_ms(self, acc=None):
+        """The refresh interval as it is really kept for `acc` (the account on
+        show by default): the one set, raised to CC_MIN_GAP_S when the account
+        is read through the Claude Code login, whose endpoint bears no more.
+        The countdown counts this, so it says when the next reading comes."""
+        ms = self.cfg.get('refresh_ms', REFRESH)
+        return max(ms, CC_MIN_GAP_S * 1000) if self._reads_by_login(acc) else ms
 
     # ── Countdown display helpers ───────────────────
 
@@ -7517,7 +7701,7 @@ class Widget:
                 self.root.after_cancel(self._job)
             except (tk.TclError, ValueError):
                 pass
-        ms = self.cfg.get('refresh_ms', REFRESH)
+        ms = self._effective_refresh_ms()
         self._job = self.root.after(ms, self._schedule_tick)
 
     def _schedule_tick(self):
@@ -8935,8 +9119,8 @@ class Widget:
                                ('sonnet', self._sonnet_label())):
                 self._ess_bar_row(m, code, name, locked=False)
         elif cat == 'data':
-            cur = self.cfg.get('refresh_ms', REFRESH) // 1000
-            self._menu_row(m, f"{t('menu_refresh_interval')} ({cur}s)",
+            cur = self._effective_refresh_ms() // 1000
+            self._menu_row(m, f"{t('menu_refresh_interval')} ({_every_text(cur)})",
                            lambda: self._menu_do(self._show_interval_dialog),
                            icon='⏳︎', icon_ft=FT_EMOJI)
             self._menu_sep(m)
@@ -9748,8 +9932,26 @@ class Widget:
         self.root.after(10, self._show_interval_dialog_now)
 
     def _show_interval_dialog_now(self):
-        dw, dh = self._dlg_size(460, 260)
+        accounts = [a for a in self.cfg.get('accounts', []) if isinstance(a, dict)]
+        dw, dh = self._dlg_size(460, 300 + 22 * len(accounts))
         dlg, body = self._build_dialog_frame(t('dlg_interval_title'), dw, dh, key='interval')
+
+        # The account on show, when the Claude Code login reads it: below
+        # CC_MIN_GAP_S the number is refused, and why is said from the start,
+        # with the way out beside Save (2.12, on the user's request).
+        acc = active_account(self.cfg)
+        block = None
+        if acc is not None and self._reads_by_login(acc):
+            if AUTH_KEY not in account_methods(acc):
+                block = ('dlg_interval_login_nokey', 'dlg_interval_add_key',
+                         lambda: self._edit_account_key(acc, lambda: None))
+            elif acc.get('auth_pref') == AUTH_CC:
+                block = ('dlg_interval_login_pref', 'dlg_interval_open_page',
+                         lambda: self._account_details_dialog(acc, lambda: None,
+                                                              advanced=True))
+            else:
+                block = ('dlg_interval_login_trouble', 'dlg_interval_renew_key',
+                         lambda: self._edit_account_key(acc, lambda: None))
 
         # Bottom controls first (see the layout contract in _build_dialog_frame).
         btn_frame = tk.Frame(body, bg=BG)
@@ -9776,29 +9978,77 @@ class Widget:
                               anchor='w', wraplength=dw - 40)
         status_lbl.pack(fill='x', pady=(8, 0))
 
-        def save_interval():
+        # The interval is one for all the accounts, but how often each is
+        # really read depends on the way it is read: said for each, at the
+        # number being typed. A 30-second interval refreshed the numbers every
+        # three minutes, and nothing said so (2026-11-17).
+        tk.Label(body, text=t('dlg_interval_accounts'), font=FT_DLG_HINT, fg=DIM,
+                 bg=BG, anchor='w').pack(fill='x', pady=(10, 2))
+        rows = []
+        for a in accounts:
+            lbl = tk.Label(body, text='', font=FT_DLG_HINT, fg=FG, bg=BG, anchor='w',
+                           justify='left', wraplength=dw - 40)
+            lbl.pack(fill='x')
+            rows.append((a, lbl))
+        note_lbl = None
+        if block:
+            note_lbl = tk.Label(body, text=t(block[0]).format(
+                name=acc.get('name') or acc.get('email') or '?'), font=FT_DLG_HINT,
+                fg=DIM, bg=BG, anchor='w', justify='left', wraplength=dw - 40)
+            note_lbl.pack(fill='x', pady=(10, 0))
+
+        def typed():
             try:
-                secs = int(entry.get().strip())
+                return int(entry.get().strip())
             except ValueError:
+                return None
+
+        def show_rows(_e=None):
+            secs = typed()
+            for a, lbl in rows:
+                name = a.get('name') or a.get('email') or '?'
+                if not account_methods(a):
+                    lbl.config(text=t('dlg_interval_row_none').format(name=name), fg=DIM)
+                    continue
+                login = self._reads_by_login(a)
+                every = '?' if secs is None or secs < 1 else _every_text(
+                    max(secs, CC_MIN_GAP_S) if login else secs)
+                lbl.config(text=t('dlg_interval_row_cc' if login else 'dlg_interval_row_key')
+                           .format(name=name, every=every), fg=FG)
+
+        show_rows()
+        entry.bind('<KeyRelease>', show_rows)
+
+        def save_interval():
+            secs = typed()
+            if secs is None or secs < 10 or secs > 3600:
                 status_lbl.config(text=t('dlg_interval_invalid'))
                 return
-            if secs < 10 or secs > 3600:
-                status_lbl.config(text=t('dlg_interval_invalid'))
+            if block and secs < CC_MIN_GAP_S:
+                # Refused, and the reason, already on the page, turns red.
+                status_lbl.config(text='')
+                note_lbl.config(fg=RED)
                 return
             self.cfg['refresh_ms'] = secs * 1000
             save_cfg(self.cfg)
             if self._countdown_job:
                 self.root.after_cancel(self._countdown_job)
-            self._countdown_secs = secs
+            self._countdown_secs = self._effective_refresh_ms() // 1000
             self._tick_countdown()
             if self._job:
                 self.root.after_cancel(self._job)
             self._schedule()
             dlg.destroy()
 
+        def lift_block():
+            dlg.destroy()
+            block[2]()
+
         self._primary_pill(btn_frame, t('dlg_save'), save_interval).pack(side='right')
         self._secondary_pill(btn_frame, t('dlg_cancel'), dlg.destroy).pack(
             side='right', padx=(0, 8))
+        if block:
+            self._secondary_pill(btn_frame, t(block[1]), lift_block).pack(side='left')
         entry.bind('<Return>', lambda e: save_interval())
 
     # ── Auto-update ──────────────────────────────────
@@ -11953,18 +12203,20 @@ class Widget:
         # Not by an organization left in a file with no login (2026-09-30):
         # nothing is in use then.
         here = bool(live_org and live_org == acc.get('org_id') and cc_accounts.holds_login(live))
-        # Where the numbers really come from. Claude Code comes first when it
-        # is on this account, or when there is nothing else; with Claude Code
-        # on another account the widget falls back to the key, and the mark
-        # has to follow it or it points at a login that is not being read.
-        # With Claude Code on another account the widget reads this one with
-        # its saved login while that token is good, and only then with the key
-        # (fetch_usage): the mark follows what is really read (review of
-        # 2026-09-26).
+        # Where the numbers really come from: what the last reading of this
+        # account came through, when there was one (a session key that fails
+        # sends it through the login, 2.12). Otherwise its first way, as
+        # fetch_usage tries them: the login first only when chosen or when
+        # there is no key, and only when it can be read (Claude Code on this
+        # account, or its saved login still good), else the key: the mark
+        # follows what is really read (review of 2026-09-26).
         saved_ok = bool(not here and acc.get('org_id')
                         and cc_accounts.usable_access_token(acc.get('org_id'))[0])
-        if methods and methods[0] == AUTH_CC and (here or saved_ok
-                                                  or AUTH_KEY not in methods):
+        last_via = self._read_via.get(acc.get('id'))
+        if last_via in methods:
+            source = last_via
+        elif methods and methods[0] == AUTH_CC and (here or saved_ok
+                                                    or AUTH_KEY not in methods):
             source = AUTH_CC
         elif AUTH_KEY in methods:
             source = AUTH_KEY
@@ -12187,7 +12439,10 @@ class Widget:
             cc_status = self._cc_status(profile, here, live.get('refresh_print'))
         if linked:
             cc_actions.append((t('cc_unlink'), unlink))
-        card(t('auth_claude_code'), chip, chip_fg, text, cc_actions,
+        # How often the login can read is said on its card, whatever the
+        # account reads with: the floor is the server's (2.12).
+        card(t('auth_claude_code'), chip, chip_fg,
+             '\n'.join(x for x in (text, t('acct_cc_freq')) if x), cc_actions,
              source == AUTH_CC, cc_status)
 
         def drop_key():
@@ -12208,11 +12463,19 @@ class Widget:
                         lambda: close_and(lambda: self._edit_account_key(acc, rebuild)))]
         if has_key:
             key_actions.append((t('key_remove'), drop_key))
-        card(t('auth_key'),
-             t('key_state_present') if has_key else t('key_state_absent'),
-             CLAUDE_TEXT if has_key else DIM,
-             '' if has_key else t('acct_key_why'),
-             key_actions, source == AUTH_KEY)
+        trouble = self._key_trouble.get(acc.get('id')) if has_key else None
+        if trouble:
+            # The login stands in, every two minutes, and only the user can
+            # renew the key: said on its card, in red (2.12).
+            key_chip, key_fg = t('key_state_expired' if trouble == 'expired'
+                                 else 'key_state_failing'), RED
+            key_text = t('key_expired_via_login' if trouble == 'expired'
+                         else 'key_failing_via_login')
+        elif has_key:
+            key_chip, key_fg, key_text = t('key_state_present'), CLAUDE_TEXT, t('acct_key_freq')
+        else:
+            key_chip, key_fg, key_text = t('key_state_absent'), DIM, t('acct_key_why')
+        card(t('auth_key'), key_chip, key_fg, key_text, key_actions, source == AUTH_KEY)
 
         # Limit resets (#14): claude.ai lets only the session key use one,
         # so the card is for an account that has it.
@@ -12242,6 +12505,9 @@ class Widget:
             (t('auth_claude_code'), lambda: set_pref(AUTH_CC), current == AUTH_CC),
             (t('auth_key'), lambda: set_pref(AUTH_KEY), current == AUTH_KEY),
         ], inner_w)
+        tk.Label(adv, text=t('acct_pref_hint'), font=FT_DLG_HINT, fg=DIM, bg=BG,
+                 anchor='w', justify='left',
+                 wraplength=inner_w).pack(fill='x', pady=(self.dp(4), 0))
         if profile:
             facts = []
             if profile.get('refresh_expires'):

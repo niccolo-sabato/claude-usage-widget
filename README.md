@@ -131,7 +131,7 @@ The widget connects to Claude.ai using the same browser session you are already 
 
 ### Live monitoring
 - Three usage bars with reset times and a live countdown to the next refresh
-- Auto refresh every 3 minutes by default, configurable from 10 seconds to 1 hour
+- Auto refresh every 3 minutes by default, configurable from 10 seconds to 1 hour. An account read through the Claude Code login is refreshed at most every 2 minutes, a limit of Anthropic's server
 - Instant refresh when a reset time is reached, no waiting for the next tick
 - **The reset time keeps counting** between refreshes, and a bar glides to a new reading instead of jumping (when Windows animations are on)
 - **Threshold notifications**: native Windows toast when session usage crosses 25 / 50 / 75 / 90 / 95 / 100 %, so you know you are approaching the limit even when focused on another window. Toggle on/off from the menu.
@@ -173,7 +173,7 @@ The account page, behind **Manage**, and the avatar picker behind the circle:
 
 - The widget can read your usage through the **OAuth token Claude Code already keeps on your machine**, instead of a pasted session key. Nothing to copy, and it renews itself every time the CLI runs
 - Works with **Claude Code from the terminal and from the VS Code extension**, which share the same login. It does **not** work with the Claude Desktop app, which keeps its credentials elsewhere
-- An account can hold **both credentials at once**. The login is preferred because it maintains itself, and if the token has expired the widget falls back to the session key without saying anything. You can also pin an account to one of the two
+- An account can hold **both credentials at once**. The session key comes first: claude.ai sets no limit on how often it is read, while Anthropic's server rations the usage the Claude Code login reads (shared with Claude Code itself), so that way gives at most one reading every 2 minutes. If the key expires, the widget reads through the login and says so on the account's page until you renew it. You can also pin an account to one of the two
 - The token is tied to whoever signed in last. The widget checks that it belongs to the account it is about to display, so switching Claude Code accounts never shows one account's numbers under another account's name
 - Tokens last hours, not weeks. When one expires and there is no key to fall back on, the widget says to run `claude` once
 - **Switch Claude Code between accounts** from the account list or an account's page. The widget keeps a saved login for each account and puts it back when you switch; the switch applies at once, in every Claude Code session already open
@@ -233,7 +233,7 @@ Open it with **≡**, the **☰** button, or by right-clicking the bar in essent
 - **Refresh** and the **Normal / Essential** mode toggle (top level)
 - **Display**: countdown as a pulsing dot or a numeric value, the sync-time timestamp on/off, fixed or dynamic bar colours, the dark or light theme with a restart button
   beside it, the taskbar icon and its Win11 progress overlay, what the line **under the bars** carries (the reset time, the time left, both or neither), the weekly split, and which bars to show (each with a colour swatch). Hover any option for a short explanation.
-- **Data & alerts**: refresh interval (10 to 3600 s) and threshold notifications
+- **Data & alerts**: refresh interval (10 to 3600 s; the window shows how often each account is really updated) and threshold notifications
 - **Accounts**: opens the accounts window directly (add, switch, rename, remove, update each session key), with a link to the Claude.ai usage page
 - **General**: language (EN / IT / JA), start with Windows, check for updates, open the GitHub repo, open `config.json`, run the connection self-test
 - **Quit** (top level)
