@@ -840,11 +840,10 @@ LANG = {
         'dlg_interval_row_key': '{name}: every {every}, session key',
         'dlg_interval_row_cc': '{name}: every {every}, Claude Code login (server limit)',
         'dlg_interval_row_none': '{name}: no way to read it yet',
-        'dlg_interval_login_nokey': "{name} is read through the Claude Code login, and Anthropic's server does not allow it more often than every 2 minutes. Add its session key to update it more often.",
-        'dlg_interval_login_pref': "{name} is set to be read through the Claude Code login, and Anthropic's server does not allow it more often than every 2 minutes. Choose Automatic on its page to use its session key.",
-        'dlg_interval_login_trouble': "{name} is read through the Claude Code login because its session key is not working, and Anthropic's server does not allow it more often than every 2 minutes. Renew the key to update it more often.",
+        'dlg_interval_login_nokey': "{name} is read through the Claude Code login, and Anthropic's server allows that at most once every 2 minutes. Add its session key to update it more often.",
+        'dlg_interval_login_pref': "{name} is set to be read through the Claude Code login, and Anthropic's server allows that at most once every 2 minutes. Choose Automatic on its page to use its session key.",
+        'dlg_interval_login_trouble': "{name} is read through the Claude Code login because its session key is not working, and Anthropic's server allows that at most once every 2 minutes. Update the key to read it more often.",
         'dlg_interval_add_key': 'Add session key',
-        'dlg_interval_renew_key': 'Renew session key',
         'dlg_interval_open_page': 'Open its page',
         'every_s': '{n} s',
         'every_min': '{n} min',
@@ -1123,22 +1122,21 @@ LANG = {
         'acct_key_why': 'Permette di aggiornare questo account alla frequenza impostata, e di leggerlo mentre Claude Code è autenticato con un altro.',
         'acct_advanced': 'Opzioni avanzate',
         'acct_read_with': 'Leggi i dati con',
-        'key_expired_via_login': 'Session key scaduta: i numeri arrivano dal login di Claude Code, al massimo ogni 2 minuti, finché non la rinnovi.',
-        'key_failing_via_login': 'La session key non risponde: i numeri arrivano dal login di Claude Code, al massimo ogni 2 minuti.',
+        'key_expired_via_login': 'Chiave di sessione scaduta: i numeri arrivano dal login di Claude Code, al massimo ogni 2 minuti, finché non la rinnovi.',
+        'key_failing_via_login': 'La chiave di sessione non risponde: i numeri arrivano dal login di Claude Code, al massimo ogni 2 minuti.',
         'acct_key_freq': 'Aggiorna alla frequenza impostata: claude.ai non pone limiti.',
         'acct_cc_freq': 'Al massimo ogni 2 minuti: un limite del server di Anthropic, condiviso con Claude Code.',
-        'acct_pref_hint': "Automatico: la session key se c'è, altrimenti il login di Claude Code.",
+        'acct_pref_hint': "Automatico: la chiave di sessione se c'è, altrimenti il login di Claude Code.",
         'key_state_expired': 'Scaduta',
         'key_state_failing': 'Non risponde',
         'dlg_interval_accounts': 'Come si aggiorna ogni account:',
-        'dlg_interval_row_key': '{name}: ogni {every}, session key',
+        'dlg_interval_row_key': '{name}: ogni {every}, chiave di sessione',
         'dlg_interval_row_cc': '{name}: ogni {every}, login di Claude Code (limite del server)',
         'dlg_interval_row_none': '{name}: ancora nessun modo per leggerlo',
-        'dlg_interval_login_nokey': '{name} si legge dal login di Claude Code, e il server di Anthropic non permette di aggiornarlo più spesso di ogni 2 minuti. Aggiungi la sua session key per aggiornarlo più spesso.',
-        'dlg_interval_login_pref': '{name} è impostato per leggersi dal login di Claude Code, e il server di Anthropic non permette di aggiornarlo più spesso di ogni 2 minuti. Scegli Automatico nella sua pagina per usare la session key.',
-        'dlg_interval_login_trouble': '{name} si legge dal login di Claude Code perché la sua session key non funziona, e il server di Anthropic non permette di aggiornarlo più spesso di ogni 2 minuti. Rinnova la chiave per aggiornarlo più spesso.',
-        'dlg_interval_add_key': 'Aggiungi la session key',
-        'dlg_interval_renew_key': 'Rinnova la session key',
+        'dlg_interval_login_nokey': '{name} si legge dal login di Claude Code, e il server di Anthropic lo permette al massimo una volta ogni 2 minuti. Aggiungi la sua chiave di sessione per aggiornarlo più spesso.',
+        'dlg_interval_login_pref': '{name} è impostato per leggersi dal login di Claude Code, e il server di Anthropic lo permette al massimo una volta ogni 2 minuti. Scegli Automatico nella sua pagina per usare la chiave di sessione.',
+        'dlg_interval_login_trouble': '{name} si legge dal login di Claude Code perché la sua chiave di sessione non funziona, e il server di Anthropic lo permette al massimo una volta ogni 2 minuti. Aggiorna la chiave per leggerlo più spesso.',
+        'dlg_interval_add_key': 'Aggiungi chiave di sessione',
         'dlg_interval_open_page': 'Apri la sua pagina',
         'every_s': '{n} s',
         'every_min': '{n} min',
@@ -1446,7 +1444,6 @@ LANG = {
         'dlg_interval_login_pref': '{name} は Claude Code のログインで取得する設定で、Anthropic のサーバーにより2分より短い間隔では更新できません。セッションキーを使うには、そのページで「自動」を選んでください。',
         'dlg_interval_login_trouble': '{name} はセッションキーが機能していないため Claude Code のログインで取得しており、Anthropic のサーバーにより2分より短い間隔では更新できません。より頻繁に更新するには、キーを更新してください。',
         'dlg_interval_add_key': 'セッションキーを追加',
-        'dlg_interval_renew_key': 'セッションキーを更新',
         'dlg_interval_open_page': 'ページを開く',
         'every_s': '{n}秒',
         'every_min': '{n}分',
@@ -7137,14 +7134,18 @@ class Widget:
         self._clear_error()
         # Which way it was read decides how often it can be read again: the
         # Claude Code login no more often than CC_MIN_GAP_S. A change of way
-        # (a session key expired, or renewed) takes the next refresh with it.
+        # (a session key expired, or renewed) takes the next refresh with it,
+        # measured against the interval that refresh was set with: before any
+        # reading, the one of the account's first way, so that a first reading
+        # through the login (a key already expired at start) counts too.
         acc = active_account(self.cfg)
         acc_id = acc.get('id') if acc else None
         via = d.get('_read_via')
         reschedule = False
         if via and acc_id:
-            reschedule = self._read_via.get(acc_id, via) != via
+            armed = self._effective_refresh_ms()
             self._read_via[acc_id] = via
+            reschedule = self._effective_refresh_ms() != armed
         trouble = d.get('_key_trouble')
         if acc_id:
             self._key_trouble[acc_id] = trouble
@@ -9933,7 +9934,7 @@ class Widget:
 
     def _show_interval_dialog_now(self):
         accounts = [a for a in self.cfg.get('accounts', []) if isinstance(a, dict)]
-        dw, dh = self._dlg_size(460, 300 + 22 * len(accounts))
+        dw, dh = self._dlg_size(460, 260)
         dlg, body = self._build_dialog_frame(t('dlg_interval_title'), dw, dh, key='interval')
 
         # The account on show, when the Claude Code login reads it: below
@@ -9950,7 +9951,7 @@ class Widget:
                          lambda: self._account_details_dialog(acc, lambda: None,
                                                               advanced=True))
             else:
-                block = ('dlg_interval_login_trouble', 'dlg_interval_renew_key',
+                block = ('dlg_interval_login_trouble', 'dlg_update_key',
                          lambda: self._edit_account_key(acc, lambda: None))
 
         # Bottom controls first (see the layout contract in _build_dialog_frame).
@@ -9962,8 +9963,11 @@ class Widget:
 
         entry_wrap = tk.Frame(body, bg=BAR_BG, padx=1, pady=1)
         entry_wrap.pack(fill='x', pady=(10, 0))
+        # A variable rather than key events: the rows below follow any change
+        # of the number, a paste with the mouse included.
+        value = tk.StringVar(dlg)
         entry = tk.Entry(entry_wrap, font=FT_DLG_BODY, bg=BAR_BG, fg=FG,
-                         insertbackground=FG, bd=0,
+                         insertbackground=FG, bd=0, textvariable=value,
                          highlightthickness=0, relief='flat')
         entry.pack(fill='x', ipady=7, ipadx=10)
         entry.bind('<FocusIn>', lambda e: entry_wrap.configure(bg=FOCUS_RING))
@@ -9998,12 +10002,15 @@ class Widget:
             note_lbl.pack(fill='x', pady=(10, 0))
 
         def typed():
+            # Read through the variable: this closure is what keeps it alive.
+            # Left to the entry alone, Python frees it when this method
+            # returns, and its trace goes with it.
             try:
-                return int(entry.get().strip())
+                return int(value.get().strip())
             except ValueError:
                 return None
 
-        def show_rows(_e=None):
+        def show_rows(*_):
             secs = typed()
             for a, lbl in rows:
                 name = a.get('name') or a.get('email') or '?'
@@ -10017,7 +10024,7 @@ class Widget:
                            .format(name=name, every=every), fg=FG)
 
         show_rows()
-        entry.bind('<KeyRelease>', show_rows)
+        value.trace_add('write', show_rows)
 
         def save_interval():
             secs = typed()
