@@ -4849,6 +4849,11 @@ CC_RATE_LIMIT_MAX_S = 2 * 60 * 60
 # timestamp for everybody paused the account on show for the other's refusal
 # (review of 2026-09-26).
 _cc_paused = {}
+# When the login of an organization last failed otherwise than with a 429 (a
+# revoked token, a server error, a blocked host): while the session key can
+# read the account instead, the login is not asked again before
+# CC_MIN_GAP_S (fetch_usage; review of 2.12, fourth iteration).
+_cc_failed = {}
 
 
 def _cc_pause_until(acc):
@@ -5150,6 +5155,9 @@ def fetch_usage(cfg):
         tried before it failed: expired (refused), or not answering. The widget
         says so when it then reads through the login, which is limited to one
         reading every CC_MIN_GAP_S (2.12)."""
+        if via == AUTH_CC:
+            # The login answers again: no failure of it holds it back.
+            _cc_failed.pop(acc.get('org_id') or '', None)
         out = dict(data)
         out['_read_via'] = via
         out.setdefault('_read_at', time.time())
@@ -5166,6 +5174,15 @@ def fetch_usage(cfg):
         # error over and over (25 Sep 2026, once every 20 seconds). Better
         # not to call, and to say when it will try again.
         if method == AUTH_CC and time.time() < _cc_pause_until(acc):
+            continue
+        # A login that has just failed otherwise (only a 429 pauses it, above)
+        # is not asked again before CC_MIN_GAP_S while the key can read the
+        # account instead: a revoked token, a server error or a blocked host
+        # had the rationed endpoint asked at every tick of the key's interval,
+        # down to 10 seconds (review of 2.12, fourth iteration; so since
+        # 2.11.2). The only way in keeps being asked, at its own interval.
+        if (method == AUTH_CC and len(methods) > 1
+                and time.time() - _cc_failed.get(acc.get('org_id') or '', 0.0) < CC_MIN_GAP_S):
             continue
         try:
             if method == AUTH_CC:
@@ -5227,6 +5244,8 @@ def fetch_usage(cfg):
             if len(methods) > 1:
                 wlog(f'FETCH  {method} did not answer ({_redact(str(e))}), '
                      f'trying the other way')
+            if method == AUTH_CC:
+                _cc_failed[acc.get('org_id') or ''] = time.time()
             errors.setdefault(method, e)
     key_error = errors.get(AUTH_KEY)
     if isinstance(key_error, (PermissionError, NoActivePlan)):
