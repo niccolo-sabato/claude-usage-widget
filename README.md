@@ -131,7 +131,7 @@ The widget connects to Claude.ai using the same browser session you are already 
 
 ### Live monitoring
 - Three usage bars with reset times and a live countdown to the next refresh
-- Auto refresh every 3 minutes by default, configurable from 10 seconds to 1 hour. An account read through the Claude Code login is refreshed at most every 2 minutes, a limit of Anthropic's server
+- Auto refresh every 3 minutes by default, with two intervals: one for accounts read with a session key, from 10 seconds to 1 hour, and one for accounts read through the Claude Code login, from 2 minutes to 1 hour (Anthropic's server gives that login a reading about once every 2 minutes, shared with Claude Code itself)
 - Instant refresh when a reset time is reached, no waiting for the next tick
 - **The reset time keeps counting** between refreshes, and a bar glides to a new reading instead of jumping (when Windows animations are on)
 - **Threshold notifications**: native Windows toast when session usage crosses 25 / 50 / 75 / 90 / 95 / 100 %, so you know you are approaching the limit even when focused on another window. Toggle on/off from the menu.
@@ -157,7 +157,7 @@ The widget connects to Claude.ai using the same browser session you are already 
 - Each row shows the **name, email, plan and how that account is read**, next to an avatar of your own: its initials, a short text of up to three characters, or one of thirty monochrome icons, over a background and a symbol colour you pick
 - The accounts window also says **which account Claude Code is signed in as on that machine**, which is not necessarily the account the widget is showing
 - **One page per account**: open it with Manage to see the plan, the subscription status, the organisation and the extra-usage state, rename it, pick its colour, and manage both credentials in one place
-- **Limit resets**: when Anthropic grants an account a usage-limit reset, its page shows how many are left and until when, and uses one after a confirmation. A full reset and a 5-hour reset each have their own line and their own button. Resets can only be redeemed from claude.ai, so this needs the account's session key
+- **Limit resets**: when Anthropic grants an account usage-limit resets, its page shows them by kind (5-hour, weekly, Fable, full), each with what it refills on that account, how many are left and until when, and its own button and confirmation, so you choose which one to use. A Fable reset also gives back to the weekly limit what Fable used. When a limit a reset refills is still far from full, the page suggests keeping it for later. Resets can only be redeemed from claude.ai, so this needs the account's session key
 - Adding an account that is **already in the list** updates it instead of creating a duplicate: the organisation decides, with the email as a fallback, so the same account is recognised however it was added
 - A login that belongs to **more than one organization**, such as a personal and a team one, can be added once for each: the widget asks which organization to track and marks the ones already in the list
 
@@ -233,7 +233,7 @@ Open it with **≡**, the **☰** button, or by right-clicking the bar in essent
 - **Refresh** and the **Normal / Essential** mode toggle (top level)
 - **Display**: countdown as a pulsing dot or a numeric value, the sync-time timestamp on/off, fixed or dynamic bar colours, the dark or light theme with a restart button
   beside it, the taskbar icon and its Win11 progress overlay, what the line **under the bars** carries (the reset time, the time left, both or neither), the weekly split, and which bars to show (each with a colour swatch). Hover any option for a short explanation.
-- **Data & alerts**: refresh interval (10 to 3600 s; the window shows how often each account is really updated) and threshold notifications
+- **Data & alerts**: the two refresh intervals (session key: 10 to 3600 s; Claude Code login: 120 to 3600 s; the window shows how often each account is really updated) and threshold notifications
 - **Accounts**: opens the accounts window directly (add, switch, rename, remove, update each session key), with a link to the Claude.ai usage page
 - **General**: language (EN / IT / JA), start with Windows, check for updates, open the GitHub repo, open `config.json`, run the connection self-test
 - **Quit** (top level)
@@ -249,7 +249,8 @@ The widget manages its own config at `%LOCALAPPDATA%\Claude Usage\config.json`. 
   "active_account": "…",                 // id of the selected account
   "language": "en",                      // "en" | "it" | "ja"
   "theme": "dark",                       // "dark" | "light", applied at start-up
-  "refresh_ms": 180000,                  // auto-refresh cadence
+  "refresh_ms": 180000,                  // auto-refresh cadence, accounts read with a session key
+  "refresh_login_ms": 180000,            // the same, accounts read through the Claude Code login (min 120000)
   "countdown_display": "dot",            // "dot" (pulsing) | "full" (numeric)
   "show_sync_time": true,                // show the last-update timestamp
   "show_reset_time": true,               // the reset clock on the line under the bars

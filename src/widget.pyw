@@ -288,6 +288,10 @@ ESS_CONTROLS_INSET = 18  # gap the close/refresh/time block is placed at (place 
 ESS_MENU_W = 62   # hamburger pill width; reserves >= the bottom-right controls'
                   # footprint so the per-bar reset text never collides with them
 REFRESH  = 180_000  # 3 minutes
+# The session key's interval may go down to this; the Claude Code login's
+# has its own floor, CC_MIN_GAP_S (2.12).
+REFRESH_MIN_S = 10
+REFRESH_MAX_S = 3600
 GLIDE_S  = 0.6      # a bar moves to a new reading over this long; 0 = jump
 LIVE_TICK_MS = 5000       # the reset text re-reads the clock this often
 GEOMETRY_WATCH_MS = 2000  # self-heal poll interval: detect live monitor-layout
@@ -831,8 +835,8 @@ LANG = {
         'acct_read_with': 'Read the data with',
         'key_expired_via_login': 'Session key expired: the numbers come through the Claude Code login, at most every 2 minutes, until you renew it.',
         'key_failing_via_login': 'The session key is not answering: the numbers come through the Claude Code login, at most every 2 minutes.',
-        'acct_key_freq': 'Updates as often as you set: claude.ai sets no limit.',
-        'acct_cc_freq': "At most every 2 minutes: a limit of Anthropic's server, shared with Claude Code.",
+        'acct_key_freq': 'This way the account updates at the session key interval, from 10 seconds: claude.ai sets no limit.',
+        'acct_cc_freq': "This way the account updates at the login interval, at most every 2 minutes: a limit of Anthropic's server, shared with Claude Code.",
         'acct_pref_hint': 'Automatic: the session key when there is one, otherwise the Claude Code login.',
         'key_state_expired': 'Expired',
         'key_state_failing': 'Not answering',
@@ -840,11 +844,7 @@ LANG = {
         'dlg_interval_row_key': '{name}: every {every}, session key',
         'dlg_interval_row_cc': '{name}: every {every}, Claude Code login (server limit)',
         'dlg_interval_row_none': '{name}: no way to read it yet',
-        'dlg_interval_login_nokey': "{name} is read through the Claude Code login, and Anthropic's server allows that at most once every 2 minutes. Add its session key to update it more often.",
-        'dlg_interval_login_pref': "{name} is set to be read through the Claude Code login, and Anthropic's server allows that at most once every 2 minutes. Choose Automatic on its page to use its session key.",
-        'dlg_interval_login_trouble': "{name} is read through the Claude Code login because its session key is not working, and Anthropic's server allows that at most once every 2 minutes. Update the key to read it more often.",
         'dlg_interval_add_key': 'Add session key',
-        'dlg_interval_open_page': 'Open its page',
         'every_s': '{n} s',
         'every_min': '{n} min',
         'every_min_s': '{m} min {s} s',
@@ -945,8 +945,11 @@ LANG = {
         'tip_taskbar': 'Show a taskbar button with a usage progress overlay.',
         'menu_refresh_interval': 'Refresh interval\u2026',
         'dlg_interval_title': 'Refresh interval',
-        'dlg_interval_label': 'Interval in seconds (minimum 10):',
-        'dlg_interval_invalid': 'Enter a number between 10 and 3600',
+        'dlg_interval_key_label': 'With the session key, in seconds (minimum {n}):',
+        'dlg_interval_login_label': 'With the Claude Code login, in seconds (minimum {n}):',
+        'dlg_interval_which': 'An account uses the first when it has a session key that works, otherwise the second.',
+        'dlg_interval_invalid_key': 'Session key: enter a number between {lo} and {hi}.',
+        'dlg_interval_invalid_login': 'Claude Code login: enter a number between {lo} and {hi}.',
         'menu_quit': 'Quit',
         'menu_language': 'Language',
         'menu_check_updates': 'Check for updates\u2026',
@@ -1032,7 +1035,6 @@ LANG = {
         'reset_checking': 'Checking for resets\u2026',
         'reset_none': 'None available now. Anthropic grants them now and then, and they show up here.',
         'reset_grant_left': '{left} of {total} left \u00b7 until {when}',
-        'reset_full_what': 'A reset clears the 5-hour and weekly limits together.',
         'reset_use': 'Use reset',
         'reset_needs_limit': 'It can be used once you reach a limit.',
         'reset_unusable': 'It cannot be used right now.',
@@ -1041,7 +1043,6 @@ LANG = {
         'reset_session_next': 'The 5-hour reset can be used again from {when}.',
         'reset_session_use': 'Reset 5-hour limit',
         'reset_confirm_title': 'Use the reset?',
-        'reset_confirm_full': 'The 5-hour and weekly usage of {name} goes back to zero now. This cannot be undone, and the week still restarts at its usual time ({week}).',
         'reset_confirm_session': 'The 5-hour usage of {name} goes back to zero now. The weekly limit still applies.',
         'reset_using': 'Using the reset\u2026',
         'reset_done': 'Done: the limits are reset.',
@@ -1055,6 +1056,27 @@ LANG = {
         'reset_r_auth': 'The session key was refused: update it, then try again.',
         'reset_r_no_answer': 'No answer from claude.ai. Check Settings > Usage on claude.ai before trying again.',
         'reset_r_changed': 'Nothing was used: the account changed in the meantime.',
+        'reset_kind_session': '5-hour reset',
+        'reset_kind_weekly': 'Weekly reset',
+        'reset_kind_fable': 'Fable reset',
+        'reset_kind_full': 'Full reset',
+        'reset_lim_five_hour': '5-hour',
+        'reset_lim_seven_day': 'weekly',
+        'reset_lim_fable': 'Fable',
+        'reset_lim_opus': 'Opus weekly',
+        'reset_lim_sonnet': 'Sonnet weekly',
+        'reset_refills_0': 'Refills your limits now.',
+        'reset_refills_1': 'Refills your {a} limit now.',
+        'reset_refills_2': 'Refills your {a} and {b} limits now.',
+        'reset_refills_3': 'Refills your {a}, {b} and {c} limits now.',
+        'reset_gives_back': 'It also gives back to your weekly limit what Fable used this week.',
+        'reset_fable_nothing': 'Fable has used nothing this week, so for now there is nothing to give back.',
+        'reset_early_hint': 'You still have {pct}% of your {limit} limit left: better kept for when you are close to it.',
+        'reset_confirm_early': 'You still have {pct}% of your {limit} limit left.',
+        'reset_blocked': 'It cannot be used while you are at your {limit} limit.',
+        'reset_confirm_grant': '{kind} for {name}. {what} This cannot be undone, and the week still restarts at its usual time ({week}).',
+        'list_sep': ', ',
+        'sentence_sep': ' ',
         # Kept for legacy references - consolidated into dlg_step_* above
     },
     'it': {
@@ -1124,8 +1146,8 @@ LANG = {
         'acct_read_with': 'Leggi i dati con',
         'key_expired_via_login': 'Chiave di sessione scaduta: i numeri arrivano dal login di Claude Code, al massimo ogni 2 minuti, finché non la rinnovi.',
         'key_failing_via_login': 'La chiave di sessione non risponde: i numeri arrivano dal login di Claude Code, al massimo ogni 2 minuti.',
-        'acct_key_freq': 'Aggiorna alla frequenza impostata: claude.ai non pone limiti.',
-        'acct_cc_freq': 'Al massimo ogni 2 minuti: un limite del server di Anthropic, condiviso con Claude Code.',
+        'acct_key_freq': "In questo modo l'account si aggiorna con l'intervallo della chiave di sessione, da 10 secondi: claude.ai non pone limiti.",
+        'acct_cc_freq': "In questo modo l'account si aggiorna con l'intervallo del login, al massimo ogni 2 minuti: un limite del server di Anthropic, condiviso con Claude Code.",
         'acct_pref_hint': "Automatico: la chiave di sessione se c'è, altrimenti il login di Claude Code.",
         'key_state_expired': 'Scaduta',
         'key_state_failing': 'Non risponde',
@@ -1133,11 +1155,7 @@ LANG = {
         'dlg_interval_row_key': '{name}: ogni {every}, chiave di sessione',
         'dlg_interval_row_cc': '{name}: ogni {every}, login di Claude Code (limite del server)',
         'dlg_interval_row_none': '{name}: ancora nessun modo per leggerlo',
-        'dlg_interval_login_nokey': '{name} si legge dal login di Claude Code, e il server di Anthropic lo permette al massimo una volta ogni 2 minuti. Aggiungi la sua chiave di sessione per aggiornarlo più spesso.',
-        'dlg_interval_login_pref': '{name} è impostato per leggersi dal login di Claude Code, e il server di Anthropic lo permette al massimo una volta ogni 2 minuti. Scegli Automatico nella sua pagina per usare la chiave di sessione.',
-        'dlg_interval_login_trouble': '{name} si legge dal login di Claude Code perché la sua chiave di sessione non funziona, e il server di Anthropic lo permette al massimo una volta ogni 2 minuti. Aggiorna la chiave per leggerlo più spesso.',
         'dlg_interval_add_key': 'Aggiungi chiave di sessione',
-        'dlg_interval_open_page': 'Apri la sua pagina',
         'every_s': '{n} s',
         'every_min': '{n} min',
         'every_min_s': '{m} min {s} s',
@@ -1253,8 +1271,11 @@ LANG = {
         'tip_taskbar': 'Mostra un pulsante nella taskbar con la barra di avanzamento del consumo.',
         'menu_refresh_interval': 'Intervallo aggiornamento\u2026',
         'dlg_interval_title': 'Intervallo aggiornamento',
-        'dlg_interval_label': 'Intervallo in secondi (minimo 10):',
-        'dlg_interval_invalid': 'Inserisci un numero tra 10 e 3600',
+        'dlg_interval_key_label': 'Con la chiave di sessione, in secondi (minimo {n}):',
+        'dlg_interval_login_label': 'Con il login di Claude Code, in secondi (minimo {n}):',
+        'dlg_interval_which': 'Un account usa il primo se ha una chiave di sessione che funziona, altrimenti il secondo.',
+        'dlg_interval_invalid_key': 'Chiave di sessione: inserisci un numero tra {lo} e {hi}.',
+        'dlg_interval_invalid_login': 'Login di Claude Code: inserisci un numero tra {lo} e {hi}.',
         'menu_quit': 'Chiudi',
         'menu_language': 'Lingua',
         'menu_check_updates': 'Controlla aggiornamenti\u2026',
@@ -1338,7 +1359,6 @@ LANG = {
         'reset_checking': 'Controllo dei reset\u2026',
         'reset_none': 'Nessuno disponibile adesso. Anthropic li concede di tanto in tanto, e compaiono qui.',
         'reset_grant_left': 'Disponibili: {left} su {total} \u00b7 fino al {when}',
-        'reset_full_what': 'Un reset azzera insieme il limite di 5 ore e quello settimanale.',
         'reset_use': 'Usa il reset',
         'reset_needs_limit': 'Si pu\u00f2 usare quando raggiungi un limite.',
         'reset_unusable': 'Non si pu\u00f2 usare in questo momento.',
@@ -1347,7 +1367,6 @@ LANG = {
         'reset_session_next': 'Il reset del limite di 5 ore torna disponibile dal {when}.',
         'reset_session_use': 'Azzera il limite di 5 ore',
         'reset_confirm_title': 'Usare il reset?',
-        'reset_confirm_full': 'L\u2019uso di 5 ore e settimanale di {name} torna a zero adesso. Non si pu\u00f2 annullare, e la settimana riparte comunque alla solita ora ({week}).',
         'reset_confirm_session': 'L\u2019uso di 5 ore di {name} torna a zero adesso. Il limite settimanale resta.',
         'reset_using': 'Uso il reset\u2026',
         'reset_done': 'Fatto: i limiti sono azzerati.',
@@ -1361,6 +1380,27 @@ LANG = {
         'reset_r_auth': 'La chiave di sessione \u00e8 stata rifiutata: aggiornala e riprova.',
         'reset_r_no_answer': 'Nessuna risposta da claude.ai. Controlla Impostazioni > Utilizzo su claude.ai prima di riprovare.',
         'reset_r_changed': 'Non \u00e8 stato usato niente: nel frattempo l\u2019account \u00e8 cambiato.',
+        'reset_kind_session': 'Reset di 5 ore',
+        'reset_kind_weekly': 'Reset settimanale',
+        'reset_kind_fable': 'Reset di Fable',
+        'reset_kind_full': 'Reset completo',
+        'reset_lim_five_hour': 'di 5 ore',
+        'reset_lim_seven_day': 'settimanale',
+        'reset_lim_fable': 'di Fable',
+        'reset_lim_opus': 'settimanale di Opus',
+        'reset_lim_sonnet': 'settimanale di Sonnet',
+        'reset_refills_0': 'Azzera adesso i limiti.',
+        'reset_refills_1': 'Azzera adesso il limite {a}.',
+        'reset_refills_2': 'Azzera adesso i limiti {a} e {b}.',
+        'reset_refills_3': 'Azzera adesso i limiti {a}, {b} e {c}.',
+        'reset_gives_back': 'Restituisce anche al limite settimanale quanto ha usato Fable questa settimana.',
+        'reset_fable_nothing': "Questa settimana Fable non ha usato niente: per ora non c'è niente da restituire.",
+        'reset_early_hint': 'Ti resta ancora il {pct}% del limite {limit}: conviene tenerlo per quando ci sei vicino.',
+        'reset_confirm_early': 'Ti resta ancora il {pct}% del limite {limit}.',
+        'reset_blocked': 'Non si può usare mentre sei al limite {limit}.',
+        'reset_confirm_grant': '{kind} per {name}. {what} Non si può annullare, e la settimana riparte comunque alla solita ora ({week}).',
+        'list_sep': ', ',
+        'sentence_sep': ' ',
     },
     'ja': {
         'current_session': '\u73fe\u5728\u306e\u30bb\u30c3\u30b7\u30e7\u30f3',
@@ -1431,8 +1471,8 @@ LANG = {
         'acct_read_with': 'データの取得方法',
         'key_expired_via_login': 'セッションキーの期限が切れています。更新するまで、数値は Claude Code のログインから最短2分ごとに取得します。',
         'key_failing_via_login': 'セッションキーが応答しません。数値は Claude Code のログインから最短2分ごとに取得します。',
-        'acct_key_freq': '設定した間隔で更新します。claude.ai 側の制限はありません。',
-        'acct_cc_freq': '最短2分ごと：Anthropic のサーバーによる制限で、Claude Code と共有されています。',
+        'acct_key_freq': 'この方法では、セッションキー用の間隔（最短10秒）で更新します。claude.ai 側の制限はありません。',
+        'acct_cc_freq': 'この方法では、ログイン用の間隔（最短2分）で更新します：Anthropic のサーバーによる制限で、Claude Code と共有されています。',
         'acct_pref_hint': '自動：セッションキーがあればそれを、なければ Claude Code のログインを使います。',
         'key_state_expired': '期限切れ',
         'key_state_failing': '応答なし',
@@ -1440,11 +1480,7 @@ LANG = {
         'dlg_interval_row_key': '{name}：{every}ごと（セッションキー）',
         'dlg_interval_row_cc': '{name}：{every}ごと（Claude Code ログイン、サーバーの制限）',
         'dlg_interval_row_none': '{name}：まだ取得方法がありません',
-        'dlg_interval_login_nokey': '{name} は Claude Code のログインで取得しており、Anthropic のサーバーにより2分より短い間隔では更新できません。より頻繁に更新するには、セッションキーを追加してください。',
-        'dlg_interval_login_pref': '{name} は Claude Code のログインで取得する設定で、Anthropic のサーバーにより2分より短い間隔では更新できません。セッションキーを使うには、そのページで「自動」を選んでください。',
-        'dlg_interval_login_trouble': '{name} はセッションキーが機能していないため Claude Code のログインで取得しており、Anthropic のサーバーにより2分より短い間隔では更新できません。より頻繁に更新するには、キーを更新してください。',
         'dlg_interval_add_key': 'セッションキーを追加',
-        'dlg_interval_open_page': 'ページを開く',
         'every_s': '{n}秒',
         'every_min': '{n}分',
         'every_min_s': '{m}分{s}秒',
@@ -1560,8 +1596,11 @@ LANG = {
         'tip_taskbar': '\u30bf\u30b9\u30af\u30d0\u30fc\u306b\u4f7f\u7528\u72b6\u6cc1\u3092\u91cd\u306d\u305f\u30dc\u30bf\u30f3\u3092\u8868\u793a\u3057\u307e\u3059\u3002',
         'menu_refresh_interval': '\u66f4\u65b0\u9593\u9694\u2026',
         'dlg_interval_title': '\u66f4\u65b0\u9593\u9694',
-        'dlg_interval_label': '\u79d2\u5358\u4f4d\u306e\u9593\u9694 (\u6700\u4f4e10):',
-        'dlg_interval_invalid': '10\u304b\u30893600\u306e\u6570\u5024\u3092\u5165\u529b',
+        'dlg_interval_key_label': 'セッションキー使用時の間隔（秒、最低{n}）:',
+        'dlg_interval_login_label': 'Claude Code ログイン使用時の間隔（秒、最低{n}）:',
+        'dlg_interval_which': 'セッションキーが使えるアカウントは上の間隔、それ以外は下の間隔で更新します。',
+        'dlg_interval_invalid_key': 'セッションキー：{lo}から{hi}の数値を入力してください。',
+        'dlg_interval_invalid_login': 'Claude Code ログイン：{lo}から{hi}の数値を入力してください。',
         'menu_quit': '\u7d42\u4e86',
         'menu_language': '\u8a00\u8a9e',
         'menu_check_updates': '\u66f4\u65b0\u3092\u78ba\u8a8d\u2026',
@@ -1645,7 +1684,6 @@ LANG = {
         'reset_checking': '\u30ea\u30bb\u30c3\u30c8\u3092\u78ba\u8a8d\u3057\u3066\u3044\u307e\u3059\u2026',
         'reset_none': '\u4eca\u4f7f\u3048\u308b\u30ea\u30bb\u30c3\u30c8\u306f\u3042\u308a\u307e\u305b\u3093\u3002Anthropic \u304b\u3089\u968f\u6642\u4ed8\u4e0e\u3055\u308c\u3001\u3053\u3053\u306b\u8868\u793a\u3055\u308c\u307e\u3059\u3002',
         'reset_grant_left': '\u6b8b\u308a {left}/{total} \u56de \u00b7 {when} \u307e\u3067',
-        'reset_full_what': '\u30ea\u30bb\u30c3\u30c8\u3059\u308b\u3068\u30015 \u6642\u9593\u3068\u9031\u9593\u306e\u4f7f\u7528\u91cf\u304c\u307e\u3068\u3081\u3066\u30bc\u30ed\u306b\u623b\u308a\u307e\u3059\u3002',
         'reset_use': '\u30ea\u30bb\u30c3\u30c8\u3092\u4f7f\u3046',
         'reset_needs_limit': '\u5236\u9650\u306b\u9054\u3059\u308b\u3068\u4f7f\u3048\u307e\u3059\u3002',
         'reset_unusable': '\u4eca\u306f\u4f7f\u3048\u307e\u305b\u3093\u3002',
@@ -1654,7 +1692,6 @@ LANG = {
         'reset_session_next': '5 \u6642\u9593\u306e\u5236\u9650\u306e\u30ea\u30bb\u30c3\u30c8\u306f {when} \u304b\u3089\u518d\u3073\u4f7f\u3048\u307e\u3059\u3002',
         'reset_session_use': '5 \u6642\u9593\u306e\u5236\u9650\u3092\u30ea\u30bb\u30c3\u30c8',
         'reset_confirm_title': '\u30ea\u30bb\u30c3\u30c8\u3092\u4f7f\u3044\u307e\u3059\u304b\uff1f',
-        'reset_confirm_full': '{name} \u306e 5 \u6642\u9593\u3068\u9031\u9593\u306e\u4f7f\u7528\u91cf\u304c\u4eca\u3059\u3050\u30bc\u30ed\u306b\u623b\u308a\u307e\u3059\u3002\u53d6\u308a\u6d88\u3057\u306f\u3067\u304d\u307e\u305b\u3093\u3002\u9031\u306e\u30ea\u30bb\u30c3\u30c8\u306f\u3044\u3064\u3082\u306e\u6642\u523b\uff08{week}\uff09\u306e\u307e\u307e\u3067\u3059\u3002',
         'reset_confirm_session': '{name} \u306e 5 \u6642\u9593\u306e\u4f7f\u7528\u91cf\u304c\u4eca\u3059\u3050\u30bc\u30ed\u306b\u623b\u308a\u307e\u3059\u3002\u9031\u9593\u306e\u5236\u9650\u306f\u305d\u306e\u307e\u307e\u9069\u7528\u3055\u308c\u307e\u3059\u3002',
         'reset_using': '\u30ea\u30bb\u30c3\u30c8\u3092\u4f7f\u3063\u3066\u3044\u307e\u3059\u2026',
         'reset_done': '\u5b8c\u4e86: \u5236\u9650\u304c\u30ea\u30bb\u30c3\u30c8\u3055\u308c\u307e\u3057\u305f\u3002',
@@ -1668,6 +1705,27 @@ LANG = {
         'reset_r_auth': '\u30bb\u30c3\u30b7\u30e7\u30f3\u30ad\u30fc\u304c\u62d2\u5426\u3055\u308c\u307e\u3057\u305f\u3002\u66f4\u65b0\u3057\u3066\u304b\u3089\u3082\u3046\u4e00\u5ea6\u304a\u8a66\u3057\u304f\u3060\u3055\u3044\u3002',
         'reset_r_no_answer': 'claude.ai \u304b\u3089\u5fdc\u7b54\u304c\u3042\u308a\u307e\u305b\u3093\u3002\u3082\u3046\u4e00\u5ea6\u8a66\u3059\u524d\u306b\u3001claude.ai \u306e\u8a2d\u5b9a > \u4f7f\u7528\u72b6\u6cc1\u3092\u78ba\u8a8d\u3057\u3066\u304f\u3060\u3055\u3044\u3002',
         'reset_r_changed': '\u4f7f\u7528\u3055\u308c\u3066\u3044\u307e\u305b\u3093: \u305d\u306e\u9593\u306b\u30a2\u30ab\u30a6\u30f3\u30c8\u304c\u5909\u308f\u308a\u307e\u3057\u305f\u3002',
+        'reset_kind_session': '5時間のリセット',
+        'reset_kind_weekly': '週間のリセット',
+        'reset_kind_fable': 'Fable のリセット',
+        'reset_kind_full': '完全リセット',
+        'reset_lim_five_hour': '5時間',
+        'reset_lim_seven_day': '週間',
+        'reset_lim_fable': 'Fable ',
+        'reset_lim_opus': 'Opus の週間',
+        'reset_lim_sonnet': 'Sonnet の週間',
+        'reset_refills_0': '制限を今すぐリセットします。',
+        'reset_refills_1': '{a}の制限を今すぐリセットします。',
+        'reset_refills_2': '{a}と{b}の制限を今すぐリセットします。',
+        'reset_refills_3': '{a}、{b}、{c}の制限を今すぐリセットします。',
+        'reset_gives_back': '今週 Fable が使った分も、週間の制限に戻ります。',
+        'reset_fable_nothing': '今週 Fable はまだ何も使っていないため、今は戻る分がありません。',
+        'reset_early_hint': '{limit}の制限はまだ {pct}% 残っています。上限に近づいてから使うのがおすすめです。',
+        'reset_confirm_early': '{limit}の制限はまだ {pct}% 残っています。',
+        'reset_blocked': '{limit}の制限に達している間は使えません。',
+        'reset_confirm_grant': '{kind}（{name}）：{what}取り消しはできません。週のリセットはいつもの時刻（{week}）のままです。',
+        'list_sep': '、',
+        'sentence_sep': '',
     },
 }
 
@@ -3908,12 +3966,21 @@ def _curl_get(url, session_key):
 
 
 # ── Limit resets (#14) ─────────────────────────────────────────────────────
-# Anthropic grants resets now and then (a model launch, a promotion): a full
-# one clears the 5-hour and weekly limits together, and some plans also get a
-# reset of the 5-hour limit once a week, offered at that limit. claude.ai
-# shows them under Settings > Usage; the usage answer carries them when asked
-# with the query below, as `cedar_ember` (the grants of full resets) and
-# `juniper_tide` (the 5-hour one), and both are null without it. Read from
+# Anthropic grants resets now and then (a model launch, a promotion, a month),
+# and some plans also get a reset of the 5-hour limit once a week, offered at
+# that limit. claude.ai shows them under Settings > Usage; the usage answer
+# carries them when asked with the query below, as `cedar_ember` (the grants)
+# and `juniper_tide` (the weekly 5-hour one), and both are null without it.
+# 🔴 The grants are of different kinds, and the same grant is of another kind
+# on another account (measured on 2026-11-19): November's "full limit reset"
+# cleared the 5-hour and weekly limits on a Max 5x account, and only the week
+# on a Max 20x account that has no 5-hour limit; the Fable resets clear
+# Fable's share of the week (seven_day_overage_included), the 5-hour limit
+# where there is one, and give back to the week what Fable used. Until 2.12
+# every grant was shown and confirmed as a reset of the 5-hour and weekly
+# limits, with one button for the server's next grant. Kinds, what each
+# refills and which grant a use takes follow Claude Code 2.1.327 (its
+# functions mt, Yr, Ge and zr). Read from
 # Claude Code 2.1.300, which uses the same blocks for /limit-reset, and
 # measured on 2026-10-15. Only claude.ai may redeem one: the Claude Code token
 # is answered "surface", so this takes the account's session key.
@@ -3928,6 +3995,17 @@ RESET_STATUS_REUSE_S = 60
 # a page opened again.
 RESET_NOTE_S = 300
 _GRANT_ID = re.compile(r'^[a-z0-9_-]{1,40}$')      # what the server takes
+# The kinds of grant, the smallest first, as Claude Code offers them.
+RESET_KINDS = ('session', 'weekly', 'fable', 'full')
+# The limits a grant can clear, as `clears` and `percent_used` name them, and
+# the name each is said with (reset_limit_name). Fable's share of the week is
+# Fable's when the grant gives back what Fable used, the week's otherwise.
+_RESET_LIMITS = {'five_hour': 'five_hour', 'seven_day': 'seven_day',
+                 'seven_day_opus': 'opus', 'seven_day_sonnet': 'sonnet',
+                 'seven_day_overage_included': None}
+# Under this share used of the limit it refills most, a reset's block
+# advises keeping it for later (on the user's request, 2026-11-19).
+RESET_EARLY_PCT = 80
 # A reset that was not used, and the sentence that says why.
 RESET_OUTCOME_KEYS = {
     'already_used': 'reset_r_already_used', 'not_limited': 'reset_r_not_limited',
@@ -3956,7 +4034,8 @@ def parse_resets(data):
 
     {'grants': [...], 'next_grant': id or None, 'session': {...} or None,
     'weekly_resets_at': iso or None}. A grant is {'id', 'label', 'left',
-    'total', 'ends_at', 'usable', 'needs_limit', 'clears'}, kept only with a
+    'total', 'ends_at', 'usable', 'needs_limit', 'clears', 'type',
+    'gives_back', 'percent', 'blocking', 'reason', 'kind'}, kept only with a
     reset left and an id the server would take back. `session` is the 5-hour
     reset, only for an account the server offers it to: {'available',
     'next_at', 'per_week'}."""
@@ -3976,13 +4055,25 @@ def parse_resets(data):
                 if not isinstance(left, int) or isinstance(left, bool) or left <= 0:
                     continue
                 total = g.get('resets_total')
-                out['grants'].append({
+                used = g.get('percent_used') if isinstance(g.get('percent_used'), dict) else {}
+                reason = g.get('unavailable_reason')
+                grant = {
                     'id': gid, 'label': str(g.get('label') or ''), 'left': left,
                     'total': total if isinstance(total, int) and total >= left else left,
                     'ends_at': g.get('ends_at'),
                     'usable': bool(g.get('usable_now')) and not g.get('paused'),
                     'needs_limit': bool(g.get('use_requires_limit')),
-                    'clears': [c for c in g.get('clears') or [] if isinstance(c, str)]})
+                    'clears': [c for c in g.get('clears') or [] if isinstance(c, str)],
+                    'type': g.get('type') if g.get('type') in RESET_KINDS else None,
+                    'gives_back': g.get('gives_back_weekly') is True,
+                    'percent': {k: v for k, v in used.items() if k in _RESET_LIMITS
+                                and isinstance(v, int) and not isinstance(v, bool)
+                                and 0 <= v <= 100},
+                    'blocking': [b for b in g.get('blocking') or [] if isinstance(b, str)],
+                    'reason': (reason if isinstance(reason, str) else
+                               'cooldown' if full.get('cooldown_until') else None)}
+                grant['kind'] = reset_kind(grant)
+                out['grants'].append(grant)
             nxt = full.get('next_grant_id')
             if any(g['id'] == nxt for g in out['grants']):
                 out['next_grant'] = nxt
@@ -3993,6 +4084,153 @@ def parse_resets(data):
                           'next_at': session.get('next_available_at'),
                           'per_week': per_week if isinstance(per_week, int) and per_week > 0 else 1}
     return out
+
+
+def reset_kind(grant):
+    """A grant's kind (RESET_KINDS), as Claude Code 2.1.327 tells it: 'fable'
+    when it gives back to the week what Fable used, else the kind the server
+    names, else what it clears says (the 5-hour limit only: 'session'; no
+    5-hour limit: 'weekly'; both: 'full')."""
+    if grant.get('gives_back'):
+        return 'fable'
+    if grant.get('type') in RESET_KINDS:
+        return grant['type']
+    clears = grant.get('clears') or []
+    five = 'five_hour' in clears
+    other = any(c != 'five_hour' for c in clears)
+    if five and not other:
+        return 'session'
+    return 'weekly' if other and not five else 'full'
+
+
+def _reset_limit(clear, gives_back):
+    """The name a limit in `clears` is said with, or None for one nobody
+    needs told (Cowork, apps)."""
+    if clear == 'seven_day_overage_included':
+        return 'fable' if gives_back else 'seven_day'
+    return _RESET_LIMITS.get(clear)
+
+
+def reset_refills(grant):
+    """The limits a grant refills, by name ('fable', 'five_hour',
+    'seven_day', 'opus', 'sonnet'), Fable first when it gives back what
+    Fable used (Claude Code 2.1.327, Yr)."""
+    out = ['fable'] if grant.get('gives_back') else []
+    for c in grant.get('clears') or []:
+        name = _reset_limit(c, grant.get('gives_back'))
+        if name and name not in out:
+            out.append(name)
+    return out
+
+
+def reset_early(grant):
+    """What is still left of the most used limit a grant refills, as (name,
+    percent left), or None when the grant does not say or that limit is
+    reached: a reset used then is used before it is needed (Claude Code
+    2.1.327, zr)."""
+    best = None
+    for c in grant.get('clears') or []:
+        used = (grant.get('percent') or {}).get(c)
+        if used is not None and (best is None or used > best[1]):
+            best = (c, used)
+    if best is None or best[1] >= 100:
+        return None
+    name = _reset_limit(best[0], grant.get('gives_back'))
+    return (name, 100 - best[1]) if name else None
+
+
+def reset_fable_unused(grant):
+    """A Fable reset in a week Fable used nothing: nothing to give back yet."""
+    return (bool(grant.get('gives_back'))
+            and (grant.get('percent') or {}).get('seven_day_overage_included') == 0)
+
+
+def reset_advice(grant, card):
+    """The limit the advice about using a reset early speaks of, as (name,
+    percent left), or None. On the card (`card`) only while that limit is far
+    from full; in the confirmation whenever it is not reached, as Claude Code
+    says it. Never Fable's own limit when Fable used nothing: the block says
+    that already."""
+    early = reset_early(grant)
+    if early is None or (early[0] == 'fable' and reset_fable_unused(grant)):
+        return None
+    if card and early[1] <= 100 - RESET_EARLY_PCT:
+        return None
+    return early
+
+
+def reset_offers(status, now=None):
+    """The grants by kind, in RESET_KINDS order: {'kind', 'grants', 'left',
+    'total', 'target'}. `target` is the grant a use of that kind takes: the
+    first usable one in the server's order, not ended (Claude Code 2.1.327,
+    Ge). The user chooses the kind: the server's next grant is only the one
+    Claude Code offers first at a limit."""
+    now = time.time() if now is None else now
+    groups = {}
+    for g in (status or {}).get('grants') or []:
+        kind = g.get('kind') or reset_kind(g)
+        group = groups.setdefault(kind, {'kind': kind, 'grants': [], 'left': 0,
+                                         'total': 0, 'target': None})
+        group['grants'].append(g)
+        group['left'] += g.get('left') or 0
+        group['total'] += g.get('total') or g.get('left') or 0
+        end = _iso_local(g.get('ends_at'))
+        if (group['target'] is None and g.get('usable')
+                and (end is None or end.timestamp() > now)):
+            group['target'] = g
+    return [groups[k] for k in RESET_KINDS if k in groups]
+
+
+def reset_limit_name(name):
+    """A limit's name as the sentences take it ('weekly', 'di 5 ore')."""
+    return t('reset_lim_' + name)
+
+
+def reset_refills_text(grant):
+    """'Refills your 5-hour and weekly limits now.'"""
+    names = [reset_limit_name(n) for n in reset_refills(grant)]
+    if not names:
+        return t('reset_refills_0')
+    if len(names) == 1:
+        return t('reset_refills_1').format(a=names[0])
+    if len(names) == 2:
+        return t('reset_refills_2').format(a=names[0], b=names[1])
+    return t('reset_refills_3').format(a=t('list_sep').join(names[:-2]),
+                                       b=names[-2], c=names[-1])
+
+
+def reset_reason_text(grant):
+    """Why a grant cannot be used now (Claude Code 2.1.327, Br)."""
+    reason = grant.get('reason')
+    if reason == 'cooldown':
+        return t('reset_r_cooldown')
+    limit = {'blocked_five_hour': 'five_hour', 'blocked_seven_day': 'seven_day',
+             'blocked_opus': 'opus', 'blocked_sonnet': 'sonnet'}.get(reason)
+    for b in grant.get('blocking') or []:
+        limit = limit or _RESET_LIMITS.get(b)
+    if limit:
+        return t('reset_blocked').format(limit=reset_limit_name(limit))
+    if reason == 'needs_limit' or grant.get('needs_limit'):
+        return t('reset_needs_limit')
+    return t('reset_unusable')
+
+
+def reset_confirm_text(grant, name, week):
+    """The confirmation of a use: the kind, what it refills, what it gives
+    back, how much is still left of the limit it refills most, and that the
+    week keeps its day."""
+    what = [reset_refills_text(grant)]
+    if grant.get('gives_back'):
+        what.append(t('reset_gives_back'))
+        if reset_fable_unused(grant):
+            what.append(t('reset_fable_nothing'))
+    early = reset_advice(grant, card=False)
+    if early:
+        what.append(t('reset_confirm_early').format(
+            pct=early[1], limit=reset_limit_name(early[0])))
+    return t('reset_confirm_grant').format(
+        kind=t('reset_kind_' + (grant.get('kind') or reset_kind(grant))), name=name,
+        what=t('sentence_sep').join(what), week=week)
 
 
 def fetch_resets(session_key, org_id):
@@ -4433,6 +4671,16 @@ CC_MIN_GAP_S = 120
 # under the gap, so that the refresh at the gap reads it anew, while a click on
 # Refresh or a page opened in between does not ask again.
 CC_REUSE_S = CC_MIN_GAP_S - 5
+
+
+def login_refresh_ms(cfg):
+    """The refresh interval of an account read through the Claude Code
+    login: a setting of its own since 2.12, never under CC_MIN_GAP_S. Until
+    the user sets it, the session key's raised to that floor."""
+    ms = cfg.get('refresh_login_ms')
+    if not isinstance(ms, int) or isinstance(ms, bool) or ms <= 0:
+        ms = cfg.get('refresh_ms', REFRESH)
+    return max(ms, CC_MIN_GAP_S * 1000)
 _CC_USAGE_CACHE = {'key': None, 'at': 0.0, 'data': None}
 
 
@@ -7363,11 +7611,13 @@ class Widget:
 
     def _effective_refresh_ms(self, acc=None):
         """The refresh interval as it is really kept for `acc` (the account on
-        show by default): the one set, raised to CC_MIN_GAP_S when the account
-        is read through the Claude Code login, whose endpoint bears no more.
+        show by default): the session key's, or the Claude Code login's when
+        the account is read that way (two settings since 2.12, each with its
+        floor: the login's endpoint bears no more than one in CC_MIN_GAP_S).
         The countdown counts this, so it says when the next reading comes."""
-        ms = self.cfg.get('refresh_ms', REFRESH)
-        return max(ms, CC_MIN_GAP_S * 1000) if self._reads_by_login(acc) else ms
+        if self._reads_by_login(acc):
+            return login_refresh_ms(self.cfg)
+        return self.cfg.get('refresh_ms', REFRESH)
 
     # ── Countdown display helpers ───────────────────
 
@@ -9934,58 +10184,48 @@ class Widget:
 
     def _show_interval_dialog_now(self):
         accounts = [a for a in self.cfg.get('accounts', []) if isinstance(a, dict)]
-        dw, dh = self._dlg_size(460, 260)
+        dw, dh = self._dlg_size(460, 320)
         dlg, body = self._build_dialog_frame(t('dlg_interval_title'), dw, dh, key='interval')
-
-        # The account on show, when the Claude Code login reads it: below
-        # CC_MIN_GAP_S the number is refused, and why is said from the start,
-        # with the way out beside Save (2.12, on the user's request).
-        acc = active_account(self.cfg)
-        block = None
-        if acc is not None and self._reads_by_login(acc):
-            if AUTH_KEY not in account_methods(acc):
-                block = ('dlg_interval_login_nokey', 'dlg_interval_add_key',
-                         lambda: self._edit_account_key(acc, lambda: None))
-            elif acc.get('auth_pref') == AUTH_CC:
-                block = ('dlg_interval_login_pref', 'dlg_interval_open_page',
-                         lambda: self._account_details_dialog(acc, lambda: None,
-                                                              advanced=True))
-            else:
-                block = ('dlg_interval_login_trouble', 'dlg_update_key',
-                         lambda: self._edit_account_key(acc, lambda: None))
 
         # Bottom controls first (see the layout contract in _build_dialog_frame).
         btn_frame = tk.Frame(body, bg=BG)
         btn_frame.pack(fill='x', side='bottom', pady=(12, 0))
 
-        tk.Label(body, text=t('dlg_interval_label'), font=FT_DLG_H, fg=FG,
-                 bg=BG, anchor='w').pack(fill='x')
+        # Two intervals, each with its own floor (2.12, on the user's request):
+        # the session key's, which claude.ai does not ration, and the Claude
+        # Code login's, which its server gives about once every CC_MIN_GAP_S.
+        # One number for both said 10 seconds where the login could not go
+        # under two minutes, and the real floors could not be told.
+        def field(label, secs, gap):
+            tk.Label(body, text=label, font=FT_DLG_H, fg=FG, bg=BG, anchor='w',
+                     justify='left', wraplength=dw - 40).pack(fill='x', pady=(gap, 0))
+            wrap = tk.Frame(body, bg=BAR_BG, padx=1, pady=1)
+            wrap.pack(fill='x', pady=(8, 0))
+            # A variable rather than key events: the rows below follow any
+            # change of the number, a paste with the mouse included.
+            var = tk.StringVar(dlg, value=str(secs))
+            entry = tk.Entry(wrap, font=FT_DLG_BODY, bg=BAR_BG, fg=FG,
+                             insertbackground=FG, bd=0, textvariable=var,
+                             highlightthickness=0, relief='flat')
+            entry.pack(fill='x', ipady=7, ipadx=10)
+            entry.bind('<FocusIn>', lambda e: wrap.configure(bg=FOCUS_RING))
+            entry.bind('<FocusOut>', lambda e: wrap.configure(bg=BAR_BG))
+            return var, entry
 
-        entry_wrap = tk.Frame(body, bg=BAR_BG, padx=1, pady=1)
-        entry_wrap.pack(fill='x', pady=(10, 0))
-        # A variable rather than key events: the rows below follow any change
-        # of the number, a paste with the mouse included.
-        value = tk.StringVar(dlg)
-        entry = tk.Entry(entry_wrap, font=FT_DLG_BODY, bg=BAR_BG, fg=FG,
-                         insertbackground=FG, bd=0, textvariable=value,
-                         highlightthickness=0, relief='flat')
-        entry.pack(fill='x', ipady=7, ipadx=10)
-        entry.bind('<FocusIn>', lambda e: entry_wrap.configure(bg=FOCUS_RING))
-        entry.bind('<FocusOut>', lambda e: entry_wrap.configure(bg=BAR_BG))
-
-        current_secs = self.cfg.get('refresh_ms', REFRESH) // 1000
-        entry.insert(0, str(current_secs))
-        entry.select_range(0, 'end')
-        entry.focus_set()
+        key_var, key_entry = field(t('dlg_interval_key_label').format(n=REFRESH_MIN_S),
+                                   self.cfg.get('refresh_ms', REFRESH) // 1000, 0)
+        login_var, login_entry = field(t('dlg_interval_login_label').format(n=CC_MIN_GAP_S),
+                                       login_refresh_ms(self.cfg) // 1000, 12)
+        key_entry.select_range(0, 'end')
+        key_entry.focus_set()
 
         status_lbl = tk.Label(body, text='', font=FT_DLG_HINT, fg=RED, bg=BG,
-                              anchor='w', wraplength=dw - 40)
+                              anchor='w', justify='left', wraplength=dw - 40)
         status_lbl.pack(fill='x', pady=(8, 0))
+        tk.Label(body, text=t('dlg_interval_which'), font=FT_DLG_HINT, fg=DIM, bg=BG,
+                 anchor='w', justify='left', wraplength=dw - 40).pack(fill='x')
 
-        # The interval is one for all the accounts, but how often each is
-        # really read depends on the way it is read: said for each, at the
-        # number being typed. A 30-second interval refreshed the numbers every
-        # three minutes, and nothing said so (2026-11-17).
+        # How often each account is really read, at the numbers being typed.
         tk.Label(body, text=t('dlg_interval_accounts'), font=FT_DLG_HINT, fg=DIM,
                  bg=BG, anchor='w').pack(fill='x', pady=(10, 2))
         rows = []
@@ -9994,49 +10234,52 @@ class Widget:
                            justify='left', wraplength=dw - 40)
             lbl.pack(fill='x')
             rows.append((a, lbl))
-        note_lbl = None
-        if block:
-            note_lbl = tk.Label(body, text=t(block[0]).format(
-                name=acc.get('name') or acc.get('email') or '?'), font=FT_DLG_HINT,
-                fg=DIM, bg=BG, anchor='w', justify='left', wraplength=dw - 40)
-            note_lbl.pack(fill='x', pady=(10, 0))
 
-        def typed():
-            # Read through the variable: this closure is what keeps it alive.
-            # Left to the entry alone, Python frees it when this method
-            # returns, and its trace goes with it.
+        def number(var, low):
+            """The number in a field, or None when it is none, or out of its
+            bounds."""
             try:
-                return int(value.get().strip())
+                n = int(var.get().strip())
             except ValueError:
                 return None
+            return n if low <= n <= REFRESH_MAX_S else None
 
+        # show_rows and save_interval read the variables: these closures are
+        # what keep them alive. Left to the entries alone, Python frees them
+        # when this method returns, and their traces go with them.
         def show_rows(*_):
-            secs = typed()
+            key_s = number(key_var, REFRESH_MIN_S)
+            login_s = number(login_var, CC_MIN_GAP_S)
             for a, lbl in rows:
                 name = a.get('name') or a.get('email') or '?'
                 if not account_methods(a):
                     lbl.config(text=t('dlg_interval_row_none').format(name=name), fg=DIM)
                     continue
                 login = self._reads_by_login(a)
-                every = '?' if secs is None or secs < 1 else _every_text(
-                    max(secs, CC_MIN_GAP_S) if login else secs)
+                secs = login_s if login else key_s
                 lbl.config(text=t('dlg_interval_row_cc' if login else 'dlg_interval_row_key')
-                           .format(name=name, every=every), fg=FG)
+                           .format(name=name, every='?' if secs is None else _every_text(secs)),
+                           fg=FG)
 
         show_rows()
-        value.trace_add('write', show_rows)
+        key_var.trace_add('write', show_rows)
+        login_var.trace_add('write', show_rows)
 
         def save_interval():
-            secs = typed()
-            if secs is None or secs < 10 or secs > 3600:
-                status_lbl.config(text=t('dlg_interval_invalid'))
+            key_s = number(key_var, REFRESH_MIN_S)
+            login_s = number(login_var, CC_MIN_GAP_S)
+            if key_s is None:
+                status_lbl.config(text=t('dlg_interval_invalid_key').format(
+                    lo=REFRESH_MIN_S, hi=REFRESH_MAX_S))
+                key_entry.focus_set()
                 return
-            if block and secs < CC_MIN_GAP_S:
-                # Refused, and the reason, already on the page, turns red.
-                status_lbl.config(text='')
-                note_lbl.config(fg=RED)
+            if login_s is None:
+                status_lbl.config(text=t('dlg_interval_invalid_login').format(
+                    lo=CC_MIN_GAP_S, hi=REFRESH_MAX_S))
+                login_entry.focus_set()
                 return
-            self.cfg['refresh_ms'] = secs * 1000
+            self.cfg['refresh_ms'] = key_s * 1000
+            self.cfg['refresh_login_ms'] = login_s * 1000
             save_cfg(self.cfg)
             if self._countdown_job:
                 self.root.after_cancel(self._countdown_job)
@@ -10047,16 +10290,20 @@ class Widget:
             self._schedule()
             dlg.destroy()
 
-        def lift_block():
-            dlg.destroy()
-            block[2]()
-
         self._primary_pill(btn_frame, t('dlg_save'), save_interval).pack(side='right')
         self._secondary_pill(btn_frame, t('dlg_cancel'), dlg.destroy).pack(
             side='right', padx=(0, 8))
-        if block:
-            self._secondary_pill(btn_frame, t(block[1]), lift_block).pack(side='left')
-        entry.bind('<Return>', lambda e: save_interval())
+        # The account on show, read through the Claude Code login for want of
+        # a session key: the way to the first interval sits beside Save.
+        acc = active_account(self.cfg)
+        if (acc is not None and self._reads_by_login(acc)
+                and AUTH_KEY not in account_methods(acc)):
+            def add_key():
+                dlg.destroy()
+                self._edit_account_key(acc, lambda: None)
+            self._secondary_pill(btn_frame, t('dlg_interval_add_key'), add_key).pack(side='left')
+        key_entry.bind('<Return>', lambda e: save_interval())
+        login_entry.bind('<Return>', lambda e: save_interval())
 
     # ── Auto-update ──────────────────────────────────
 
@@ -11691,13 +11938,20 @@ class Widget:
             if tip:
                 self._tooltip(label, tip)
 
-        def block(lines, action, gap, tip=''):
-            # `tip`: what the block's reset does, on hover. On the card it
-            # was one more line, and with the advanced options open the page
-            # ran past a 1080p screen at 150% (measured 2026-10-18); the
-            # confirmation says it again before any use.
+        def block(lines, action, gap, tip='', title=None):
+            # `tip`: the server's own words for the block's grants, on hover
+            # (in English, as claude.ai sends them). `title`: the kind of
+            # reset, above what it does (2.12).
             frame = tk.Frame(content, bg=BAR_BG)
             frame.pack(fill='x')
+            if title:
+                head = tk.Label(frame, text=title, font=FT_B, fg=FG, bg=BAR_BG,
+                                anchor='w', justify='left',
+                                wraplength=inner_w - self.dp(28))
+                head.pack(fill='x', pady=(gap, 0))
+                if tip:
+                    self._tooltip(head, tip)
+                gap = 0
             for i, line in enumerate(lines):
                 say(frame, line, gap if i == 0 else 0, tip)
             if action:
@@ -11782,25 +12036,38 @@ class Widget:
                 block([t('reset_failed_check').format(why=error)], None, first)
             elif status is not None:
                 grants = status['grants']
-                pick = next((g for g in grants if g['id'] == status['next_grant']), None) \
-                    or next((g for g in grants if g['usable']), None)
-                if grants:
+                # A block for each kind of reset, with what it refills, its
+                # own button and its own confirmation: the user chooses which
+                # to use. Until 2.12 every grant was said as a reset of the
+                # 5-hour and weekly limits, under one button for the server's
+                # next grant (see RESET_KINDS).
+                for offer in reset_offers(status):
+                    g = offer['target'] or offer['grants'][0]
                     lines = [t('reset_grant_left').format(
-                        left=g['left'], total=g['total'], when=reset_when(g['ends_at']) or '?')
-                        for g in grants]
+                        left=offer['left'], total=max(offer['total'], offer['left']),
+                        when=reset_when(g.get('ends_at')) or '?'), reset_refills_text(g)]
+                    if g.get('gives_back'):
+                        lines.append(t('reset_gives_back'))
+                        if reset_fable_unused(g):
+                            lines.append(t('reset_fable_nothing'))
                     action = None
-                    if pick is not None and pick['usable']:
+                    if offer['target'] is not None:
                         # Being used: no button, and nothing that says it
                         # cannot be (review of 2.11, first iteration).
                         if not using:
                             usable = True
+                            # A limit still far from full: better kept.
+                            early = reset_advice(g, card=True)
+                            if early:
+                                lines.append(t('reset_early_hint').format(
+                                    pct=early[1], limit=reset_limit_name(early[0])))
                             action = (t('reset_use'),
-                                      lambda g=pick, tg=tag: ask(RESET_PROGRAM_FULL, g, tg))
-                    elif pick is not None and pick['needs_limit']:
-                        lines.append(t('reset_needs_limit'))
+                                      lambda g=g, tg=tag: ask(RESET_PROGRAM_FULL, g, tg))
                     else:
-                        lines.append(t('reset_unusable'))
-                    block(lines, action, first, t('reset_full_what'))
+                        lines.append(reset_reason_text(g))
+                    tip = '\n'.join(dict.fromkeys(x['label'] for x in offer['grants']
+                                                  if x.get('label')))
+                    block(lines, action, first, tip, title=t('reset_kind_' + offer['kind']))
                     first = self.dp(8)
                 session = status['session']
                 said_session = False
@@ -11908,7 +12175,7 @@ class Widget:
             name = (holder() or acc).get('name') or '-'
             if program == RESET_PROGRAM_FULL:
                 week = reset_when((state['status'] or {}).get('weekly_resets_at')) or '?'
-                msg = t('reset_confirm_full').format(name=name, week=week)
+                msg = reset_confirm_text(grant, name, week)
             else:
                 msg = t('reset_confirm_session').format(name=name)
             self._confirm_dialog(t('reset_confirm_title'), msg,
@@ -11933,7 +12200,7 @@ class Widget:
             key, org = a.get('session_key'), a.get('org_id')
             claims[acc_id] = {'busy': True, 'note': '', 'at': time.monotonic(), 'org': org}
             redraw_current()
-            wlog(f'RESET  using a {"full" if program == RESET_PROGRAM_FULL else "5-hour"} reset')
+            wlog(f'RESET  using a {reset_kind(grant) if grant else "weekly 5-hour"} reset')
 
             def work():
                 try:
