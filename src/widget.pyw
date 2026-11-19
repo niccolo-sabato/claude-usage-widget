@@ -842,7 +842,7 @@ LANG = {
         'key_state_failing': 'Not answering',
         'dlg_interval_accounts': 'How each account is updated:',
         'dlg_interval_row_key': '{name}: every {every}, session key',
-        'dlg_interval_row_cc': '{name}: every {every}, Claude Code login (server limit)',
+        'dlg_interval_row_cc': '{name}: every {every}, Claude Code login',
         'dlg_interval_row_none': '{name}: no way to read it yet',
         'dlg_interval_add_key': 'Add session key',
         'every_s': '{n} s',
@@ -947,7 +947,7 @@ LANG = {
         'dlg_interval_title': 'Refresh interval',
         'dlg_interval_key_label': 'With the session key, in seconds (minimum {n}):',
         'dlg_interval_login_label': 'With the Claude Code login, in seconds (minimum {n}):',
-        'dlg_interval_which': 'An account uses the first when it has a session key that works, otherwise the second.',
+        'dlg_interval_which': 'Each account uses the interval of the way it is read, as listed below.',
         'dlg_interval_invalid_key': 'Session key: enter a number between {lo} and {hi}.',
         'dlg_interval_invalid_login': 'Claude Code login: enter a number between {lo} and {hi}.',
         'menu_quit': 'Quit',
@@ -1074,6 +1074,12 @@ LANG = {
         'reset_early_hint': 'You still have {pct}% of your {limit} limit left: better kept for when you are close to it.',
         'reset_confirm_early': 'You still have {pct}% of your {limit} limit left.',
         'reset_blocked': 'It cannot be used while you are at your {limit} limit.',
+        'reset_blocked_other': 'It cannot be used while you are at another limit it does not refill.',
+        'reset_cannot_clear': 'It does not refill the limit you are at.',
+        'reset_done_1': 'Done: the {a} limit is reset.',
+        'reset_done_2': 'Done: the {a} and {b} limits are reset.',
+        'reset_done_3': 'Done: the {a}, {b} and {c} limits are reset.',
+        'reset_done_gives_back': 'What Fable used is back in your weekly limit.',
         'reset_confirm_grant': '{kind} for {name}. {what} This cannot be undone, and the week still restarts at its usual time ({week}).',
         'list_sep': ', ',
         'sentence_sep': ' ',
@@ -1153,7 +1159,7 @@ LANG = {
         'key_state_failing': 'Non risponde',
         'dlg_interval_accounts': 'Come si aggiorna ogni account:',
         'dlg_interval_row_key': '{name}: ogni {every}, chiave di sessione',
-        'dlg_interval_row_cc': '{name}: ogni {every}, login di Claude Code (limite del server)',
+        'dlg_interval_row_cc': '{name}: ogni {every}, login di Claude Code',
         'dlg_interval_row_none': '{name}: ancora nessun modo per leggerlo',
         'dlg_interval_add_key': 'Aggiungi chiave di sessione',
         'every_s': '{n} s',
@@ -1273,7 +1279,7 @@ LANG = {
         'dlg_interval_title': 'Intervallo aggiornamento',
         'dlg_interval_key_label': 'Con la chiave di sessione, in secondi (minimo {n}):',
         'dlg_interval_login_label': 'Con il login di Claude Code, in secondi (minimo {n}):',
-        'dlg_interval_which': 'Un account usa il primo se ha una chiave di sessione che funziona, altrimenti il secondo.',
+        'dlg_interval_which': "Ogni account usa l'intervallo del modo in cui viene letto, come indicato qui sotto.",
         'dlg_interval_invalid_key': 'Chiave di sessione: inserisci un numero tra {lo} e {hi}.',
         'dlg_interval_invalid_login': 'Login di Claude Code: inserisci un numero tra {lo} e {hi}.',
         'menu_quit': 'Chiudi',
@@ -1398,6 +1404,12 @@ LANG = {
         'reset_early_hint': 'Ti resta ancora il {pct}% del limite {limit}: conviene tenerlo per quando ci sei vicino.',
         'reset_confirm_early': 'Ti resta ancora il {pct}% del limite {limit}.',
         'reset_blocked': 'Non si può usare mentre sei al limite {limit}.',
+        'reset_blocked_other': 'Non si può usare mentre sei a un altro limite che non azzera.',
+        'reset_cannot_clear': 'Non azzera il limite che hai raggiunto.',
+        'reset_done_1': 'Fatto: il limite {a} è azzerato.',
+        'reset_done_2': 'Fatto: i limiti {a} e {b} sono azzerati.',
+        'reset_done_3': 'Fatto: i limiti {a}, {b} e {c} sono azzerati.',
+        'reset_done_gives_back': 'Quanto ha usato Fable è tornato nel limite settimanale.',
         'reset_confirm_grant': '{kind} per {name}. {what} Non si può annullare, e la settimana riparte comunque alla solita ora ({week}).',
         'list_sep': ', ',
         'sentence_sep': ' ',
@@ -1478,7 +1490,7 @@ LANG = {
         'key_state_failing': '応答なし',
         'dlg_interval_accounts': '各アカウントの更新:',
         'dlg_interval_row_key': '{name}：{every}ごと（セッションキー）',
-        'dlg_interval_row_cc': '{name}：{every}ごと（Claude Code ログイン、サーバーの制限）',
+        'dlg_interval_row_cc': '{name}：{every}ごと（Claude Code ログイン）',
         'dlg_interval_row_none': '{name}：まだ取得方法がありません',
         'dlg_interval_add_key': 'セッションキーを追加',
         'every_s': '{n}秒',
@@ -1598,7 +1610,7 @@ LANG = {
         'dlg_interval_title': '\u66f4\u65b0\u9593\u9694',
         'dlg_interval_key_label': 'セッションキー使用時の間隔（秒、最低{n}）:',
         'dlg_interval_login_label': 'Claude Code ログイン使用時の間隔（秒、最低{n}）:',
-        'dlg_interval_which': 'セッションキーが使えるアカウントは上の間隔、それ以外は下の間隔で更新します。',
+        'dlg_interval_which': '各アカウントは、読み取り方法に応じた間隔で更新されます（下の一覧のとおり）。',
         'dlg_interval_invalid_key': 'セッションキー：{lo}から{hi}の数値を入力してください。',
         'dlg_interval_invalid_login': 'Claude Code ログイン：{lo}から{hi}の数値を入力してください。',
         'menu_quit': '\u7d42\u4e86',
@@ -1723,6 +1735,12 @@ LANG = {
         'reset_early_hint': '{limit}の制限はまだ {pct}% 残っています。上限に近づいてから使うのがおすすめです。',
         'reset_confirm_early': '{limit}の制限はまだ {pct}% 残っています。',
         'reset_blocked': '{limit}の制限に達している間は使えません。',
+        'reset_blocked_other': 'リセット対象外の制限に達している間は使えません。',
+        'reset_cannot_clear': '到達している制限はリセットされません。',
+        'reset_done_1': '完了：{a}の制限をリセットしました。',
+        'reset_done_2': '完了：{a}と{b}の制限をリセットしました。',
+        'reset_done_3': '完了：{a}、{b}、{c}の制限をリセットしました。',
+        'reset_done_gives_back': 'Fable が使った分は週間の制限に戻りました。',
         'reset_confirm_grant': '{kind}（{name}）：{what}取り消しはできません。週のリセットはいつもの時刻（{week}）のままです。',
         'list_sep': '、',
         'sentence_sep': '',
@@ -4035,7 +4053,8 @@ def parse_resets(data):
     {'grants': [...], 'next_grant': id or None, 'session': {...} or None,
     'weekly_resets_at': iso or None}. A grant is {'id', 'label', 'left',
     'total', 'ends_at', 'usable', 'needs_limit', 'clears', 'type',
-    'gives_back', 'percent', 'blocking', 'reason', 'kind'}, kept only with a
+    'gives_back', 'paused', 'at_wall', 'cannot_clear', 'percent', 'blocking',
+    'reason', 'kind'}, kept only with a
     reset left and an id the server would take back. `session` is the 5-hour
     reset, only for an account the server offers it to: {'available',
     'next_at', 'per_week'}."""
@@ -4045,6 +4064,7 @@ def parse_resets(data):
     full = data.get('cedar_ember')
     if isinstance(full, dict):
         out['weekly_resets_at'] = full.get('weekly_resets_at')
+        exhausted = [b for b in full.get('exhausted') or [] if isinstance(b, str)]
         if full.get('eligible'):
             for g in full.get('grants') or []:
                 if not isinstance(g, dict):
@@ -4056,6 +4076,12 @@ def parse_resets(data):
                     continue
                 total = g.get('resets_total')
                 used = g.get('percent_used') if isinstance(g.get('percent_used'), dict) else {}
+                clears = [c for c in g.get('clears') or [] if isinstance(c, str)]
+                back = g.get('gives_back_weekly') is True
+                # At a limit it refills (Claude Code 2.1.327, In and ae): using
+                # it is not using it early.
+                at_wall = any(b in clears or (b == 'seven_day' and back)
+                              for b in exhausted)
                 reason = g.get('unavailable_reason')
                 grant = {
                     'id': gid, 'label': str(g.get('label') or ''), 'left': left,
@@ -4063,9 +4089,13 @@ def parse_resets(data):
                     'ends_at': g.get('ends_at'),
                     'usable': bool(g.get('usable_now')) and not g.get('paused'),
                     'needs_limit': bool(g.get('use_requires_limit')),
-                    'clears': [c for c in g.get('clears') or [] if isinstance(c, str)],
+                    'clears': clears,
                     'type': g.get('type') if g.get('type') in RESET_KINDS else None,
-                    'gives_back': g.get('gives_back_weekly') is True,
+                    'gives_back': back,
+                    'paused': bool(g.get('paused')),
+                    'at_wall': at_wall,
+                    # At a limit it does not refill (Br's cannot_clear).
+                    'cannot_clear': bool(full.get('at_limit')) and not at_wall,
                     'percent': {k: v for k, v in used.items() if k in _RESET_LIMITS
                                 and isinstance(v, int) and not isinstance(v, bool)
                                 and 0 <= v <= 100},
@@ -4125,15 +4155,21 @@ def reset_refills(grant):
 
 def reset_early(grant):
     """What is still left of the most used limit a grant refills, as (name,
-    percent left), or None when the grant does not say or that limit is
-    reached: a reset used then is used before it is needed (Claude Code
-    2.1.327, zr)."""
+    percent left): a reset used then is used before it is needed (Claude Code
+    2.1.327, zr). None when the grant does not say; when that limit is
+    reached; when the grant works only at a limit, or the account is at a
+    limit it refills (Claude Code's In: the card advised keeping a Fable reset
+    at the weekly limit, the moment it is for); and when the most used is
+    Fable's share of the week, which Claude Code does not number either (it
+    was said as the weekly limit). Review of 2.12, first iteration."""
+    if grant.get('needs_limit') or grant.get('at_wall'):
+        return None
     best = None
     for c in grant.get('clears') or []:
         used = (grant.get('percent') or {}).get(c)
         if used is not None and (best is None or used > best[1]):
             best = (c, used)
-    if best is None or best[1] >= 100:
+    if best is None or best[1] >= 100 or best[0] == 'seven_day_overage_included':
         return None
     name = _reset_limit(best[0], grant.get('gives_back'))
     return (name, 100 - best[1]) if name else None
@@ -4168,6 +4204,11 @@ def reset_offers(status, now=None):
     now = time.time() if now is None else now
     groups = {}
     for g in (status or {}).get('grants') or []:
+        if g.get('paused'):
+            # Left out, as Claude Code does (_n): it can be used at no limit,
+            # and it was counted among those left (review of 2.12, first
+            # iteration).
+            continue
         kind = g.get('kind') or reset_kind(g)
         group = groups.setdefault(kind, {'kind': kind, 'grants': [], 'left': 0,
                                          'total': 0, 'target': None})
@@ -4199,20 +4240,60 @@ def reset_refills_text(grant):
                                        b=names[-2], c=names[-1])
 
 
+_RESET_BLOCKED = {'five_hour': 'blocked_five_hour', 'seven_day': 'blocked_seven_day',
+                  'opus': 'blocked_opus', 'sonnet': 'blocked_sonnet'}
+
+
 def reset_reason_text(grant):
-    """Why a grant cannot be used now (Claude Code 2.1.327, Br)."""
+    """Why a grant cannot be used now, in Claude Code 2.1.327's order (Br): the
+    server's own reason first; else a limit that blocks it; else a limit
+    reached that it does not refill; else a limit it needs. The needs-a-limit
+    flag used to win over the server's reason (review of 2.12, first
+    iteration)."""
     reason = grant.get('reason')
+    if reason is None:
+        named = [n for n in (_RESET_LIMITS.get(b) for b in grant.get('blocking') or []) if n]
+        if named:
+            reason = _RESET_BLOCKED[named[0]]
+        elif grant.get('blocking'):
+            reason = 'blocked_other'
+        elif grant.get('cannot_clear'):
+            reason = 'cannot_clear'
+        else:
+            reason = 'needs_limit' if grant.get('needs_limit') else 'unavailable'
     if reason == 'cooldown':
         return t('reset_r_cooldown')
-    limit = {'blocked_five_hour': 'five_hour', 'blocked_seven_day': 'seven_day',
-             'blocked_opus': 'opus', 'blocked_sonnet': 'sonnet'}.get(reason)
-    for b in grant.get('blocking') or []:
-        limit = limit or _RESET_LIMITS.get(b)
+    if reason == 'blocked_seven_day' and grant.get('gives_back'):
+        # Claude Code: "no Fable usage this week to give back".
+        return t('reset_fable_nothing')
+    limit = {v: k for k, v in _RESET_BLOCKED.items()}.get(reason)
     if limit:
         return t('reset_blocked').format(limit=reset_limit_name(limit))
-    if reason == 'needs_limit' or grant.get('needs_limit'):
+    if reason == 'blocked_other':
+        return t('reset_blocked_other')
+    if reason == 'cannot_clear':
+        return t('reset_cannot_clear')
+    if reason == 'needs_limit':
         return t('reset_needs_limit')
     return t('reset_unusable')
+
+
+def reset_done_text(grant):
+    """What a use did, by what the grant refilled: "the limits are reset"
+    was said after a Fable reset too (review of 2.12, first iteration)."""
+    names = [reset_limit_name(n) for n in reset_refills(grant or {})]
+    if not names:
+        return t('reset_done')
+    if len(names) == 1:
+        done = t('reset_done_1').format(a=names[0])
+    elif len(names) == 2:
+        done = t('reset_done_2').format(a=names[0], b=names[1])
+    else:
+        done = t('reset_done_3').format(a=t('list_sep').join(names[:-2]),
+                                        b=names[-2], c=names[-1])
+    if (grant or {}).get('gives_back'):
+        done += t('sentence_sep') + t('reset_done_gives_back')
+    return done
 
 
 def reset_confirm_text(grant, name, week):
@@ -4856,7 +4937,7 @@ def _windows_passed(data):
     return False
 
 
-def fetch_usage_claude_code(retry_transient=True, expect_org=None, token=None):
+def fetch_usage_claude_code(retry_transient=True, expect_org=None, token=None, since=None):
     """Usage via the OAuth endpoint Claude Code itself uses. Same five_hour /
     seven_day shape as the claude.ai endpoint, so _on_data needs no change.
 
@@ -4904,7 +4985,7 @@ def fetch_usage_claude_code(retry_transient=True, expect_org=None, token=None):
             raise NoActivePlan(t('plan_inactive'))
         # With the time it was read: shown as "updated" at the time of this
         # refresh, a reused answer looked fresh (2026-11-17).
-        return dict(cached, _read_at=_CC_USAGE_CACHE['at'])
+        return dict(cached, _read_at=_CC_USAGE_CACHE.get('read') or _CC_USAGE_CACHE['at'])
     asked = time.time()
     headers, body = _curl_call(
         CC_USAGE_URL, None, retry_transient=retry_transient,
@@ -4925,8 +5006,13 @@ def fetch_usage_claude_code(retry_transient=True, expect_org=None, token=None):
     # Kept before the lapsed check: a lapsed account asked at every refresh
     # was exactly the storm the reuse exists to stop. Counted from the request:
     # from the answer's arrival, the refresh at the gap found it a fraction of
-    # a second too young and the numbers came every third minute.
-    _CC_USAGE_CACHE.update(key=cache_key, at=asked, data=data)
+    # a second too young and the numbers came every third minute. `since`:
+    # the start of the refresh this reading is part of. After a session key
+    # that took its time to fail, the request went out later at one refresh
+    # than at the next, and the next found the answer too young again
+    # (review of 2.12, first iteration). `read`: when it was really read.
+    _CC_USAGE_CACHE.update(key=cache_key, data=data, read=asked,
+                           at=min(asked, since) if since else asked)
     if no_active_plan(data):
         raise NoActivePlan(t('plan_inactive'))
     return dict(data, _read_at=asked)
@@ -5046,6 +5132,7 @@ def fetch_usage(cfg):
         wlog('FETCH  no usable credential stored, asking for one')
         raise PermissionError(t('session_expired_short'))
     errors = {}
+    started = time.time()
 
     def read_by(via, data, rotation=None):
         """The answer with where it came from, when, and whether a session key
@@ -5083,7 +5170,8 @@ def fetch_usage(cfg):
                     errors[method] = CCNoOrg()
                     continue
                 try:
-                    return read_by(AUTH_CC, fetch_usage_claude_code(expect_org=org))
+                    return read_by(AUTH_CC, fetch_usage_claude_code(expect_org=org,
+                                                                    since=started))
                 except CCLoginElsewhere as elsewhere:
                     # Claude Code has moved to another account: read this one
                     # with the copy of its login saved at the switch, while
@@ -5094,7 +5182,8 @@ def fetch_usage(cfg):
                         raise
                     try:
                         return read_by(AUTH_CC, fetch_usage_claude_code(expect_org=org,
-                                                                        token=saved))
+                                                                        token=saved,
+                                                                        since=started))
                     except PermissionError:
                         raise elsewhere
             return read_by(AUTH_KEY, *_fetch_usage_key(acc))
@@ -7380,20 +7469,21 @@ class Widget:
         self._has_usage = True
         self._soft_note = None
         self._clear_error()
-        # Which way it was read decides how often it can be read again: the
-        # Claude Code login no more often than CC_MIN_GAP_S. A change of way
-        # (a session key expired, or renewed) takes the next refresh with it,
-        # measured against the interval that refresh was set with: before any
-        # reading, the one of the account's first way, so that a first reading
-        # through the login (a key already expired at start) counts too.
+        # Which way it was read decides how often it is read: the session
+        # key's interval or the Claude Code login's. A reading that changes it
+        # (a session key expired, or renewed, a first reading through the
+        # login) sets the next refresh again, measured against the interval
+        # that refresh was really set with (_armed_ms): measured against the
+        # account's own ways, a timer left by the account shown before stayed
+        # (review of 2.12, first iteration).
         acc = active_account(self.cfg)
         acc_id = acc.get('id') if acc else None
         via = d.get('_read_via')
         reschedule = False
         if via and acc_id:
-            armed = self._effective_refresh_ms()
             self._read_via[acc_id] = via
-            reschedule = self._effective_refresh_ms() != armed
+            reschedule = (getattr(self, '_job', None) is not None
+                          and self._effective_refresh_ms() != getattr(self, '_armed_ms', None))
         trouble = d.get('_key_trouble')
         if acc_id:
             self._key_trouble[acc_id] = trouble
@@ -7603,11 +7693,22 @@ class Widget:
         acc = acc if acc is not None else active_account(self.cfg)
         if acc is None:
             return False
+        methods = account_methods(acc)
         via = self._read_via.get(acc.get('id'))
-        if via is None:
-            methods = account_methods(acc)
+        # A way it no longer has (its key removed, its login unlinked) says
+        # nothing any more (review of 2.12, first iteration).
+        if via not in methods:
             via = methods[0] if methods else None
         return via == AUTH_CC
+
+    def _forget_way(self, acc_id):
+        """Forget how an account was last read, and whether its session key
+        was in trouble: its credentials or its choice of way changed, and only
+        its next reading can tell again. A key renewed for an account not on
+        show kept saying "Expired" in red (review of 2.12, first
+        iteration)."""
+        self._read_via.pop(acc_id, None)
+        self._key_trouble.pop(acc_id, None)
 
     def _effective_refresh_ms(self, acc=None):
         """The refresh interval as it is really kept for `acc` (the account on
@@ -7953,6 +8054,9 @@ class Widget:
             except (tk.TclError, ValueError):
                 pass
         ms = self._effective_refresh_ms()
+        # The interval it was set with: a reading that changes what it should
+        # be (_on_data) sets it again.
+        self._armed_ms = ms
         self._job = self.root.after(ms, self._schedule_tick)
 
     def _schedule_tick(self):
@@ -12041,7 +12145,8 @@ class Widget:
                 # to use. Until 2.12 every grant was said as a reset of the
                 # 5-hour and weekly limits, under one button for the server's
                 # next grant (see RESET_KINDS).
-                for offer in reset_offers(status):
+                offers = reset_offers(status)
+                for offer in offers:
                     g = offer['target'] or offer['grants'][0]
                     lines = [t('reset_grant_left').format(
                         left=offer['left'], total=max(offer['total'], offer['left']),
@@ -12088,7 +12193,7 @@ class Widget:
                 # Under an outcome, "none available" would only repeat it;
                 # under "the account changed" it is the news (review of 2.11,
                 # third iteration).
-                if not grants and not said_session and (not note or c.get('changed')):
+                if not offers and not said_session and (not note or c.get('changed')):
                     block([t('reset_none')], None, first)
             elif not using:
                 # Under an outcome too: the status of after the use is on
@@ -12209,12 +12314,12 @@ class Widget:
                     wlog(f'RESET  no answer: {_redact(str(e))}')
                     answer = {'result': 'no_answer'}
                 try:
-                    self.root.after(0, lambda: done(answer, org))
+                    self.root.after(0, lambda: done(answer, org, program, grant))
                 except (tk.TclError, RuntimeError):
                     pass
             threading.Thread(target=work, daemon=True).start()
 
-        def done(answer, org):
+        def done(answer, org, program=None, grant=None):
             result = answer.get('result')
             # Every status read until now may be about the resets of before
             # this use: none of them is shown, kept or used any more (take,
@@ -12223,7 +12328,9 @@ class Widget:
             cache.pop(acc_id, None)
             if result == 'reset':
                 wlog('RESET  used: cleared ' + (','.join(answer.get('cleared') or []) or '-'))
-                note = t('reset_done')
+                # What this reset did: the weekly 5-hour one, the 5-hour limit.
+                note = reset_done_text(grant if program == RESET_PROGRAM_FULL
+                                       else {'clears': ['five_hour']})
                 if acc_id == self.cfg.get('active_account'):
                     self.refresh()
             else:
@@ -12608,6 +12715,7 @@ class Widget:
 
         def do_unlink():
             acc.pop('cc_linked', None)
+            self._forget_way(acc.get('id'))
             mirror_active(self.cfg)
             save_cfg(self.cfg)
             reopen()
@@ -12728,6 +12836,7 @@ class Widget:
 
         def do_drop_key():
             acc['session_key'] = ''
+            self._forget_way(acc.get('id'))
             mirror_active(self.cfg)
             save_cfg(self.cfg)
             reopen()
@@ -12764,6 +12873,9 @@ class Widget:
 
         def set_pref(value):
             acc['auth_pref'] = value
+            # The source mark follows the choice at once, not the reading of
+            # before (review of 2.12, first iteration).
+            self._forget_way(acc.get('id'))
             mirror_active(self.cfg)
             save_cfg(self.cfg)
             self.refresh()
@@ -13695,7 +13807,12 @@ class Widget:
         # second badge beside the name.
 
         methods = account_methods(acc)
-        how = (t('auth_claude_code') if methods and methods[0] == AUTH_CC
+        # The way of its last reading while it still has it, as on its page:
+        # with the key first, an expired key read through the login still
+        # said "Session key" here (review of 2.12, first iteration).
+        last = self._read_via.get(acc.get('id'))
+        first = last if last in methods else (methods[0] if methods else None)
+        how = (t('auth_claude_code') if first == AUTH_CC
                else t('auth_key') if methods else t('dlg_account_no_method'))
         sub_txt = ' \u00b7 '.join([x for x in (acc.get('email'), acc.get('plan'), how) if x])
         shown = elide(sub_txt, FT_DLG_HINT, room)
@@ -14018,9 +14135,12 @@ class Widget:
             # launch with an account already there, or from the setup window:
             # a first account added from Accounts > Add account was read once
             # and never again, and no sign-in to Claude Code was noticed
-            # (review of 2026-09-26, third iteration).
-            if not getattr(self, '_job', None):
-                self._schedule()
+            # (review of 2026-09-26, third iteration). Always set again: the
+            # account shown before kept its own interval, and with two
+            # intervals a key's 30 s countdown ran out while the next refresh
+            # waited for the login's 10 minutes (review of 2.12, first
+            # iteration). _schedule drops the timer there was.
+            self._schedule()
         return True
 
     def _switch_account(self, acc_id, rebuild=None):
@@ -14132,6 +14252,8 @@ class Widget:
             # auth set would keep every fetch on the Claude Code token and
             # quietly ignore the key just entered.
             acc.pop('auth', None)
+            # A new key: whatever the old one did is no longer said.
+            self._forget_way(acc.get('id'))
             if name:
                 acc['name'] = name
             if info.get('email'):
