@@ -835,6 +835,8 @@ LANG = {
         'acct_read_with': 'Read the data with',
         'key_expired_via_login': 'Session key expired: the numbers come through the Claude Code login, at most every 2 minutes, until you renew it.',
         'key_failing_via_login': 'The session key is not answering: the numbers come through the Claude Code login, at most every 2 minutes.',
+        'key_expired_alone': 'Session key expired: renew it to keep the numbers coming.',
+        'key_failing_alone': 'The session key is not answering.',
         'acct_key_freq': 'This way the account updates at the session key interval, from 10 seconds: claude.ai sets no limit.',
         'acct_cc_freq': "This way the account updates at the login interval, at most every 2 minutes: a limit of Anthropic's server, shared with Claude Code.",
         'acct_pref_hint': 'Automatic: the session key when there is one, otherwise the Claude Code login.',
@@ -1152,6 +1154,8 @@ LANG = {
         'acct_read_with': 'Leggi i dati con',
         'key_expired_via_login': 'Chiave di sessione scaduta: i numeri arrivano dal login di Claude Code, al massimo ogni 2 minuti, finché non la rinnovi.',
         'key_failing_via_login': 'La chiave di sessione non risponde: i numeri arrivano dal login di Claude Code, al massimo ogni 2 minuti.',
+        'key_expired_alone': 'Chiave di sessione scaduta: rinnovala perché i numeri continuino ad arrivare.',
+        'key_failing_alone': 'La chiave di sessione non risponde.',
         'acct_key_freq': "In questo modo l'account si aggiorna con l'intervallo della chiave di sessione, da 10 secondi: claude.ai non pone limiti.",
         'acct_cc_freq': "In questo modo l'account si aggiorna con l'intervallo del login, al massimo ogni 2 minuti: un limite del server di Anthropic, condiviso con Claude Code.",
         'acct_pref_hint': "Automatico: la chiave di sessione se c'è, altrimenti il login di Claude Code.",
@@ -1483,6 +1487,8 @@ LANG = {
         'acct_read_with': 'データの取得方法',
         'key_expired_via_login': 'セッションキーの期限が切れています。更新するまで、数値は Claude Code のログインから最短2分ごとに取得します。',
         'key_failing_via_login': 'セッションキーが応答しません。数値は Claude Code のログインから最短2分ごとに取得します。',
+        'key_expired_alone': 'セッションキーの期限が切れています。数値の取得を続けるには更新してください。',
+        'key_failing_alone': 'セッションキーが応答しません。',
         'acct_key_freq': 'この方法では、セッションキー用の間隔（最短10秒）で更新します。claude.ai 側の制限はありません。',
         'acct_cc_freq': 'この方法では、ログイン用の間隔（最短2分）で更新します：Anthropic のサーバーによる制限で、Claude Code と共有されています。',
         'acct_pref_hint': '自動：セッションキーがあればそれを、なければ Claude Code のログインを使います。',
@@ -4157,11 +4163,12 @@ def reset_early(grant):
     """What is still left of the most used limit a grant refills, as (name,
     percent left): a reset used then is used before it is needed (Claude Code
     2.1.327, zr). None when the grant does not say; when that limit is
-    reached; when the grant works only at a limit, or the account is at a
+    reached; and when the grant works only at a limit, or the account is at a
     limit it refills (Claude Code's In: the card advised keeping a Fable reset
-    at the weekly limit, the moment it is for); and when the most used is
-    Fable's share of the week, which Claude Code does not number either (it
-    was said as the weekly limit). Review of 2.12, first iteration."""
+    at the weekly limit, the moment it is for; review of 2.12, first
+    iteration). Fable's share of the week is named Fable's whatever the
+    grant, as Claude Code names it: it was said as the weekly limit, then
+    left out (second iteration)."""
     if grant.get('needs_limit') or grant.get('at_wall'):
         return None
     best = None
@@ -4169,9 +4176,10 @@ def reset_early(grant):
         used = (grant.get('percent') or {}).get(c)
         if used is not None and (best is None or used > best[1]):
             best = (c, used)
-    if best is None or best[1] >= 100 or best[0] == 'seven_day_overage_included':
+    if best is None or best[1] >= 100:
         return None
-    name = _reset_limit(best[0], grant.get('gives_back'))
+    name = ('fable' if best[0] == 'seven_day_overage_included'
+            else _RESET_LIMITS.get(best[0]))
     return (name, 100 - best[1]) if name else None
 
 
@@ -4291,7 +4299,7 @@ def reset_done_text(grant):
     else:
         done = t('reset_done_3').format(a=t('list_sep').join(names[:-2]),
                                         b=names[-2], c=names[-1])
-    if (grant or {}).get('gives_back'):
+    if (grant or {}).get('gives_back') and not reset_fable_unused(grant):
         done += t('sentence_sep') + t('reset_done_gives_back')
     return done
 
@@ -7701,14 +7709,17 @@ class Widget:
             via = methods[0] if methods else None
         return via == AUTH_CC
 
-    def _forget_way(self, acc_id):
-        """Forget how an account was last read, and whether its session key
-        was in trouble: its credentials or its choice of way changed, and only
-        its next reading can tell again. A key renewed for an account not on
-        show kept saying "Expired" in red (review of 2.12, first
-        iteration)."""
+    def _forget_way(self, acc_id, key_changed=True):
+        """Forget how an account was last read: its credentials or its choice
+        of way changed, and only its next reading can tell again. When its
+        session key changed (`key_changed`), forget too whether that key was
+        in trouble: a key renewed for an account not on show kept saying
+        "Expired" in red (review of 2.12, first iteration). Only then: a way
+        chosen, or a login linked or unlinked, leave the key as it was, and a
+        key known to be expired was shown as working (second iteration)."""
         self._read_via.pop(acc_id, None)
-        self._key_trouble.pop(acc_id, None)
+        if key_changed:
+            self._key_trouble.pop(acc_id, None)
 
     def _effective_refresh_ms(self, acc=None):
         """The refresh interval as it is really kept for `acc` (the account on
@@ -11385,6 +11396,9 @@ class Widget:
                     # leaving auth set would keep every fetch on the Claude
                     # Code token and quietly ignore the key just entered.
                     a.pop('auth', None)
+                    # What the old key did is no longer said (review of 2.12,
+                    # second iteration: this door was missed by the first).
+                    self._forget_way(a.get('id'))
                     if info.get('email'):
                         a['email'] = info['email']
                     if info.get('plan'):
@@ -11584,6 +11598,8 @@ class Widget:
                            'org_id': '', 'email': '', 'plan': ''}
                     self.cfg.setdefault('accounts', []).append(acc)
                 acc['cc_linked'] = True
+                # A new way in: only the next reading can tell which is read.
+                self._forget_way(acc['id'], key_changed=False)
                 # The identity comes from the profile. A session key already on
                 # the account is left alone: the two credentials cover for each
                 # other now, and throwing one away to add the other would undo
@@ -11946,6 +11962,8 @@ class Widget:
                         email=prof.get('email') or '?'), fg=RED)
                 return
             acc['cc_linked'] = True
+            # A new way in: only the next reading can tell which is read.
+            self._forget_way(acc.get('id'), key_changed=False)
             # An account created from the login had no identity of its own
             # until now: fill it in, so the list stops showing a nameless row.
             for key, value in (('org_id', prof.get('org_id')),
@@ -12169,7 +12187,11 @@ class Widget:
                             action = (t('reset_use'),
                                       lambda g=g, tg=tag: ask(RESET_PROGRAM_FULL, g, tg))
                     else:
-                        lines.append(reset_reason_text(g))
+                        # Once: blocked at the week, a Fable reset's reason is
+                        # the "nothing to give back" already said above it.
+                        why = reset_reason_text(g)
+                        if why not in lines:
+                            lines.append(why)
                     tip = '\n'.join(dict.fromkeys(x['label'] for x in offer['grants']
                                                   if x.get('label')))
                     block(lines, action, first, tip, title=t('reset_kind_' + offer['kind']))
@@ -12715,7 +12737,11 @@ class Widget:
 
         def do_unlink():
             acc.pop('cc_linked', None)
-            self._forget_way(acc.get('id'))
+            self._forget_way(acc.get('id'), key_changed=False)
+            if acc.get('id') == self.cfg.get('active_account'):
+                # Read with the key from now: the login's interval goes with
+                # the login (review of 2.12, second iteration).
+                self._schedule()
             mirror_active(self.cfg)
             save_cfg(self.cfg)
             reopen()
@@ -12837,6 +12863,9 @@ class Widget:
         def do_drop_key():
             acc['session_key'] = ''
             self._forget_way(acc.get('id'))
+            if acc.get('id') == self.cfg.get('active_account'):
+                # Read through the login from now, at its own interval.
+                self._schedule()
             mirror_active(self.cfg)
             save_cfg(self.cfg)
             reopen()
@@ -12852,8 +12881,13 @@ class Widget:
             # renew the key: said on its card, in red (2.12).
             key_chip, key_fg = t('key_state_expired' if trouble == 'expired'
                                  else 'key_state_failing'), RED
-            key_text = t('key_expired_via_login' if trouble == 'expired'
-                         else 'key_failing_via_login')
+            if AUTH_CC in methods:
+                key_text = t('key_expired_via_login' if trouble == 'expired'
+                             else 'key_failing_via_login')
+            else:
+                # The login unlinked since: nothing stands in for the key.
+                key_text = t('key_expired_alone' if trouble == 'expired'
+                             else 'key_failing_alone')
         elif has_key:
             key_chip, key_fg, key_text = t('key_state_present'), CLAUDE_TEXT, t('acct_key_freq')
         else:
@@ -12875,7 +12909,7 @@ class Widget:
             acc['auth_pref'] = value
             # The source mark follows the choice at once, not the reading of
             # before (review of 2.12, first iteration).
-            self._forget_way(acc.get('id'))
+            self._forget_way(acc.get('id'), key_changed=False)
             mirror_active(self.cfg)
             save_cfg(self.cfg)
             self.refresh()
@@ -14179,6 +14213,7 @@ class Widget:
 
         def adopt(acc, key, info, name):
             acc['session_key'] = key
+            self._forget_way(acc['id'])
             acc['org_id'] = info.get('org_id') or acc.get('org_id')
             if name:
                 acc['name'] = name
