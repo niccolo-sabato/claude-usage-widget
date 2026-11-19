@@ -1036,7 +1036,8 @@ LANG = {
         'reset_title': 'Limit resets',
         'reset_checking': 'Checking for resets\u2026',
         'reset_none': 'None available now. Anthropic grants them now and then, and they show up here.',
-        'reset_grant_left': '{left} of {total} left \u00b7 until {when}',
+        'reset_paused': 'A reset is granted, but it is paused for now: it cannot be used yet.',
+        'reset_kind_left': '{left} left \u00b7 until {when}',
         'reset_use': 'Use reset',
         'reset_needs_limit': 'It can be used once you reach a limit.',
         'reset_unusable': 'It cannot be used right now.',
@@ -1368,7 +1369,8 @@ LANG = {
         'reset_title': 'Reset dei limiti',
         'reset_checking': 'Controllo dei reset\u2026',
         'reset_none': 'Nessuno disponibile adesso. Anthropic li concede di tanto in tanto, e compaiono qui.',
-        'reset_grant_left': 'Disponibili: {left} su {total} \u00b7 fino al {when}',
+        'reset_paused': "C'è un reset concesso, ma per ora è in pausa: non si può ancora usare.",
+        'reset_kind_left': 'Disponibili: {left} \u00b7 fino al {when}',
         'reset_use': 'Usa il reset',
         'reset_needs_limit': 'Si pu\u00f2 usare quando raggiungi un limite.',
         'reset_unusable': 'Non si pu\u00f2 usare in questo momento.',
@@ -1701,7 +1703,8 @@ LANG = {
         'reset_title': '\u5236\u9650\u306e\u30ea\u30bb\u30c3\u30c8',
         'reset_checking': '\u30ea\u30bb\u30c3\u30c8\u3092\u78ba\u8a8d\u3057\u3066\u3044\u307e\u3059\u2026',
         'reset_none': '\u4eca\u4f7f\u3048\u308b\u30ea\u30bb\u30c3\u30c8\u306f\u3042\u308a\u307e\u305b\u3093\u3002Anthropic \u304b\u3089\u968f\u6642\u4ed8\u4e0e\u3055\u308c\u3001\u3053\u3053\u306b\u8868\u793a\u3055\u308c\u307e\u3059\u3002',
-        'reset_grant_left': '\u6b8b\u308a {left}/{total} \u56de \u00b7 {when} \u307e\u3067',
+        'reset_paused': 'リセットが付与されていますが、現在は一時停止中のため使えません。',
+        'reset_kind_left': '残り {left} 回 \u00b7 {when} まで',
         'reset_use': '\u30ea\u30bb\u30c3\u30c8\u3092\u4f7f\u3046',
         'reset_needs_limit': '\u5236\u9650\u306b\u9054\u3059\u308b\u3068\u4f7f\u3048\u307e\u3059\u3002',
         'reset_unusable': '\u4eca\u306f\u4f7f\u3048\u307e\u305b\u3093\u3002',
@@ -7493,7 +7496,10 @@ class Widget:
             reschedule = (getattr(self, '_job', None) is not None
                           and self._effective_refresh_ms() != getattr(self, '_armed_ms', None))
         trouble = d.get('_key_trouble')
-        if acc_id:
+        # Only a reading that tried the key says how the key is: one through
+        # the login chosen first never tries it, and wiped a key known to be
+        # expired (review of 2.12, third iteration).
+        if acc_id and (trouble or via == AUTH_KEY or via is None):
             self._key_trouble[acc_id] = trouble
         if trouble:
             # Not an error: the numbers are there. But they now come every two
@@ -7696,18 +7702,64 @@ class Widget:
 
     def _reads_by_login(self, acc=None):
         """Whether `acc` (the account on show by default) is read through the
-        Claude Code login: what its last reading came through, or else the
-        first of its ways."""
+        Claude Code login (_likely_way)."""
         acc = acc if acc is not None else active_account(self.cfg)
-        if acc is None:
-            return False
+        return acc is not None and self._likely_way(acc) == AUTH_CC
+
+    def _likely_way(self, acc, cc_st=None):
+        """The way `acc` is read, as every view says it (the account page's
+        source mark, the accounts list, the interval window, the countdown):
+        each had a rule of its own and they disagreed (review of 2.12, third
+        iteration). The way of its last reading while it still has it (a way
+        removed says nothing any more, first iteration); else the way
+        fetch_usage will end on: the login when the session key is known to
+        fail and the login is there; the key when the login comes first but
+        cannot be read here (Claude Code on another account and no saved
+        login still good, the page's rule of 2026-09-26); else the first of
+        its ways. `cc_st`: Claude Code's state when the caller has it read."""
         methods = account_methods(acc)
-        via = self._read_via.get(acc.get('id'))
-        # A way it no longer has (its key removed, its login unlinked) says
-        # nothing any more (review of 2.12, first iteration).
-        if via not in methods:
-            via = methods[0] if methods else None
-        return via == AUTH_CC
+        acc_id = acc.get('id')
+        via = self._read_via.get(acc_id)
+        if via in methods:
+            return via
+        if not methods:
+            return None
+        if self._key_trouble.get(acc_id) and AUTH_CC in methods:
+            return AUTH_CC
+        if (methods[0] == AUTH_CC and AUTH_KEY in methods
+                and not self._login_readable(acc, cc_st)):
+            return AUTH_KEY
+        return methods[0]
+
+    def _login_readable(self, acc, cc_st=None):
+        """Whether this computer can read `acc` through the Claude Code
+        login: Claude Code signed in as it, or its saved login still good.
+        Reads the disk: asked only when the login comes first and nothing
+        else says which way is read."""
+        org = acc.get('org_id')
+        if not org:
+            return False
+        try:
+            st = cc_st if cc_st is not None else self._cc_state()
+            live = (st or {}).get('live') or {}
+            if live.get('org') == org and cc_accounts.holds_login(live):
+                return True
+            return bool(cc_accounts.usable_access_token(org)[0])
+        except Exception as e:
+            wlog(f'CC     could not tell whether the login is readable: {_redact(str(e))}')
+            return True
+
+    def _rearm_on_show(self):
+        """The account on show lost a way in (its key removed, its login
+        unlinked): the next refresh set again at the interval of the way
+        left, and the countdown with it, as the interval window's Save does;
+        and no hover note about a key the login stood in for. Set again
+        alone, the timer left the countdown on the old interval, to reach 0
+        with no reading (review of 2.12, third iteration)."""
+        if self._soft_note in (t('key_expired_via_login'), t('key_failing_via_login')):
+            self._soft_note = None
+        self._schedule()
+        self._start_countdown()
 
     def _forget_way(self, acc_id, key_changed=True):
         """Forget how an account was last read: its credentials or its choice
@@ -12166,9 +12218,12 @@ class Widget:
                 offers = reset_offers(status)
                 for offer in offers:
                     g = offer['target'] or offer['grants'][0]
-                    lines = [t('reset_grant_left').format(
-                        left=offer['left'], total=max(offer['total'], offer['left']),
-                        when=reset_when(g.get('ends_at')) or '?'), reset_refills_text(g)]
+                    # How many are left, as Claude Code says it: a total of
+                    # the grants claude.ai still sends dropped the spent ones
+                    # ("2 of 2" after one of three; third iteration).
+                    lines = [t('reset_kind_left').format(
+                        left=offer['left'], when=reset_when(g.get('ends_at')) or '?'),
+                        reset_refills_text(g)]
                     if g.get('gives_back'):
                         lines.append(t('reset_gives_back'))
                         if reset_fable_unused(g):
@@ -12216,7 +12271,10 @@ class Widget:
                 # under "the account changed" it is the news (review of 2.11,
                 # third iteration).
                 if not offers and not said_session and (not note or c.get('changed')):
-                    block([t('reset_none')], None, first)
+                    # Granted but paused: there is one, not none (review of
+                    # 2.12, third iteration).
+                    paused = any(g.get('paused') for g in grants)
+                    block([t('reset_paused' if paused else 'reset_none')], None, first)
             elif not using:
                 # Under an outcome too: the status of after the use is on
                 # its way.
@@ -12606,25 +12664,10 @@ class Widget:
         # Not by an organization left in a file with no login (2026-09-30):
         # nothing is in use then.
         here = bool(live_org and live_org == acc.get('org_id') and cc_accounts.holds_login(live))
-        # Where the numbers really come from: what the last reading of this
-        # account came through, when there was one (a session key that fails
-        # sends it through the login, 2.12). Otherwise its first way, as
-        # fetch_usage tries them: the login first only when chosen or when
-        # there is no key, and only when it can be read (Claude Code on this
-        # account, or its saved login still good), else the key: the mark
-        # follows what is really read (review of 2026-09-26).
-        saved_ok = bool(not here and acc.get('org_id')
-                        and cc_accounts.usable_access_token(acc.get('org_id'))[0])
-        last_via = self._read_via.get(acc.get('id'))
-        if last_via in methods:
-            source = last_via
-        elif methods and methods[0] == AUTH_CC and (here or saved_ok
-                                                    or AUTH_KEY not in methods):
-            source = AUTH_CC
-        elif AUTH_KEY in methods:
-            source = AUTH_KEY
-        else:
-            source = methods[0] if methods else None
+        # Where the numbers really come from, by the same rule as every other
+        # view (_likely_way; review of 2.12, third iteration): the mark follows
+        # what is really read (review of 2026-09-26).
+        source = self._likely_way(acc, cc_st)
         cc_known = (bool(live_org) or cc_accounts.holds_no_login(live) or any(
             p.get('active') and p.get('certainty') == 'certain'
             for p in (cc_st or {}).get('profiles') or []))
@@ -12741,7 +12784,7 @@ class Widget:
             if acc.get('id') == self.cfg.get('active_account'):
                 # Read with the key from now: the login's interval goes with
                 # the login (review of 2.12, second iteration).
-                self._schedule()
+                self._rearm_on_show()
             mirror_active(self.cfg)
             save_cfg(self.cfg)
             reopen()
@@ -12865,7 +12908,7 @@ class Widget:
             self._forget_way(acc.get('id'))
             if acc.get('id') == self.cfg.get('active_account'):
                 # Read through the login from now, at its own interval.
-                self._schedule()
+                self._rearm_on_show()
             mirror_active(self.cfg)
             save_cfg(self.cfg)
             reopen()
@@ -13844,8 +13887,7 @@ class Widget:
         # The way of its last reading while it still has it, as on its page:
         # with the key first, an expired key read through the login still
         # said "Session key" here (review of 2.12, first iteration).
-        last = self._read_via.get(acc.get('id'))
-        first = last if last in methods else (methods[0] if methods else None)
+        first = self._likely_way(acc)
         how = (t('auth_claude_code') if first == AUTH_CC
                else t('auth_key') if methods else t('dlg_account_no_method'))
         sub_txt = ' \u00b7 '.join([x for x in (acc.get('email'), acc.get('plan'), how) if x])
