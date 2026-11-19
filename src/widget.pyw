@@ -7759,7 +7759,11 @@ class Widget:
         if self._soft_note in (t('key_expired_via_login'), t('key_failing_via_login')):
             self._soft_note = None
         self._schedule()
-        self._start_countdown()
+        # The countdown only when it was running: under an error panel it is
+        # quiet, and starting it put the last reading's time beside the error
+        # (review of 2.12, fourth iteration). The next reading starts it.
+        if self._countdown_job:
+            self._start_countdown()
 
     def _forget_way(self, acc_id, key_changed=True):
         """Forget how an account was last read: its credentials or its choice
@@ -12412,6 +12416,10 @@ class Widget:
                 note = reset_done_text(grant if program == RESET_PROGRAM_FULL
                                        else {'clears': ['five_hour']})
                 if acc_id == self.cfg.get('active_account'):
+                    # The numbers of after the reset: the login's answer of
+                    # before, reused, kept the bars where they were until the
+                    # next refresh (review of 2.12, fourth iteration).
+                    _CC_USAGE_CACHE['at'] = 0.0
                     self.refresh()
             else:
                 wlog(f'RESET  not used: {result} ({answer.get("reason") or "-"})')
