@@ -1064,6 +1064,7 @@ LANG = {
         'agy_cli_timeout': 'The Antigravity CLI did not answer in time. It will be asked again at the next refresh.',
         'agy_bad_answer': 'The Antigravity CLI answered in a form the widget does not know. Update the CLI (`agy update`) and the widget.',
         'agy_no_limit': 'No other limit',
+        'others_switch_tip': 'Click to put this account on the main bars',
         'agy_no_quota': 'The Antigravity CLI answered, but with no quota to show for this account.',
         'selftest_api_agy': 'Antigravity quota received',
         # Kept for legacy references - consolidated into dlg_step_* above
@@ -1377,6 +1378,7 @@ LANG = {
         'agy_cli_timeout': 'Antigravity CLI non ha risposto in tempo. Verr\u00e0 interrogato di nuovo al prossimo aggiornamento.',
         'agy_bad_answer': 'Antigravity CLI ha risposto in una forma che il widget non conosce. Aggiorna la CLI (`agy update`) e il widget.',
         'agy_no_limit': 'Nessun altro limite',
+        'others_switch_tip': 'Clicca per mettere questo account sulle barre principali',
         'agy_no_quota': 'Antigravity CLI ha risposto, ma senza una quota da mostrare per questo account.',
         'selftest_api_agy': 'Quota di Antigravity ricevuta',
     },
@@ -1691,6 +1693,7 @@ LANG = {
         'agy_cli_timeout': 'Antigravity CLI が時間内に応答しませんでした。次の更新時にもう一度問い合わせます。',
         'agy_bad_answer': 'Antigravity CLI の応答がウィジェットの知らない形式です。CLI (`agy update`) とウィジェットを更新してください。',
         'agy_no_limit': '他の制限なし',
+        'others_switch_tip': 'クリックすると、このアカウントをメインのバーに表示します',
         'agy_no_quota': 'Antigravity CLI から応答がありましたが、このアカウントに表示できる利用枠がありません。',
         'selftest_api_agy': 'Antigravity の利用枠を取得しました',
     },
@@ -2008,6 +2011,7 @@ LANG = {
         'agy_cli_timeout': 'O Antigravity CLI não respondeu a tempo. Ele será consultado de novo na próxima atualização.',
         'agy_bad_answer': 'O Antigravity CLI respondeu em um formato que o widget não conhece. Atualize o CLI (`agy update`) e o widget.',
         'agy_no_limit': 'Sem outro limite',
+        'others_switch_tip': 'Clique para colocar esta conta nas barras principais',
         'agy_no_quota': 'O Antigravity CLI respondeu, mas sem cota para mostrar nesta conta.',
         'selftest_api_agy': 'Cota do Antigravity recebida',
     },
@@ -6193,6 +6197,12 @@ class Widget:
         # are drawn from it; nothing of it is kept between sessions, and it
         # goes with the account (_set_active_account).
         self._agy_seen = {}
+        # The last answer about every account, by id: the ones not on show
+        # are drawn from it under the bars (_refresh_others), and an account
+        # that leaves the bars is still there the moment it does.
+        self._others = {}
+        self._others_shape = None
+        self._others_rows = {}
         # The theme decides the colour of every widget about to be created,
         # so it goes first: Tk has no way to repaint one afterwards.
         apply_theme(self.cfg.get('theme', 'dark'))
@@ -6533,6 +6543,10 @@ class Widget:
         # Essential-collapsed multi-bar strip. Tk can't re-parent the originals,
         # so this row owns its own compact Section instances, shown side-by-side
         # only when essential AND collapsed. Fed the same data every refresh.
+        # The accounts that are not on the bars, one compact block each
+        # (_refresh_others). Packed under the stacked bars, never in the strip.
+        self.others_frame = tk.Frame(self.content, bg=BG)
+
         self.ess_row = tk.Frame(self.content, bg=BG)
         self.ess_bars = {
             'session': Section(self.ess_row, labels['session'],
@@ -7104,7 +7118,19 @@ class Widget:
         if account_provider(active_account(self.cfg)) != PROVIDER_AGY:
             return {'session': t('current_session'), 'weekly': t('all_models'),
                     'sonnet': self._sonnet_label()}
-        seen = self._agy_seen
+        return self._agy_labels(self._agy_seen)
+
+    def _labels_of(self, acc, d):
+        """The same three labels for any account, from an answer of its own:
+        what the blocks of the accounts not on show are labelled with."""
+        if account_provider(acc) != PROVIDER_AGY:
+            name = scoped_model(d)[2] if d else None
+            return {'session': t('current_session'), 'weekly': t('all_models'),
+                    'sonnet': t('model_scoped').format(model=name or self._model_label)}
+        return self._agy_labels(self._agy_seen_of(d) if d else {})
+
+    def _agy_labels(self, seen):
+        """An Antigravity account's labels, from what an answer said (_agy_seen_of)."""
         if not seen:
             return {'session': t('current_session'), 'weekly': t('agy_weekly'),
                     'sonnet': t('agy_other')}
@@ -7140,15 +7166,24 @@ class Widget:
         return {'session': label(slots.get('first'), True),
                 'weekly': label(slots.get('second'), False), 'sonnet': third}
 
+    def _account_label(self, acc, limit=22):
+        """An account by name and service, cut to fit: "Work \u00b7 Claude",
+        "Antigravity". The service is not said twice over a name that has it."""
+        service = 'Antigravity' if account_provider(acc) == PROVIDER_AGY else 'Claude'
+        name = (acc.get('name') or '').strip() or service
+        text = name if service.lower() in name.lower() else f'{name} \u00b7 {service}'
+        return text if len(text) <= limit else text[:limit - 1].rstrip() + '\u2026'
+
     def _title_text(self):
-        """What the title bar says: the widget's name, or, for an account of
-        another service, that account's - folded to one bar, nothing else on
-        the widget tells an Antigravity quota from Claude's."""
+        """What the title bar says: the widget's name, or the account on the
+        bars when that needs saying - an account of another service (folded
+        to one bar, nothing else tells an Antigravity quota from Claude's),
+        or one account among several, each of the others under its own name."""
         acc = active_account(self.cfg)
-        if account_provider(acc) != PROVIDER_AGY:
+        if acc is None or (account_provider(acc) != PROVIDER_AGY
+                           and len(self.cfg.get('accounts', [])) < 2):
             return 'Claude Usage'
-        name = (acc.get('name') or '').strip() or t('agy_account_name')
-        return name if len(name) <= 18 else name[:17].rstrip() + '\u2026'
+        return self._account_label(acc, 20)
 
     def _relabel_bars(self):
         """Write every bar's label again, on the stacked bars and on the
@@ -7169,9 +7204,11 @@ class Widget:
                     changed = True
         return changed
 
-    def _agy_note(self, d):
-        """Keep what an Antigravity answer says about its own bars, and the
-        address it is of for an account that did not have one yet."""
+    @staticmethod
+    def _agy_seen_of(d):
+        """What an Antigravity answer says about its own bars: what the first
+        two hold, the third one's name and window, and whether the account
+        counts more than one group of models."""
         third = next((lim for lim in d.get('limits') or []
                       if ((lim.get('scope') or {}).get('model') or {}).get('display_name')),
                      None)
@@ -7179,17 +7216,222 @@ class Widget:
         groups = {s.get('name') for s in slots.values() if s and s.get('name')}
         groups.update(((lim.get('scope') or {}).get('model') or {}).get('display_name')
                       for lim in d.get('limits') or [])
-        self._agy_seen = {
+        return {
             'slots': slots,
             'many': len(groups - {None, ''}) > 1,
             'third': ((third['scope']['model']['display_name'], third.get('window_hours'))
                       if third else None)}
+
+    def _agy_note(self, d):
+        """Keep what an Antigravity answer says about its own bars, and the
+        address it is of for an account that did not have one yet."""
+        self._agy_seen = self._agy_seen_of(d)
         acc = active_account(self.cfg)
         email = (d.get('agy') or {}).get('email')
         if (acc is not None and account_provider(acc) == PROVIDER_AGY
                 and email and not acc.get('email')):
             acc['email'] = email
             save_cfg(self.cfg)
+
+    # ── The accounts not on the bars ────────────────
+
+    # An account not on show is not read more often than this, whatever the
+    # refresh interval (down to 10 s) and however often refresh is pressed:
+    # every reading is a request to that account's service.
+    OTHERS_GAP_S = 60
+    OTHER_BAR_H = 5
+
+    def _other_accounts(self):
+        """Every account but the one on the bars, in the list's order."""
+        on_show = self.cfg.get('active_account')
+        return [a for a in self.cfg.get('accounts', [])
+                if a.get('id') and a.get('id') != on_show]
+
+    def _fetch_others(self):
+        """Read the accounts that are not on the bars. On the refresh worker,
+        after the account on show, one at a time: the widget shows every
+        account's usage at once, and each of them is read the way it would be
+        on the bars (fetch_usage, on a view of the config in which it is the
+        active one). A failure is that account's alone and is said in its own
+        block; nothing here touches the bars."""
+        try:
+            accounts = list(self._other_accounts())
+        except Exception:
+            return
+        for n, acc in enumerate(accounts, 1):
+            aid = acc.get('id')
+            state = self._others.setdefault(aid, {})
+            if time.time() - state.get('tried', 0.0) < self.OTHERS_GAP_S:
+                continue
+            state['tried'] = time.time()
+            data = err = None
+            keep = False
+            try:
+                data, rotation = fetch_usage({'accounts': [acc], 'active_account': aid})
+                if rotation:
+                    self.root.after(0, self._apply_rotated_key, *rotation)
+            except NoActivePlan as e:
+                err = str(e) or t('no_plan_short')
+                if e.rotation:
+                    self.root.after(0, self._apply_rotated_key, *e.rotation)
+            except RateLimited as e:
+                # A wait, not a fault: what is drawn stays (_on_other).
+                err, keep = _redact(e), True
+            except AgyProblem as e:
+                # Whole, as on the bars: it may name the address the CLI is
+                # signed in as, which is what the user needs to read.
+                err = str(e)
+            except (CCLoginElsewhere, CCLoginExpired, CCNoLogin, CCNoOrg) as e:
+                err = str(e)
+            except PermissionError:
+                err = t('session_expired_short')
+            except Exception as e:
+                err = _redact(e)
+            wlog(f'FETCH  account {n} not on show: ' + ('ok' if data else _redact(err)))
+            try:
+                self.root.after(0, self._on_other, aid, data, err, keep)
+            except (tk.TclError, RuntimeError):
+                return
+
+    def _on_other(self, aid, data, err, keep=False):
+        """An answer about an account that is not on the bars (main thread)."""
+        state = self._others.setdefault(aid, {})
+        if data is not None:
+            state.update(data=data, error=None)
+        elif not (keep and state.get('data')):
+            state.update(data=None, error=err)
+        self._refresh_others()
+
+    def _others_view(self):
+        """What the blocks under the bars should say now: per account, its
+        name, the bars it has among the ones chosen to be shown, or a note."""
+        codes = ('session', 'weekly', 'sonnet')
+        sel = (codes if (self._essential and self._expanded)
+               else tuple(self._essential_bar_ids()))
+        view = []
+        for acc in self._other_accounts():
+            state = self._others.get(acc['id']) or {}
+            d, note, rows = state.get('data'), state.get('error') or '', []
+            if d:
+                labels = self._labels_of(acc, d)
+                fh, sd = d.get('five_hour') or {}, d.get('seven_day') or {}
+                sp, sr, _name = scoped_model(d)
+                values = {'session': (fh.get('utilization'), fh.get('resets_at')),
+                          'weekly': (sd.get('utilization'), sd.get('resets_at')),
+                          'sonnet': (sp, sr)}
+                have = [c for c in codes if values[c][0] is not None]
+                # The same bars as above; and never none, when the account
+                # has a number at all: an account is not hidden by a choice
+                # made for another service's bars.
+                rows = [(c, labels[c]) + values[c]
+                        for c in ([c for c in have if c in sel] or have[:1])]
+                note = '' if rows else '\u2014'
+            elif not note:
+                note = '\u2026'       # not read yet
+            view.append({'id': acc['id'], 'title': self._account_label(acc, 32),
+                         'rows': rows, 'note': note})
+        return view
+
+    def _refresh_others(self, fit=True):
+        """Draw the accounts that are not on the bars, each in a block of its
+        own under them: name, then a line and a thin bar per limit, or the
+        reason it could not be read. A click on the name puts that account
+        on the bars. Built again only when what there is to show changes its
+        shape; otherwise the texts are written into what is there. The title
+        goes with it, since it names the account on the bars when there are
+        several. Not in the collapsed strip, which has no room: expanded, or
+        in standard mode."""
+        if not hasattr(self, 'others_frame'):
+            return
+        title = getattr(self, 'lbl_title', None)
+        if title is not None and title.cget('text') != self._title_text():
+            title.config(text=self._title_text())
+        known = {a.get('id') for a in self.cfg.get('accounts', [])}
+        for gone in [k for k in self._others if k not in known]:
+            del self._others[gone]
+        view = self._others_view()
+        shape = tuple((v['id'], tuple(r[0] for r in v['rows']), bool(v['note']))
+                      for v in view)
+        frame = self.others_frame
+        before = frame.winfo_reqheight() if frame.winfo_manager() else 0
+        if shape != self._others_shape:
+            for child in frame.winfo_children():
+                child.destroy()
+            self._others_rows = {}
+            for v in view:
+                self._build_other(v)
+            self._others_shape = shape
+        wrap = max(120, self.root.winfo_width() - 2 * PAD)
+        for v in view:
+            made = self._others_rows[v['id']]
+            made['head'].config(text=v['title'])
+            for code, label, pct, resets_at in v['rows']:
+                name, value, cv = made['rows'][code]
+                name.config(text=label)
+                when = format_reset(resets_at, RESET_NO_PREFIX, parts=(True, False))
+                value.config(text=f'{int(pct)}%' + (f' \u00b7 {when}' if when else ''))
+                cv._pct = max(0.0, min(100.0, float(pct)))
+                cv._fill = (dynamic_fill(pct) if self.cfg.get('bar_dynamic', False)
+                            else self._bar_ft(code)[0])
+                self._draw_other_bar(cv)
+            if made['note'] is not None:
+                made['note'].config(text=v['note'], wraplength=wrap,
+                                    fg=RED if len(v['note']) > 1 else DIM)
+        stacked = not (self._essential and not self._expanded)
+        if view and stacked and self.bottom_pad.winfo_manager():
+            # With room under the last thin bar: the resize dot sits on the
+            # window's corner, and drawn over the bar's end it read as part of it.
+            frame.pack(fill='x', before=self.bottom_pad, pady=(0, 8))
+        else:
+            frame.pack_forget()
+        if fit:
+            self.root.update_idletasks()
+            after = frame.winfo_reqheight() if frame.winfo_manager() else 0
+            if after != before:
+                self._fit_panel_height()
+
+    def _build_other(self, v):
+        """One account's block: a rule, its name, and a line with a thin bar
+        for each limit, or the line that says why there is none."""
+        block = tk.Frame(self.others_frame, bg=BG)
+        block.pack(fill='x', padx=PAD, pady=(6, 0))
+        tk.Frame(block, bg=BAR_BG, height=1).pack(fill='x', pady=(0, 3))
+        head = tk.Label(block, text='', font=FT_B, fg=FG, bg=BG, anchor='w',
+                        cursor='hand2')
+        head.pack(fill='x')
+        head.bind('<Button-1>', lambda e, aid=v['id']: self._switch_account(aid))
+        self._tooltip(head, lambda: t('others_switch_tip'), delay=700)
+        rows = {}
+        for code in (r[0] for r in v['rows']):
+            line = tk.Frame(block, bg=BG)
+            line.pack(fill='x')
+            name = tk.Label(line, text='', font=FT_S, fg=FG, bg=BG, anchor='w')
+            name.pack(side='left')
+            value = tk.Label(line, text='', font=FT_S, fg=DIM, bg=BG, anchor='e')
+            value.pack(side='right')
+            cv = tk.Canvas(block, width=1, height=self.OTHER_BAR_H, bg=BG,
+                           highlightthickness=0, bd=0)
+            cv.pack(fill='x', pady=(1, 3))
+            cv._pct, cv._fill = 0.0, BAR_BG
+            cv.bind('<Configure>', lambda e, c=cv: self._draw_other_bar(c))
+            rows[code] = (name, value, cv)
+        note = None
+        if v['note']:
+            note = tk.Label(block, text='', font=FT_S, fg=DIM, bg=BG, anchor='w',
+                            justify='left')
+            note.pack(fill='x')
+        self._others_rows[v['id']] = {'head': head, 'rows': rows, 'note': note}
+
+    def _draw_other_bar(self, cv):
+        try:
+            w, h = cv.winfo_width(), self.OTHER_BAR_H
+            cv.delete('all')
+            cv.create_rectangle(0, 0, w, h, fill=BAR_BG, width=0)
+            if cv._pct > 0:
+                cv.create_rectangle(0, 0, max(2, w * cv._pct / 100.0), h,
+                                    fill=cv._fill, width=0)
+        except tk.TclError:
+            pass
 
     def _update_ess_bars(self, d):
         """Push fetched usage onto the essential-row bars with the right
@@ -7220,6 +7462,7 @@ class Widget:
         bars = self._essential_bar_ids()
         self.s_session.frame.pack_forget()
         self.extra_frame.pack_forget()
+        self.others_frame.pack_forget()
         self.bottom_pad.pack_forget()
         self.ess_menu.pack_forget()
         for sec in self.ess_bars.values():
@@ -7273,6 +7516,7 @@ class Widget:
         self.ess_menu.pack_forget()
         self.ess_row.pack_forget()
         self.bottom_pad.pack_forget()
+        self.others_frame.pack_forget()
         self.s_session.frame.pack_forget()
         self.extra_frame.pack_forget()
         self.s_weekly.frame.pack_forget()
@@ -7289,6 +7533,8 @@ class Widget:
         if show_extra:
             self.extra_frame.pack(fill='x')
         self.bottom_pad.pack(fill='x')
+        # Under the bars, above the pad: the caller fits the height.
+        self._refresh_others(fit=False)
         self._reassert_error_order()
 
     def _resize_bottom_anchored(self):
@@ -7526,6 +7772,8 @@ class Widget:
         wlog('FETCH  thread started')
         try:
             self._fetch_once()
+            # And then every other account, for their blocks under the bars.
+            self._fetch_others()
         finally:
             # Always released, or the widget would never refresh again. Read
             # and cleared under the lock: a refresh queued at this exact
@@ -7784,6 +8032,13 @@ class Widget:
                                        fh.get('resets_at'))
             self._last_session_pct = fh['utilization']
             self._push_taskbar_state()
+        # Kept by account too: when this one leaves the bars it is drawn at
+        # once in a block of its own, from this answer.
+        on_show = self.cfg.get('active_account')
+        if on_show:
+            self._others.setdefault(on_show, {}).update(
+                data=d, error=None, tried=time.time())
+        self._refresh_others()
         self._start_countdown()
         self._update_minsize()
         # Again, now that the countdown has written the clock into the strip's
@@ -8207,6 +8462,10 @@ class Widget:
         # Kept for the bars' hover text: in the strip the panel is not on
         # show, and the bars said "error" with no way to learn why.
         self._last_error = msg
+        # What was kept of the account on the bars is no longer known to be
+        # true: moved to a block under them, it would show numbers that the
+        # bars themselves have stopped vouching for.
+        getattr(self, '_others', {}).pop(self.cfg.get('active_account'), None)
         self.lbl_err.config(text=msg)
         self.err_btn.pack_forget()
         if self._err_action is not None:
@@ -9835,6 +10094,7 @@ class Widget:
         self._close_menu()
         # Retranslate section labels
         self._relabel_bars()
+        self._refresh_others()
         # And the line under each bar, which carries a weekday and the word for
         # 'reset'. Waiting for the refresh below was enough only when it
         # succeeds: on an expired key or offline it never lands, and the old
@@ -14094,6 +14354,9 @@ class Widget:
         list_frame.pack(fill='x')
 
         def rebuild():
+            # The list changed (added, removed, renamed): so do the blocks
+            # under the bars, whether or not this window is still open.
+            self._refresh_others()
             # An account page outlives the list it was opened from when the
             # list is opened again from the menu, and calls back into it on
             # save: by then this list is gone.
@@ -14241,6 +14504,9 @@ class Widget:
         if self._relabel_bars():
             self._update_minsize()
             self._sync_ess_reset_mode()
+        # The account that left the bars takes a block under them, and the
+        # one that came up leaves its own.
+        self._refresh_others()
         self._push_taskbar_state()
         # Reset the countdown / dot so they restart for the new account.
         self._set_pulse(False)

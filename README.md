@@ -180,6 +180,13 @@ The account page, behind **Manage**, and the avatar picker behind the circle:
 - Saved logins live in `%USERPROFILE%\.claude-accounts\`, readable only by your Windows user. Before it writes Claude Code's credentials file (on a switch, or to add the organization a fresh sign-in leaves out) the widget keeps a copy of it, and it never saves a login under an account's name without first making sure the login belongs to that account
 - **From a script**, on the same rules: `"Claude Usage.exe" --cc list | save NAME | switch NAME [--force] | verify NAME | resolve NAME | sync | doctor`. `NAME` is a saved login or the name of an account in the widget; `--quiet` answers in one line (doctor always answers in full), `--out FILE` writes the answer to a file (the widget has no console). Exit codes: 0 done, 2 refused with nothing written, 3 stopped before switching the login, 4 written but not read back as expected, 1 an unexpected error, possibly after a write: check the credentials file (`doctor` says whose the login in use is). `verify` answers 0 when the login works, 2 when the server refused it, 3 when nothing could be learned
 
+### Every account at once
+
+- With more than one account in the list, the widget shows them all: the account on the bars as always, and each of the others in a compact block under them, with its name, the same bars as above (those chosen in **Bars to show**) as a line and a thin bar each, and the time of the reset
+- The title bar then names the account on the bars (*Work · Claude*), and a click on a block's name puts that account on the bars instead
+- Every account is read in the same refresh, one after the other; an account that is not on the bars is read at most once a minute, whatever the refresh interval. One that cannot be read says why in its own block, and the others are not affected
+- The blocks show in standard mode and in the expanded essential view; the collapsed essential strip has no room for them and keeps showing the account on the bars alone
+
 ### Antigravity CLI accounts
 
 - An account can belong to a second service: **Google's Antigravity CLI** (`agy`). **Accounts → Add account → Antigravity CLI login** shows the quota of the account that CLI is signed in as on the computer; there is nothing to paste

@@ -48,9 +48,28 @@ def refuse(*_a, **_k):
     raise PermissionError('the bench does not talk to claude.ai')
 
 
+CLAUDE_ASKED = []
+
+
+def claude_answer(src):
+    """In place of claude.ai, for an account read with a session key."""
+    CLAUDE_ASKED.append(src.get('id'))
+    if CLAUDE_GONE['on']:
+        raise PermissionError('expired')
+    soon = (w.datetime.now(w.timezone.utc) + w.timedelta(hours=2)).isoformat()
+    later = (w.datetime.now(w.timezone.utc) + w.timedelta(days=3)).isoformat()
+    return {'five_hour': {'utilization': 42.0, 'resets_at': soon},
+            'seven_day': {'utilization': 12.0, 'resets_at': later},
+            'limits': [{'percent': 7.0, 'resets_at': later,
+                        'scope': {'model': {'display_name': 'Fable'}}}]}, None
+
+
 # No road to claude.ai from here, whatever the widget decides to read.
-w._fetch_usage_key = refuse
+CLAUDE_GONE = {'on': False}
+w._fetch_usage_key = claude_answer
 w.fetch_usage_claude_code = refuse
+# An account not on show is read at every round here, not once a minute.
+w.Widget.OTHERS_GAP_S = 0
 w.Widget._schedule_update_check = lambda self: HOLD.__setitem__('widget', self)
 
 HOLD = {}
@@ -173,8 +192,48 @@ def script(root):
     labels = lambda: (widget.s_session.lbl.cget('text'),  # noqa: E731
                       widget.s_weekly.lbl.cget('text'),
                       widget.s_sonnet.lbl.cget('text'))
+    def blocks():
+        """The accounts under the bars: name -> (its lines, its note)."""
+        found = {}
+        if not widget.others_frame.winfo_manager():
+            return found
+        for made in widget._others_rows.values():
+            lines = [(name.cget('text'), value.cget('text').split(' ')[0])
+                     for name, value, _cv in made['rows'].values()]
+            note = made['note'].cget('text') if made['note'] is not None else ''
+            found[made['head'].cget('text')] = (lines, note)
+        return found
+
     try:
         check('the first answer lands', (yield 15, lambda: widget._has_usage))
+        check('the other account is under the bars, with its own numbers',
+              (yield 10, lambda: blocks().get('Work \u00b7 Claude', ([], ''))[0] != [])
+              and blocks() == {'Work \u00b7 Claude': ([('Sessão atual', '42%')], '')},
+              blocks())
+        yield 0.3, None         # the new height lands at the next idle
+        tall = widget.root.winfo_height()
+        check('and the window grew to hold it',
+              widget.root.winfo_height() >= widget.root.winfo_reqheight() > 60,
+              (tall, widget.root.winfo_reqheight(), widget.others_frame.winfo_reqheight()))
+        widget._toggle_essential_bar('weekly')
+        yield 0.3, None
+        check('it shows the bars chosen for the widget',
+              blocks()['Work \u00b7 Claude'][0] == [('Sessão atual', '42%'),
+                                                     (w.t('all_models'), '12%')], blocks())
+        widget._toggle_essential_bar('weekly')
+        yield 0.3, None
+        check('and follows the choice back',
+              blocks()['Work \u00b7 Claude'][0] == [('Sessão atual', '42%')]
+              and widget.root.winfo_height() == widget.root.winfo_reqheight(), blocks())
+        CLAUDE_GONE['on'] = True
+        widget.refresh()
+        check('an account that cannot be read says why, in its own block',
+              (yield 10, lambda: blocks()['Work \u00b7 Claude'][1] != '')
+              and blocks()['Work \u00b7 Claude'] == ([], w.t('session_expired_short'))
+              and widget._has_usage and not widget._last_error, blocks())
+        CLAUDE_GONE['on'] = False
+        widget.refresh()
+        yield 10, lambda: blocks()['Work \u00b7 Claude'][1] == ''
         check('the bars are labelled for antigravity, in Portuguese',
               labels() == ('Gemini Models (5h)', 'Gemini Models (7d)', 'Third-party Models (5h)'),
               labels())
@@ -289,8 +348,22 @@ def script(root):
 
         widget._set_active_account('claude-1')
         yield 1.5, None
-        check('and the title is the widget\'s again',
-              widget.lbl_title.cget('text') == 'Claude Usage')
+        check('the title names the account now on the bars',
+              widget.lbl_title.cget('text') == 'Work \u00b7 Claude',
+              widget.lbl_title.cget('text'))
+        check('and the antigravity account took the block under them',
+              (yield 10, lambda: 'Antigravity' in blocks()
+               and blocks()['Antigravity'][0] != [])
+              and blocks() == {'Antigravity': ([('Gemini Models (5h)', '37%')], '')},
+              blocks())
+        head = widget._others_rows[next(iter(widget._others_rows))]['head']
+        head.event_generate('<Button-1>', x=2, y=2)
+        check('a click on its name puts it back on the bars',
+              (yield 10, lambda: widget.cfg['active_account'] == 'agy-1'
+               and widget._has_usage)
+              and 'Work \u00b7 Claude' in blocks(), blocks())
+        widget._set_active_account('claude-1')
+        yield 10, lambda: widget._has_usage
         check('a claude account gets its own labels back',
               labels()[1] == w.t('all_models') and labels()[2] == widget._sonnet_label(),
               labels())
@@ -324,6 +397,38 @@ def script(root):
         check('another account in the CLI is said, not drawn',
               'someone.else@example.com' in (widget._last_error or '')
               and not widget._has_usage, widget._last_error)
+        widget._set_active_account('claude-1')
+        check('and said in its block when it is not on the bars',
+              (yield 10, lambda: widget._has_usage and 'someone.else@example.com'
+               in blocks().get('Antigravity', ([], ''))[1])
+              and not widget._last_error,
+              (blocks(), widget._has_usage, widget._last_error))
+        shown = lambda: bool(widget.others_frame.winfo_manager())  # noqa: E731
+        fits = lambda: widget.root.winfo_height() == widget.root.winfo_reqheight()  # noqa: E731
+        widget._toggle_essential()
+        yield 4, lambda: not widget._reshaping
+        yield 0.4, None
+        check('the collapsed strip keeps to the account on the bars',
+              widget._essential and not shown() and fits(),
+              (widget.root.winfo_height(), widget.root.winfo_reqheight()))
+        widget._toggle_expand()
+        yield 4, lambda: not widget._reshaping
+        yield 0.4, None
+        check('expanded, the others are under the bars again',
+              widget._expanded and shown() and fits(),
+              (widget.root.winfo_height(), widget.root.winfo_reqheight()))
+        widget._toggle_essential()
+        yield 4, lambda: not widget._reshaping
+        yield 0.4, None
+        check('and in standard mode too', not widget._essential and shown() and fits(),
+              (widget.root.winfo_height(), widget.root.winfo_reqheight()))
+        widget.cfg['accounts'] = [a for a in widget.cfg['accounts']
+                                  if a.get('provider') != 'antigravity']
+        widget._refresh_others()
+        yield 0.3, None
+        check('one account alone is the widget as it always was',
+              blocks() == {} and widget.lbl_title.cget('text') == 'Claude Usage',
+              (blocks(), widget.lbl_title.cget('text')))
     finally:
         pass
 
