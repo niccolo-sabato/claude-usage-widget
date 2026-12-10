@@ -279,6 +279,7 @@
     <button type="button" class="lang-btn" data-lang="en">English</button>
     <button type="button" class="lang-btn" data-lang="it">Italiano</button>
     <button type="button" class="lang-btn" data-lang="ja">&#x65e5;&#x672c;&#x8a9e;</button>
+    <button type="button" class="lang-btn" data-lang="pt-BR">Portugu&#xea;s (Brasil)</button>
   </div>
 
   <div class="header">
@@ -437,6 +438,29 @@ const I18N = {
     settings_note: '\u3053\u306e\u65b9\u6cd5\u306f\u30a4\u30f3\u30b9\u30c8\u30fc\u30eb\u4e0d\u8981\u3067\u3059\u3002\u30e1\u30cb\u30e5\u30fc\u540d\u306f\u30d6\u30e9\u30a6\u30b6\u306e\u30d0\u30fc\u30b8\u30e7\u30f3\u3084\u8a00\u8a9e\u306b\u3088\u308a\u7570\u306a\u308a\u307e\u3059\u3002',
     footer_repo_btn: 'GitHub\u30ea\u30dd\u30b8\u30c8\u30ea\u3092\u958b\u304f',
   },
+  'pt-BR': {
+    title: 'Configura\u00e7\u00e3o da chave de sess\u00e3o',
+    subtitle: 'Escolha um m\u00e9todo para obter sua chave de sess\u00e3o do Claude.ai',
+    alt_cc: 'J\u00e1 entrou no Claude Code neste computador? Pode pular isto: no widget, abra o menu <span class="path">\u2261</span>, depois <span class="path">Contas\u2026</span> &rarr; <span class="path">Adicionar conta</span> e escolha <span class="path">Login do Claude Code</span>.',
+    browser_detected: 'Navegador detectado',
+    m1_title: 'Extens\u00e3o do Chrome',
+    m1_desc: 'Instale uma vez, um clique para copiar',
+    tag_recommended: 'Recomendado',
+    m1_s1: 'Instale a extens\u00e3o <strong>Claude Session Key</strong>:',
+    m1_btn: 'Instalar extens\u00e3o',
+    m1_s2: 'Acesse <a href="https://claude.ai" target="_blank" rel="noopener">claude.ai</a> e confirme que voc\u00ea est\u00e1 conectado',
+    m1_s3: 'Clique no \u00edcone da extens\u00e3o <strong>Claude Session Key</strong> na barra de ferramentas',
+    m1_s4: 'Clique em <strong>"Copiar para a \u00e1rea de transfer\u00eancia"</strong> e cole a chave na configura\u00e7\u00e3o do widget',
+    m1_note: 'Funciona no Chrome, Edge, Brave e outros navegadores Chromium.',
+    m2_title: 'Configura\u00e7\u00f5es do navegador',
+    m2_desc: 'Sem instalar nada, em qualquer navegador',
+    tag_medium: 'M\u00e9dio',
+    m3_title: 'Ferramentas do desenvolvedor',
+    m3_desc: 'Para desenvolvedores - acesso direto ao cookie',
+    tag_advanced: 'Avan\u00e7ado',
+    settings_note: 'Este m\u00e9todo funciona sem instalar nada. Os nomes exatos dos menus podem variar conforme a vers\u00e3o e o idioma do navegador.',
+    footer_repo_btn: 'Abrir reposit\u00f3rio no GitHub',
+  },
 };
 
 // Browser-specific step translations
@@ -510,6 +534,29 @@ const STEPS = {
       '<code>sessionKey</code>\u3092\u898b\u3064\u3051\u3001\u5024\u3092\u9078\u629e\u3057\u3066<code>Ctrl+C</code>\u3067\u30b3\u30d4\u30fc',
     ],
   },
+  'pt-BR': {
+    Chrome: [
+      'Acesse <a href="https://claude.ai" target="_blank" rel="noopener">claude.ai</a> e confirme que voc\u00ea est\u00e1 conectado',
+      'Clique no <strong>\u00edcone de cadeado</strong> na barra de endere\u00e7o, \u00e0 esquerda da URL',
+      'Clique em <span class="path">Cookies e dados do site</span>',
+      'Expanda <span class="path">claude.ai</span> &rarr; <span class="path">Cookies</span>',
+      'Clique em <code>sessionKey</code> e copie o valor de <strong>Conte\u00fado</strong>',
+    ],
+    Edge: [
+      'Acesse <a href="https://claude.ai" target="_blank" rel="noopener">claude.ai</a> e confirme que voc\u00ea est\u00e1 conectado',
+      'Clique no <strong>\u00edcone de cadeado</strong> na barra de endere\u00e7o',
+      'Clique em <span class="path">Cookies</span>',
+      'Expanda <span class="path">claude.ai</span> &rarr; <span class="path">Cookies</span>',
+      'Clique em <code>sessionKey</code> e copie o valor de <strong>Conte\u00fado</strong>',
+    ],
+    Firefox: [
+      'Acesse <a href="https://claude.ai" target="_blank" rel="noopener">claude.ai</a> e confirme que voc\u00ea est\u00e1 conectado',
+      'Clique no <strong>\u00edcone de cadeado</strong> na barra de endere\u00e7o',
+      'Clique em <span class="path">Conex\u00e3o segura</span> &rarr; <span class="path">Mais informa\u00e7\u00f5es</span>',
+      'V\u00e1 para a aba <span class="path">Seguran\u00e7a</span> &rarr; <span class="path">Ver cookies</span>',
+      'Encontre <code>sessionKey</code>, selecione o valor e copie com <code>Ctrl+C</code>',
+    ],
+  },
 };
 
 const DEVTOOLS = {
@@ -533,6 +580,13 @@ const DEVTOOLS = {
     '<span class="path">Application</span>\u30bf\u30d6\u3092\u30af\u30ea\u30c3\u30af (Firefox\u306e\u5834\u5408: <span class="path">Storage</span>)',
     '\u5de6\u306e\u30d1\u30cd\u30eb: <span class="path">Cookie</span> &rarr; <span class="path">https://claude.ai</span>',
     '<code>sessionKey</code>\u306e\u884c\u3092\u898b\u3064\u3051\u3001<strong>\u5024</strong>\u3092\u30c0\u30d6\u30eb\u30af\u30ea\u30c3\u30af\u3057\u3001<code>Ctrl+C</code>',
+  ],
+  'pt-BR': [
+    'Acesse <a href="https://claude.ai" target="_blank" rel="noopener">claude.ai</a> (conectado)',
+    'Pressione <code>F12</code> para abrir o DevTools',
+    'Clique na aba <span class="path">Application</span> (Firefox: <span class="path">Armazenamento</span>)',
+    'Painel esquerdo: <span class="path">Cookies</span> &rarr; <span class="path">https://claude.ai</span>',
+    'Encontre a linha <code>sessionKey</code>, d\u00ea um duplo clique em <strong>Valor</strong> e depois <code>Ctrl+C</code>',
   ],
 };
 
@@ -591,16 +645,29 @@ function applyLanguage(lang) {
   try { localStorage.setItem('guideLang', lang); } catch {}
 }
 
+// A language code as one of the guide's own, or null. A code with a region
+// ('pt-BR', as the widget sends it) is matched whole first, whatever its
+// case; then by its language alone, so that 'pt' and 'pt-PT' read the one
+// Portuguese there is rather than English.
+function resolveLanguage(code) {
+  if (!code) return null;
+  const wanted = String(code).toLowerCase();
+  const codes = Object.keys(I18N);
+  return codes.find(c => c.toLowerCase() === wanted)
+      || codes.find(c => c.toLowerCase().split('-')[0] === wanted.split('-')[0])
+      || null;
+}
+
 // Determine initial language: URL hash > localStorage > browser > English
 function initialLanguage() {
-  const m = location.hash.match(/lang=([a-z]{2})/i);
-  if (m && I18N[m[1]]) return m[1];
+  const m = location.hash.match(/lang=([a-z]{2}(?:-[a-z]{2})?)/i);
+  const fromHash = m && resolveLanguage(m[1]);
+  if (fromHash) return fromHash;
   try {
-    const stored = localStorage.getItem('guideLang');
-    if (stored && I18N[stored]) return stored;
+    const stored = resolveLanguage(localStorage.getItem('guideLang'));
+    if (stored) return stored;
   } catch {}
-  const nav = (navigator.language || 'en').slice(0, 2);
-  return I18N[nav] ? nav : 'en';
+  return resolveLanguage(navigator.language) || 'en';
 }
 
 document.querySelectorAll('.lang-btn').forEach(btn => {

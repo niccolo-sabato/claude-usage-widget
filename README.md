@@ -29,7 +29,7 @@ A lightweight desktop tool that shows your **Claude.ai session limit, weekly lim
 - **Win11 taskbar progress overlay** under the app icon, colour-coded by usage
 - **Always on top, never steals focus,** position remembered across restarts and updates
 - **One-click setup** with the companion browser extension, or a manual fallback
-- **Auto-update** from GitHub, **three languages** (EN / IT / JA), **no telemetry**
+- **Auto-update** from GitHub, **four languages** (EN / IT / JA / PT-BR), **no telemetry**
 
 ## Why this widget
 
@@ -180,6 +180,15 @@ The account page, behind **Manage**, and the avatar picker behind the circle:
 - Saved logins live in `%USERPROFILE%\.claude-accounts\`, readable only by your Windows user. Before it writes Claude Code's credentials file (on a switch, or to add the organization a fresh sign-in leaves out) the widget keeps a copy of it, and it never saves a login under an account's name without first making sure the login belongs to that account
 - **From a script**, on the same rules: `"Claude Usage.exe" --cc list | save NAME | switch NAME [--force] | verify NAME | resolve NAME | sync | doctor`. `NAME` is a saved login or the name of an account in the widget; `--quiet` answers in one line (doctor always answers in full), `--out FILE` writes the answer to a file (the widget has no console). Exit codes: 0 done, 2 refused with nothing written, 3 stopped before switching the login, 4 written but not read back as expected, 1 an unexpected error, possibly after a write: check the credentials file (`doctor` says whose the login in use is). `verify` answers 0 when the login works, 2 when the server refused it, 3 when nothing could be learned
 
+### Antigravity CLI accounts (experimental)
+
+- An account can belong to a second service: **Google's Antigravity CLI** (`agy`). **Accounts → Add account → Antigravity CLI login** reads the login that CLI already keeps on the computer; there is nothing to paste
+- The bars then show Google's quota instead of Claude's: the **5-hour window**, the **weekly window**, and the most used of the account's other limits, each labelled with its own name and length when it is not the usual one
+- The login is **only read**. It lives in the Windows Credential Manager (entry `gemini:antigravity`) and the widget never writes it; the short access token is renewed in memory, with the OAuth client found in the installed `agy` binary, so no Google credential is kept in the widget's config or shipped in its code
+- The login follows whoever signed in to `agy` last. When that is another Google account, the widget says so instead of drawing its numbers under this account's name
+- `"Claude Usage.exe" --agy doctor [--out FILE]` checks the connector step by step (CLI, login, OAuth client, host, plan, quota, bars) and prints no token and no whole address. From source, `python scripts/test-agy-live.py --raw` also shows the quota answers, masked
+- **Experimental**: the quota is read from the private endpoints the CLI itself calls, which Google does not document and can change without notice. Their answers are parsed from the message definitions found in the CLI (v1.5.9); if a bar looks wrong, the doctor's output is what to attach to an issue
+
 ### Authentication and setup
 - Companion **[Claude Session Key](https://chromewebstore.google.com/detail/claude-session-key/ppofmhjkjfinjpidlidepeonimpjmadj) extension** copies your session key with one click; it opens in **Chrome's side panel**, and as a popup on Brave and on any browser without one
 - Built-in setup guide with manual fallback (browser settings or DevTools) if you would rather not install the extension
@@ -188,7 +197,7 @@ The account page, behind **Manage**, and the avatar picker behind the circle:
 - **Multi-organization support**: if a login belongs to more than one Claude org (personal + team), the widget asks which one to track, with the one Claude.ai used last preselected. Renewing an account's key keeps its organization
 
 ### Localization
-- Three languages: **English, Italian (Italiano), Japanese (日本語)**
+- Four languages: **English, Italian (Italiano), Japanese (日本語), Brazilian Portuguese (Português do Brasil)**
 - The installer auto-selects the language matching your Windows system language
 
 ### Updates and maintenance
@@ -197,7 +206,8 @@ The account page, behind **Manage**, and the avatar picker behind the circle:
 - Crash-resilient: structured logs in `%LOCALAPPDATA%\Claude Usage\widget.log`, separate `crash.log` capped at 256 KB, geometry auto-saved every refresh
 
 ### Privacy
-- Your data goes **only** to Anthropic: `claude.ai/api/organizations/*/usage` with a session key, the exact endpoint Claude.ai itself uses (and `.../reset_rate_limits` when you use a limit reset), `api.anthropic.com` with a Claude Code token, and `platform.claude.com` to renew a saved login before a switch or on Verify. The only other request is the update check to GitHub, which carries no credential and nothing about you (`"update_check_enabled": false` turns it off)
+- For a Claude account, your data goes **only** to Anthropic: `claude.ai/api/organizations/*/usage` with a session key, the exact endpoint Claude.ai itself uses (and `.../reset_rate_limits` when you use a limit reset), `api.anthropic.com` with a Claude Code token, and `platform.claude.com` to renew a saved login before a switch or on Verify. The only other request is the update check to GitHub, which carries no credential and nothing about you (`"update_check_enabled": false` turns it off)
+- For an Antigravity account, if you add one, the requests go **only** to Google: `oauth2.googleapis.com` to renew the CLI's access token, and `daily-cloudcode-pa.googleapis.com` / `cloudcode-pa.googleapis.com`, the Antigravity CLI's own backend, to read the quota. Without such an account, nothing is ever sent to Google
 - No analytics, no telemetry, no third-party services, no phoning home
 - Session key stored locally in `%LOCALAPPDATA%\Claude Usage\config.json`; saved Claude Code logins in `%USERPROFILE%\.claude-accounts\`. The details are in [PRIVACY.md](PRIVACY.md)
 - 100 % open source: every line of code is auditable
@@ -234,7 +244,7 @@ Open it with **≡**, the **☰** button, or by right-clicking the bar in essent
   beside it, the taskbar icon and its Win11 progress overlay, what the line **under the bars** carries (the reset time, the time left, both or neither), the weekly split, and which bars to show (each with a colour swatch). Hover any option for a short explanation.
 - **Data & alerts**: refresh interval (10 to 3600 s) and threshold notifications
 - **Accounts**: opens the accounts window directly (add, switch, rename, remove, update each session key), with a link to the Claude.ai usage page
-- **General**: language (EN / IT / JA), start with Windows, check for updates, open the GitHub repo, open `config.json`, run the connection self-test
+- **General**: language (EN / IT / JA / PT-BR), start with Windows, check for updates, open the GitHub repo, open `config.json`, run the connection self-test
 - **Quit** (top level)
 
 ## Configuration
@@ -246,7 +256,7 @@ The widget manages its own config at `%LOCALAPPDATA%\Claude Usage\config.json`. 
   "accounts": [ /* one entry per account: name, credentials, colour and
                    avatar, managed from the Accounts window */ ],
   "active_account": "…",                 // id of the selected account
-  "language": "en",                      // "en" | "it" | "ja"
+  "language": "en",                      // "en" | "it" | "ja" | "pt-BR"
   "theme": "dark",                       // "dark" | "light", applied at start-up
   "refresh_ms": 180000,                  // auto-refresh cadence
   "countdown_display": "dot",            // "dot" (pulsing) | "full" (numeric)
