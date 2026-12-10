@@ -6460,8 +6460,9 @@ class Widget:
         ico.bind('<B1-Motion>', self._drag_move)
         ico.bind('<ButtonRelease-1>', self._save_geometry_user)
 
-        title = tk.Label(self.tb, text='Claude Usage', font=FT_B, fg=FG, bg=BG_TITLE)
+        title = tk.Label(self.tb, text=self._title_text(), font=FT_B, fg=FG, bg=BG_TITLE)
         title.pack(side='left', padx=(2, 0))
+        self.lbl_title = title
         title.bind('<Button-1>', self._drag_start)
         title.bind('<B1-Motion>', self._drag_move)
         title.bind('<ButtonRelease-1>', self._save_geometry_user)
@@ -7108,6 +7109,8 @@ class Widget:
             return {'session': t('current_session'), 'weekly': t('agy_weekly'),
                     'sonnet': t('agy_other')}
 
+        many = seen.get('many')
+
         def label(slot, first):
             if not slot:
                 return t('agy_no_limit')
@@ -7116,9 +7119,11 @@ class Widget:
                 # How long it is was not said, and a length written anyway
                 # would be a guess stated as a fact.
                 return name or t('agy_other')
-            if not slot.get('main') and name:
-                # Of another group than the account's main one: two weekly
-                # limits side by side are told apart by whose they are.
+            if (many or not slot.get('main')) and name:
+                # The account counts more than one group of models (Gemini's,
+                # and Claude's and GPT's): every bar says whose it is, or
+                # "Current Session" beside "Claude and GPT models (5h)" reads
+                # as the session of nothing in particular.
                 return t('agy_scoped').format(model=name, window=self._window_text(hours))
             if hours <= 12 and first:
                 return t('current_session')
@@ -7135,9 +7140,23 @@ class Widget:
         return {'session': label(slots.get('first'), True),
                 'weekly': label(slots.get('second'), False), 'sonnet': third}
 
+    def _title_text(self):
+        """What the title bar says: the widget's name, or, for an account of
+        another service, that account's - folded to one bar, nothing else on
+        the widget tells an Antigravity quota from Claude's."""
+        acc = active_account(self.cfg)
+        if account_provider(acc) != PROVIDER_AGY:
+            return 'Claude Usage'
+        name = (acc.get('name') or '').strip() or t('agy_account_name')
+        return name if len(name) <= 18 else name[:17].rstrip() + '\u2026'
+
     def _relabel_bars(self):
         """Write every bar's label again, on the stacked bars and on the
-        essential strip. Returns whether any of them changed."""
+        essential strip, and the title with them. Returns whether any of the
+        bars' changed."""
+        title = getattr(self, 'lbl_title', None)
+        if title is not None and title.cget('text') != self._title_text():
+            title.config(text=self._title_text())
         if not hasattr(self, 'ess_bars'):
             return False
         labels = self._bar_labels()
@@ -7156,8 +7175,13 @@ class Widget:
         third = next((lim for lim in d.get('limits') or []
                       if ((lim.get('scope') or {}).get('model') or {}).get('display_name')),
                      None)
+        slots = dict(d.get('slots') or {})
+        groups = {s.get('name') for s in slots.values() if s and s.get('name')}
+        groups.update(((lim.get('scope') or {}).get('model') or {}).get('display_name')
+                      for lim in d.get('limits') or [])
         self._agy_seen = {
-            'slots': dict(d.get('slots') or {}),
+            'slots': slots,
+            'many': len(groups - {None, ''}) > 1,
             'third': ((third['scope']['model']['display_name'], third.get('window_hours'))
                       if third else None)}
         acc = active_account(self.cfg)

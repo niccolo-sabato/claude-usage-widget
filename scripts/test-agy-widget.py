@@ -176,7 +176,10 @@ def script(root):
     try:
         check('the first answer lands', (yield 15, lambda: widget._has_usage))
         check('the bars are labelled for antigravity, in Portuguese',
-              labels() == ('Sessão atual', 'Semanal (7d)', 'Third-party Models (5h)'), labels())
+              labels() == ('Gemini Models (5h)', 'Gemini Models (7d)', 'Third-party Models (5h)'),
+              labels())
+        check('the title says whose quota this is',
+              widget.lbl_title.cget('text') == 'Antigravity', widget.lbl_title.cget('text'))
         check('the strip says the same',
               widget.ess_bars['sonnet'].lbl.cget('text') == 'Third-party Models (5h)')
         check('the session is the one toasts are counted on',
@@ -184,10 +187,18 @@ def script(root):
         check('the claude model name is left alone',
               widget.cfg.get('model_label', 'Sonnet') == 'Sonnet')
 
+        # One group, two windows: nothing to tell apart, so the usual names.
+        CLI.out = bench.answer([{'name': 'Gemini Models', 'buckets': [
+            bench.bucket('w', 'weekly', 0.9, 5 * 86400), bench.bucket('s', '5h', 0.6, 3600)]}])
+        agy.forget()
+        widget.refresh()
+        check('one group alone keeps the usual names',
+              (yield 15, lambda: labels()[0] == 'Sessão atual')
+              and labels() == ('Sessão atual', 'Semanal (7d)', 'Sem outro limite'), labels())
         widget._set_language('en')
         yield 0.5, None
         check('the labels follow the language',
-              labels()[:2] == ('Current Session', 'Weekly (7d)'), labels())
+              labels() == ('Current Session', 'Weekly (7d)', 'No other limit'), labels())
 
         # An account whose only limit is weekly, as one really answered: the
         # week is on the bar the folded widget shows, and says what it is.
@@ -204,7 +215,7 @@ def script(root):
         CLI.out = bench.answer(bench.full())
         agy.forget()
         widget.refresh()
-        yield 15, lambda: labels()[0] == 'Current Session'
+        yield 15, lambda: labels()[0] == 'Gemini Models (5h)'
 
         google = w.active_account(widget.cfg)
         widget._accounts_dialog()
@@ -278,6 +289,8 @@ def script(root):
 
         widget._set_active_account('claude-1')
         yield 1.5, None
+        check('and the title is the widget\'s again',
+              widget.lbl_title.cget('text') == 'Claude Usage')
         check('a claude account gets its own labels back',
               labels()[1] == w.t('all_models') and labels()[2] == widget._sonnet_label(),
               labels())
