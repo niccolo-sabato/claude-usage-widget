@@ -4,9 +4,10 @@
 
 Loads widget.pyw as a module in dev mode and drives a real Widget for a few
 seconds (a small window shows and goes). Nothing real is touched: the config
-and the log are files in a temporary folder, the Antigravity login is the
-fake one of test-agy-accounts.py, and every transport is replaced, so no
-request leaves the computer. Exit code 0 when every check holds.
+and the log are files in a temporary folder, the Antigravity login and CLI
+are the fake ones of test-agy-accounts.py, and the roads to claude.ai are
+closed, so no program is run and no request leaves the computer. Exit code 0
+when every check holds.
 """
 import importlib.machinery
 import importlib.util
@@ -31,8 +32,8 @@ def load(name, path):
     return module
 
 
-# The fakes first: loading them points the Antigravity module at a login, a
-# binary and a state folder of their own.
+# The fakes first: loading them points the Antigravity module at a login
+# and a CLI of their own.
 bench = load('agy_bench', os.path.join(HERE, 'test-agy-accounts.py'))
 bench.NOW = time.time()
 agy = bench.agy
@@ -53,8 +54,9 @@ w.fetch_usage_claude_code = refuse
 w.Widget._schedule_update_check = lambda self: HOLD.__setitem__('widget', self)
 
 HOLD = {}
-NET = bench.Net()
-w.agy_post = NET
+CLI = bench.Cli()
+REAL_RUN = w.agy_run
+w.agy_run = CLI
 CLAUDE = {'id': 'claude-1', 'name': 'Work', 'session_key': w.SESSION_KEY_PREFIX + 'x' * 40,
           'org_id': '11111111-2222-3333-4444-555555555555', 'email': bench.EMAIL,
           'plan': 'Max'}
@@ -91,7 +93,8 @@ def model_checks():
           rotation is None and data['provider'] == w.PROVIDER_AGY
           and data['five_hour']['utilization'] == 37.0
           and data['seven_day']['utilization'] == 10.0
-          and w.scoped_model(data)[2] == 'Third-party', data)
+          and w.scoped_model(data)[2] == 'Third-party Models'
+          and data['slots']['first']['hours'] == 5.0, data)
     check('the self-test asks it anew', w._selftest_api(cfg) == ('ok', w.t('selftest_api_agy')))
 
     bench.fresh(email='someone.else@example.com')
@@ -104,21 +107,20 @@ def model_checks():
               and not isinstance(e, PermissionError), str(e))
 
     bench.fresh()
-    NET.api_status['retrieveUserQuotaSummary'] = 429
+    CLI.code, CLI.err, kept = 1, 'unknown command "usage"', CLI.out
+    CLI.out = ''
     try:
         w.fetch_usage(cfg)
-        check('a 429 pauses the reading', False, 'nothing raised')
-    except w.RateLimited:
-        asked = len(NET.calls)
-        try:
-            w.fetch_usage(cfg)
-        except w.RateLimited as e:
-            check('a 429 pauses the reading',
-                  len(NET.calls) == asked and ':' in str(e), str(e))
-    w._agy_paused['until'] = 0.0
+        check('a CLI that fails is said in its own words', False, 'nothing raised')
+    except w.AgyProblem as e:
+        check('a CLI that fails is said in its own words',
+              'unknown command' in str(e) and str(e) != 'agy_cli_failed', str(e))
+    CLI.code, CLI.err, CLI.out = 0, '', kept
 
-    said = w.agy_say(agy.AgyError('agy_server_error', code=None))
-    check('a sentence survives a missing value', 'HTTP ?' in said, said)
+    said = w.agy_say(agy.AgyError('agy_cli_failed', why=None))
+    check('a sentence survives a missing value', said.endswith(': ?'), said)
+    check('the real CLI is never run from a bench',
+          REAL_RUN([bench.BINARY, 'usage', '--json'], 5) == (None, '', 'bench'))
 
 
 REAL_MAINLOOP = w.tk.Tk.mainloop
@@ -174,11 +176,11 @@ def script(root):
     try:
         check('the first answer lands', (yield 15, lambda: widget._has_usage))
         check('the bars are labelled for antigravity, in Portuguese',
-              labels() == ('Sessão atual', 'Semanal (7d)', 'Third-party (5h)'), labels())
+              labels() == ('Sessão atual', 'Semanal (7d)', 'Third-party Models (5h)'), labels())
         check('the strip says the same',
-              widget.ess_bars['sonnet'].lbl.cget('text') == 'Third-party (5h)')
-        check('the plan the answer names is kept',
-              w.active_account(widget.cfg).get('plan') == 'Antigravity Free')
+              widget.ess_bars['sonnet'].lbl.cget('text') == 'Third-party Models (5h)')
+        check('the session is the one toasts are counted on',
+              bool(widget.cfg.get('toast_session_reset_at')))
         check('the claude model name is left alone',
               widget.cfg.get('model_label', 'Sonnet') == 'Sonnet')
 
@@ -186,6 +188,23 @@ def script(root):
         yield 0.5, None
         check('the labels follow the language',
               labels()[:2] == ('Current Session', 'Weekly (7d)'), labels())
+
+        # An account whose only limit is weekly, as one really answered: the
+        # week is on the bar the folded widget shows, and says what it is.
+        toasted = widget.cfg.get('toast_session_reset_at')
+        CLI.out = bench.answer(bench.weekly_only())
+        agy.forget()
+        widget.refresh()
+        check('a week alone takes the first bar, under its own name',
+              (yield 15, lambda: labels()[0] == 'Weekly (7d)')
+              and labels() == ('Weekly (7d)', 'No other limit', 'No other limit')
+              and widget._last_data['five_hour']['utilization'] == 3.6, labels())
+        check('and is not announced as a session',
+              widget.cfg.get('toast_session_reset_at') == toasted)
+        CLI.out = bench.answer(bench.full())
+        agy.forget()
+        widget.refresh()
+        yield 15, lambda: labels()[0] == 'Current Session'
 
         google = w.active_account(widget.cfg)
         widget._accounts_dialog()
@@ -273,18 +292,17 @@ def script(root):
         check('a click adds the account and shows it',
               (yield 15, lambda: made() is not None and widget._has_usage)
               and widget.cfg['active_account'] == made()['id']
-              and made()['email'] == bench.EMAIL and made()['agy_linked'] is True
-              and made()['plan'] == 'Antigravity Free', made())
+              and made()['email'] == bench.EMAIL and made()['agy_linked'] is True, made())
         check('the dialog closed behind it',
               not widget._dialogs['add_account'].winfo_exists())
-        check('and its bars are labelled', labels()[2] == 'Third-party (5h)', labels())
+        check('and its bars are labelled', labels()[2] == 'Third-party Models (5h)', labels())
         saved = json.load(open(w.CFG, encoding='utf-8'))
         check('the account is on disk, with no secret in it',
               any(a.get('provider') == 'antigravity' for a in saved['accounts'])
-              and 'fresh-access' not in json.dumps(saved)
+              and bench.ACCESS not in json.dumps(saved)
               and bench.REFRESH not in json.dumps(saved))
 
-        NET.email = 'someone.else@example.com'
+        bench.write_login(email='someone.else@example.com')
         agy.forget()
         widget._set_active_account('claude-1')
         yield 0.5, None
@@ -300,7 +318,6 @@ def script(root):
 def main():
     model_checks()
     bench.fresh()
-    NET.email = bench.EMAIL
     with open(w.CFG, 'w', encoding='utf-8') as f:
         json.dump({'accounts': [CLAUDE, AGY], 'active_account': 'agy-1',
                    'language': 'pt-BR', 'expanded': True}, f)
@@ -316,7 +333,7 @@ def main():
         print('--- log\n' + '\n'.join(log.splitlines()[-40:]))
     check('nothing failed behind the window', not faults, faults[:3])
     check('the log names no address and no token',
-          bench.EMAIL not in log and 'fresh-access' not in log and bench.REFRESH not in log)
+          bench.EMAIL not in log and bench.ACCESS not in log and bench.REFRESH not in log)
     print(f'{"FAILED" if FAILED else "OK"}: {len(FAILED)} check(s) failed')
     return 1 if FAILED else 0
 

@@ -2,10 +2,10 @@
 
     python scripts/test-agy-accounts.py
 
-Nothing here touches the real login, the real CLI or the network: the login
-is a file in a temporary folder, the CLI is a file of noise with an invented
-OAuth client in it, and the transport is a function that answers from a
-script. Exit code 0 when every check holds.
+Nothing here touches the real login or runs the real CLI: the login is a
+file in a temporary folder, the CLI is an empty file, and the function that
+would run it answers from a script. The answers have the shape `agy usage
+--json` really gives (CLI 1.5.9). Exit code 0 when every check holds.
 """
 import base64
 import io
@@ -14,8 +14,7 @@ import os
 import sys
 import tempfile
 import time
-from datetime import datetime, timedelta, timezone
-from urllib.parse import parse_qs
+from datetime import datetime, timezone
 
 if hasattr(sys.stdout, 'buffer'):
     sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding='utf-8',
@@ -27,22 +26,17 @@ sys.path.insert(0, os.path.join(HERE, '..', 'src'))
 BENCH = tempfile.mkdtemp(prefix='agy-bench-')
 CRED = os.path.join(BENCH, 'login.json')
 BINARY = os.path.join(BENCH, 'agy.exe')
-STATE = os.path.join(BENCH, 'state')
+SCRATCH = os.path.join(BENCH, 'scratch')
+os.makedirs(SCRATCH)
 os.environ['CLAUDE_WIDGET_AGY_CRED'] = CRED
 os.environ['CLAUDE_WIDGET_AGY_BIN'] = BINARY
-os.environ['CLAUDE_WIDGET_AGY_STATE'] = STATE
-os.environ.pop('CLAUDE_WIDGET_AGY_HOST', None)
 
 import agy_accounts as agy  # noqa: E402
 
-# Invented, and assembled here so that no scanner takes them for real ones.
-GOOD_ID = agy.CLIENT_ID_HINT
-OTHER_ID = '884354919052-' + 'b' * 32 + '.apps.googleusercontent.com'
-HEAD = 'GOC' + 'SPX-'
-GOOD_SECRET = HEAD + 'g' * 28
-WRONG_SECRET = HEAD + 'w' * 28
 EMAIL = 'person@example.com'
+# In the login as they are in a real one, to prove that they go nowhere.
 REFRESH = '1//refresh-token-of-the-bench'
+ACCESS = 'access-token-of-the-bench'
 NOW = 1_800_000_000.0
 
 
@@ -51,102 +45,86 @@ def id_token(email):
     return f'header.{body}.signature'
 
 
-def write_login(email=EMAIL, access='stale-access', expires_in=-3600, refresh=REFRESH):
-    expiry = datetime.fromtimestamp(NOW + expires_in, timezone(timedelta(hours=-3)))
-    # Seven fractional digits, as Go writes them.
-    stamp = expiry.strftime('%Y-%m-%dT%H:%M:%S') + '.0044266-03:00'
+def write_login(email=EMAIL, stored=True):
+    token = {'access_token': ACCESS, 'token_type': 'Bearer', 'refresh_token': REFRESH,
+             'expiry': '2027-01-15T07:40:37.0044266-03:00', 'expires_in': 3599}
+    login = {'token': token, 'auth_method': 'consumer'}
+    if stored:
+        login['id_token_email'] = email
+    else:
+        token['id_token'] = id_token(email)
     with open(CRED, 'w', encoding='utf-8') as f:
-        json.dump({'token': {'access_token': access, 'token_type': 'Bearer',
-                             'refresh_token': refresh, 'expiry': stamp,
-                             'expires_in': 3599},
-                   'auth_method': 'consumer', 'id_token_email': email}, f)
-
-
-def write_binary():
-    # Strings end to end with no separator, as in a Go binary, between noise.
-    noise = bytes(range(256)) * 40
-    with open(BINARY, 'wb') as f:
-        f.write(noise + b'deprecated_as_an_error' + GOOD_ID.encode() + b'cannot fork')
-        f.write(noise + WRONG_SECRET.encode() + b'CORTEX_STEP' + noise)
-        f.write(OTHER_ID.encode() + b'[AuthProvider]' + noise)
-        f.write(b'transport error' + GOOD_SECRET.encode() + b'universe' + noise)
+        json.dump(login, f)
 
 
 def iso(seconds_from_now):
     return datetime.fromtimestamp(NOW + seconds_from_now, timezone.utc).strftime(
-        '%Y-%m-%dT%H:%M:%S.123456789Z')
+        '%Y-%m-%dT%H:%M:%SZ')
 
 
-SUMMARY = {
-    'groups': [
-        {'displayName': 'Gemini models', 'buckets': [
-            {'bucketId': 'gemini-5h', 'displayName': 'Gemini', 'window': '5h',
-             'remainingFraction': 0.63, 'resetTime': iso(2 * 3600)},
-            {'bucketId': 'gemini-weekly', 'displayName': 'Gemini', 'window': 'WEEKLY',
-             'remainingFraction': 0.9, 'resetTime': iso(5 * 86400)}]},
-        {'displayName': 'Third-party models', 'buckets': [
-            {'bucketId': 'third-5h', 'displayName': 'Third-party', 'window': '18000s',
-             'remainingFraction': 0.25, 'resetTime': iso(3600)},
-            {'bucketId': 'off', 'displayName': 'Off', 'window': '5h',
-             'remainingFraction': 0.1, 'disabled': True}]}],
-}
+def bucket(ident, window, left, reset_in, name='Limit Remaining', **more):
+    b = {'id': ident, 'name': name, 'description': 'You have used some of it.',
+         'window': window}
+    if left is not None:
+        b['remaining_fraction'] = left
+    if reset_in is not None:
+        b['reset_time'] = iso(reset_in)
+    b.update(more)
+    return b
 
 
-class Net:
-    """A transport that answers from a table and remembers what it was asked."""
+def answer(groups, status='SUCCESS', response='Gemini Models\tWeekly Limit Remaining\t96%\n'):
+    """What `agy usage --json` prints, around these groups."""
+    return json.dumps({
+        'conversation_id': '', 'status': status, 'response': response,
+        'duration_seconds': 0, 'num_turns': 0,
+        'usage': {'input_tokens': 0, 'output_tokens': 0, 'total_tokens': 0},
+        'command': {'name': 'usage', 'data': {
+            'description': 'Within each group, models share a weekly limit.',
+            'groups': groups}}})
 
-    def __init__(self, summary=None, load=None, models=None):
+
+def weekly_only():
+    """An account as one really answered: one group, one weekly limit."""
+    return [{'name': 'Gemini Models', 'description': 'Models within this group: Gemini 4',
+             'buckets': [bucket('gemini-weekly', 'weekly', 0.964356005191803, 6 * 86400,
+                                name='Weekly Limit Remaining')]}]
+
+
+def full():
+    """Two groups, each with a five-hour and a weekly limit, and one off."""
+    return [
+        {'name': 'Gemini Models', 'buckets': [
+            bucket('gemini-weekly', 'weekly', 0.9, 5 * 86400),
+            bucket('gemini-5h', '5h', 0.63, 2 * 3600)]},
+        {'name': 'Third-party Models', 'buckets': [
+            bucket('third-5h', 'five_hour', 0.25, 3600),
+            bucket('third-weekly', 'weekly', 0.8, 5 * 86400),
+            bucket('off', '5h', 0.1, 3600, disabled=True)]}]
+
+
+class Cli:
+    """In place of running the CLI: answers from what it is set to, writes
+    the log the real one would, and remembers what it was asked."""
+
+    def __init__(self, groups=None):
         self.calls = []
-        self.summary = SUMMARY if summary is None else summary
-        self.load = load if load is not None else {
-            'currentTier': {'id': 'free-tier', 'name': 'Antigravity Free'},
-            'cloudaicompanionProject': 'project-of-the-bench'}
-        self.models = models or {}
-        self.token_answer = None      # (status, body) to force
-        self.api_status = {}          # method -> status to force, once
-        self.dead_hosts = set()
-        self.email = EMAIL
-        self.issued = 0
+        self.out = answer(full() if groups is None else groups)
+        self.code = 0
+        self.err = ''
+        self.during = None
+        self.logs = []
 
-    def __call__(self, url, body, headers=(), form=False):
-        self.calls.append((url, body, tuple(headers), form))
-        if url == agy.TOKEN_URL:
-            assert form, 'the token request is a form'
-            sent = {k: v[0] for k, v in parse_qs(body).items()}
-            assert sent['grant_type'] == 'refresh_token'
-            if self.token_answer:
-                return self.token_answer
-            if sent['client_id'] != GOOD_ID:
-                return 400, json.dumps({'error': 'unauthorized_client'})
-            if sent['client_secret'] != GOOD_SECRET:
-                return 401, json.dumps({'error': 'invalid_client'})
-            if sent['refresh_token'] != REFRESH:
-                return 400, json.dumps({'error': 'invalid_grant'})
-            self.issued += 1
-            return 200, json.dumps({'access_token': f'fresh-access-{self.issued}',
-                                    'expires_in': 3599, 'token_type': 'Bearer',
-                                    'id_token': id_token(self.email)})
-        host, _, method = url.partition('/v1internal:')
-        if host in self.dead_hosts:
-            return None, ''
-        auth = next((h for h in headers if h.startswith('Authorization: Bearer ')), '')
-        token = auth.rpartition(' ')[2]
-        forced = self.api_status.pop(method, None)
-        if forced:
-            return forced, json.dumps({'error': {'code': forced, 'message':
-                                                 'You do not have a valid license.'}})
-        if not token.startswith('fresh-access-') and token != 'live-access':
-            return 401, json.dumps({'error': {'code': 401, 'status': 'UNAUTHENTICATED'}})
-        if method == 'loadCodeAssist':
-            return 200, json.dumps(self.load)
-        if method == 'retrieveUserQuotaSummary':
-            return 200, json.dumps(self.summary)
-        if method == 'fetchAvailableModels':
-            return 200, json.dumps(self.models)
-        return 404, ''
-
-    def asked(self, what):
-        return [c for c in self.calls if what in c[0]]
+    def __call__(self, argv, timeout):
+        self.calls.append((list(argv), timeout))
+        if '--log-file' in argv:
+            path = argv[argv.index('--log-file') + 1]
+            self.logs.append(path)
+            with open(path, 'w', encoding='utf-8') as f:
+                f.write(f'OAuth: authenticated successfully as {EMAIL}\n')
+        if self.during:
+            self.during()
+        return self.code, self.out, self.err
 
 
 CHECKS = []
@@ -160,7 +138,8 @@ def check(fn):
 def fresh(**kw):
     agy.forget()
     write_login(**kw)
-    write_binary()
+    with open(BINARY, 'wb') as f:
+        f.write(b'not a program')
 
 
 def raises(kind, fn):
@@ -171,14 +150,19 @@ def raises(kind, fn):
     raise AssertionError(f'{kind.__name__} was not raised')
 
 
+def at(seconds=0):
+    return datetime.fromtimestamp(NOW + seconds, timezone.utc)
+
+
 @check
-def reads_the_stored_login():
+def reads_who_is_signed_in_and_nothing_else():
     fresh()
     login = agy.read_login()
-    assert login['refresh'] == REFRESH and login['email'] == EMAIL
-    assert login['auth_method'] == 'consumer'
-    assert abs(login['expires'] - (NOW - 3600)) < 1, login['expires']
+    assert login == {'email': EMAIL, 'auth_method': 'consumer'}, login
     assert agy.login_present()
+    # An older login names nobody outright: the address is in its ID token.
+    fresh(stored=False)
+    assert agy.read_login()['email'] == EMAIL
 
 
 @check
@@ -190,248 +174,234 @@ def no_login_is_said_as_such():
     with open(CRED, 'w') as f:
         f.write('not json')
     assert raises(agy.AgyError, agy.read_login).key == 'agy_login_unreadable'
+    cli = Cli()
+    assert raises(agy.AgyError, lambda: agy.usage(cli, now=NOW)).key == 'agy_login_unreadable'
+    assert not cli.calls, 'the CLI is not run for nobody'
 
 
 @check
-def finds_the_client_in_the_binary():
+def the_cli_is_asked_the_way_it_documents():
     fresh()
-    pairs = agy.oauth_clients()
-    assert pairs[0][0] == GOOD_ID, 'the hinted id is tried first'
-    assert (GOOD_ID, GOOD_SECRET) in pairs and (OTHER_ID, WRONG_SECRET) in pairs
-    assert len(pairs) == 4, pairs
+    cli = Cli()
+    result = agy.usage(cli, now=NOW, scratch=SCRATCH)
+    (argv, timeout), = cli.calls
+    assert argv[0] == BINARY and argv[1] == '--log-file' and argv[3:] == ['usage', '--json']
+    assert os.path.dirname(argv[2]) == SCRATCH and timeout == agy.RUN_TIMEOUT_S
+    assert result['email'] == EMAIL
+    assert [b['id'] for b in result['buckets']] == ['gemini-weekly', 'gemini-5h', 'third-5h',
+                                                    'third-weekly', 'off']
 
 
 @check
-def renews_past_a_wrong_client():
+def the_runs_log_does_not_outlive_the_run():
     fresh()
-    net = Net()
-    result = agy.usage(net, expect_email=EMAIL, now=NOW)
-    tokens = net.asked('oauth2.googleapis.com')
-    assert len(tokens) == 2, 'one wrong secret, then the right one'
-    assert result['email'] == EMAIL and result['plan'] == 'Antigravity Free'
-    assert result['source'] == 'summary'
-    assert [b['id'] for b in result['buckets']] == ['gemini-5h', 'gemini-weekly',
-                                                    'third-5h', 'off']
-    # The pairing that worked is tried first next time.
-    assert agy.oauth_clients()[0] == (GOOD_ID, GOOD_SECRET)
+    cli = Cli()
+    agy.usage(cli, now=NOW, scratch=SCRATCH)
+    assert cli.logs and not os.path.exists(cli.logs[0])
+    cli.code, cli.out = 1, ''
+    raises(agy.CliFailed, lambda: agy.usage(cli, now=NOW, fresh=True, scratch=SCRATCH))
+    assert not os.listdir(SCRATCH), 'nor that of a run that failed'
 
 
 @check
-def places_the_buckets_on_the_bars():
+def a_real_answer_is_read():
     fresh()
-    result = agy.usage(Net(), now=NOW)
-    placed = agy.bars(result['buckets'], now=datetime.fromtimestamp(NOW, timezone.utc))
-    assert placed['five_hour']['utilization'] == 37.0, placed
-    assert placed['seven_day']['utilization'] == 10.0, placed
-    assert placed['windows'] == {'session': 5.0, 'weekly': 168.0}
-    assert len(placed['limits']) == 1, 'the disabled bucket stays out'
-    third = placed['limits'][0]
-    assert third['percent'] == 75.0 and third['window_hours'] == 5.0
-    assert third['scope']['model']['display_name'] == 'Third-party'
+    result = agy.usage(Cli(weekly_only()), now=NOW)
+    b, = result['buckets']
+    assert b['name'] == 'Gemini Models' and b['label'] == 'Weekly Limit Remaining'
+    assert b['window'] == 'weekly' and b['hours'] == 168.0 and b['used'] == 3.6, b
+    assert agy.when(b['resets_at']) == at(6 * 86400)
+
+
+@check
+def a_week_alone_goes_on_the_first_bar():
+    fresh()
+    placed = agy.bars(agy.usage(Cli(weekly_only()), now=NOW)['buckets'], now=at())
+    assert placed['five_hour']['utilization'] == 3.6, 'not an empty bar where the widget folds'
+    assert placed['seven_day'] is None and placed['limits'] == []
+    assert placed['slots'] == {'first': {'name': 'Gemini Models', 'hours': 168.0, 'main': True},
+                               'second': None}
     # A reset time the widget's own parser reads.
     assert datetime.fromisoformat(placed['five_hour']['resets_at']).tzinfo is not None
 
 
 @check
-def an_exhausted_bucket_is_full_not_missing():
-    # proto3 leaves a zero out: no remainingFraction, a reset time.
+def a_session_and_a_week_take_the_first_two():
     fresh()
-    net = Net(summary={'buckets': [
-        {'bucketId': 'w', 'window': 'weekly', 'resetTime': iso(86400)},
-        {'bucketId': 'silent', 'window': '5h'}]})
-    result = agy.usage(net, now=NOW)
-    by_id = {b['id']: b for b in result['buckets']}
-    assert by_id['w']['used'] == 100.0
-    assert by_id['silent']['used'] is None
-    placed = agy.bars(result['buckets'])
-    assert placed['seven_day']['utilization'] == 100.0 and placed['five_hour'] is None
+    placed = agy.bars(agy.usage(Cli(), now=NOW)['buckets'], now=at())
+    assert placed['five_hour']['utilization'] == 37.0, 'the shorter window, whatever the order'
+    assert placed['seven_day']['utilization'] == 10.0
+    assert placed['slots']['first']['hours'] == 5.0 and placed['slots']['second']['hours'] == 168.0
+    assert [(x['scope']['model']['display_name'], x['window_hours'], x['percent'])
+            for x in placed['limits']] == [('Third-party Models', 5.0, 75.0),
+                                           ('Third-party Models', 168.0, 20.0)]
+    assert all(x['percent'] != 90.0 for x in placed['limits']), 'the disabled one stays out'
 
 
 @check
-def unknown_windows_are_placed_by_their_reset():
-    now = datetime.fromtimestamp(NOW, timezone.utc)
-    two = [{'id': 'a', 'name': 'A', 'hours': None, 'used': 20.0,
-            'resets_at': agy._iso(agy.when(iso(6 * 86400)))},
-           {'id': 'b', 'name': 'B', 'hours': None, 'used': 60.0,
-            'resets_at': agy._iso(agy.when(iso(3600)))}]
-    placed = agy.bars(two, now=now)
+def two_weeks_are_told_apart_by_their_group():
+    groups = [{'name': 'Gemini Models', 'buckets': [bucket('g', 'weekly', 0.5, 86400)]},
+              {'name': 'Third-party Models', 'buckets': [bucket('t', 'weekly', 0.2, 86400)]}]
+    placed = agy.bars(agy.parse_usage(answer(groups)), now=at())
+    assert placed['slots']['first'] == {'name': 'Gemini Models', 'hours': 168.0, 'main': True}
+    assert placed['slots']['second'] == {'name': 'Third-party Models', 'hours': 168.0,
+                                         'main': False}
+    assert placed['seven_day']['utilization'] == 80.0
+
+
+@check
+def a_spent_bucket_is_full_not_missing():
+    groups = [{'name': 'G', 'buckets': [bucket('w', 'weekly', None, 86400),
+                                        bucket('silent', '5h', None, None)]}]
+    by_id = {b['id']: b for b in agy.parse_usage(answer(groups))}
+    assert by_id['w']['used'] == 100.0, 'a zero is what a serializer leaves out'
+    assert by_id['silent']['used'] is None
+    placed = agy.bars(list(by_id.values()), now=at())
+    assert placed['five_hour']['utilization'] == 100.0 and placed['seven_day'] is None
+
+
+@check
+def an_unnamed_window_is_ordered_by_its_reset():
+    groups = [{'name': 'G', 'buckets': [bucket('long', '', 0.8, 6 * 86400),
+                                        bucket('short', 'rolling', 0.4, 3600)]}]
+    placed = agy.bars(agy.parse_usage(answer(groups)), now=at())
     assert placed['five_hour']['utilization'] == 60.0
     assert placed['seven_day']['utilization'] == 20.0
-    daily = [{'id': 'd', 'name': 'Daily', 'hours': 24.0, 'used': 40.0,
-              'resets_at': agy._iso(agy.when(iso(20 * 3600)))}]
-    placed = agy.bars(daily, now=now)
-    assert placed['seven_day']['utilization'] == 40.0 and placed['five_hour'] is None
-    assert placed['windows']['weekly'] == 24.0, 'so that it is labelled as a day'
+    assert placed['slots']['first']['hours'] is None, 'and its length is not invented'
 
 
 @check
-def another_account_is_refused():
+def the_services_own_spelling_is_read_too():
+    text = json.dumps({'status': 'SUCCESS', 'command': {'data': {'groups': [{
+        'displayName': 'Gemini Models', 'buckets': [{
+            'bucketId': 'x', 'displayName': 'Weekly', 'refreshWindowLabel': 'Weekly',
+            'remainingFraction': 0.25, 'resetTime': '2027-01-20T10:00:00.123456789Z'}]}]}}})
+    b, = agy.parse_usage('update available\n' + text)
+    assert (b['id'], b['name'], b['hours'], b['used']) == ('x', 'Gemini Models', 168.0, 75.0)
+    assert b['resets_at'].startswith('2027-01-20T10:00:00.123456')
+
+
+@check
+def another_account_is_refused_before_the_cli_runs():
     fresh(email='someone.else@example.com')
-    net = Net()
-    e = raises(agy.OtherAccount, lambda: agy.usage(net, expect_email=EMAIL, now=NOW))
+    cli = Cli()
+    e = raises(agy.OtherAccount, lambda: agy.usage(cli, expect_email=EMAIL, now=NOW))
+    assert e.key == 'agy_other_account' and e.data['email'] == 'someone.else@example.com'
+    assert not cli.calls
+    assert agy.usage(cli, expect_email='SOMEONE.ELSE@example.com', now=NOW)['buckets']
+
+
+@check
+def a_login_that_changes_hands_mid_run_is_caught():
+    fresh()
+    cli = Cli()
+    cli.during = lambda: write_login(email='someone.else@example.com')
+    e = raises(agy.OtherAccount, lambda: agy.usage(cli, expect_email=EMAIL, now=NOW))
     assert e.data['email'] == 'someone.else@example.com'
-    assert not net.calls, 'nothing is asked for an account that is not this one'
-    # The stored address can lag: the token endpoint's word decides too.
+    # With nobody expected, the answer is said to be the new one's.
     fresh()
-    net = Net()
-    net.email = 'someone.else@example.com'
-    e = raises(agy.OtherAccount, lambda: agy.usage(net, expect_email=EMAIL, now=NOW))
-    assert not net.asked('v1internal'), 'no quota is read under the wrong name'
+    assert agy.usage(cli, now=NOW)['email'] == 'someone.else@example.com'
 
 
 @check
-def a_refused_login_says_sign_in_again():
-    fresh(refresh='1//revoked')
-    e = raises(agy.LoginRefused, lambda: agy.usage(Net(), now=NOW))
-    assert e.key == 'agy_login_refused'
-
-
-@check
-def the_clis_own_token_is_used_while_it_lasts():
-    fresh(access='live-access', expires_in=1800)
-    net = Net()
-    agy.usage(net, now=NOW)
-    assert not net.asked('oauth2.googleapis.com'), 'no renewal was needed'
-
-
-@check
-def a_refused_access_token_is_renewed_once():
-    fresh(access='revoked-early', expires_in=1800)
-    net = Net()
-    result = agy.usage(net, now=NOW)
-    assert len(net.asked('oauth2.googleapis.com')) == 2
-    assert result['buckets']
-
-
-@check
-def without_the_cli_there_is_nothing_to_renew_with():
+def without_the_cli_there_is_nobody_to_ask():
     fresh()
     os.remove(BINARY)
-    assert raises(agy.AgyError, lambda: agy.usage(Net(), now=NOW)).key == 'agy_no_cli'
-    # But its own token still reads, while it lasts.
-    fresh(access='live-access', expires_in=1800)
-    os.remove(BINARY)
-    assert agy.usage(Net(), now=NOW)['buckets']
+    cli = Cli()
+    assert raises(agy.NoCli, lambda: agy.usage(cli, now=NOW)).key == 'agy_no_cli'
+    assert not cli.calls
 
 
 @check
-def a_403_carries_the_servers_own_words():
-    fresh()
-    net = Net()
-    net.api_status['retrieveUserQuotaSummary'] = 403
-    e = raises(agy.Refused, lambda: agy.usage(net, now=NOW))
-    assert e.key == 'agy_refused' and 'license' in e.data['why']
+def each_way_of_failing_has_its_sentence():
+    def failing(code, out='', err=''):
+        fresh()
+        cli = Cli()
+        cli.code, cli.out, cli.err = code, out, err
+        return raises(agy.CliFailed, lambda: agy.usage(cli, now=NOW))
 
-
-@check
-def a_429_is_a_wait_not_a_fault():
-    fresh()
-    net = Net()
-    net.api_status['retrieveUserQuotaSummary'] = 429
-    assert raises(agy.RateLimited, lambda: agy.usage(net, now=NOW)).key == 'agy_rate_limited'
-
-
-@check
-def a_silent_host_hands_over_to_the_next():
-    fresh()
-    net = Net()
-    net.dead_hosts.add(agy.HOSTS[0])
-    assert agy.usage(net, now=NOW)['buckets']
-    assert agy.hosts()[0] == agy.HOSTS[1], 'the one that answered is asked first'
-    net.dead_hosts.update(agy.HOSTS)
-    agy.forget()
-    assert raises(agy.NoAnswer, lambda: agy.usage(net, now=NOW)).key == 'agy_no_answer'
-
-
-@check
-def the_models_answer_is_the_fallback():
-    fresh()
-    net = Net(summary={}, models={'models': {
-        'gemini-3-pro': {'displayName': 'Gemini 3 Pro',
-                         'quotaInfo': {'remainingFraction': 0.5, 'resetTime': iso(7200)}},
-        'gemini-3-flash': {'displayName': 'Gemini 3 Flash',
-                           'quotaInfo': {'remainingFraction': 0.5, 'resetTime': iso(7200)}},
-        'other': {'displayName': 'Other', 'quotaInfo': {'remainingFraction': 0.8,
-                                                        'resetTime': iso(86400 * 6)}},
-        'no-quota': {'displayName': 'Nothing'}}})
-    result = agy.usage(net, now=NOW)
-    assert result['source'] == 'models'
-    assert len(result['buckets']) == 2, 'two models of one pool are one bucket'
-    placed = agy.bars(result['buckets'], now=datetime.fromtimestamp(NOW, timezone.utc))
-    assert placed['five_hour']['utilization'] == 50.0
-    assert placed['seven_day']['utilization'] == 20.0
-
-
-@check
-def nothing_to_show_gives_the_reason():
-    fresh()
-    net = Net(summary={}, load={'ineligibleTiers': [{
-        'reasonCode': 'UNSUPPORTED_LOCATION',
-        'reasonMessage': 'Antigravity is not available in your region.'}]})
-    e = raises(agy.Refused, lambda: agy.usage(net, now=NOW))
-    assert 'region' in e.data['why']
-    fresh()
-    assert raises(agy.AgyError, lambda: agy.usage(Net(summary={}), now=NOW)).key == 'agy_no_quota'
+    assert failing(None, err='timeout').key == 'agy_cli_timeout'
+    e = failing(None, err='Access is denied')
+    assert e.key == 'agy_cli_failed' and e.data['why'] == 'Access is denied'
+    e = failing(1, err='unknown command "usage"')
+    assert e.key == 'agy_cli_failed' and 'unknown command' in e.data['why']
+    e = failing(0, out=answer([], status='ERROR', response='You are not logged\ninto Antigravity.'))
+    assert e.key == 'agy_cli_failed' and e.data['why'] == 'You are not logged into Antigravity.'
+    assert failing(0, out='Welcome to Antigravity').key == 'agy_bad_answer'
+    assert failing(0, out=json.dumps({'status': 'SUCCESS'})).key == 'agy_bad_answer'
+    assert failing(0, out=answer([])).key == 'agy_no_quota'
+    assert len(failing(1, err='x' * 5000).data['why']) <= 201
 
 
 @check
 def a_recent_answer_is_reused():
     fresh()
-    net = Net()
-    first = agy.usage(net, now=NOW)
-    asked = len(net.calls)
-    assert agy.usage(net, now=NOW + 30) is first
-    assert len(net.calls) == asked, 'nothing was asked again'
-    agy.usage(net, now=NOW + agy.USAGE_GAP_S + 1)
-    assert len(net.calls) > asked
-    # And never past a window that has reset.
-    asked = len(net.calls)
-    agy.usage(net, now=NOW + 3600 + 5)
-    assert len(net.calls) > asked
-
-
-@check
-def the_project_falls_back_to_the_clis_cache():
+    cli = Cli(weekly_only())
+    first = agy.usage(cli, now=NOW)
+    assert agy.usage(cli, now=NOW + agy.USAGE_GAP_S - 1) is first and len(cli.calls) == 1
+    agy.usage(cli, now=NOW + agy.USAGE_GAP_S + 1)
+    assert len(cli.calls) == 2
+    agy.usage(cli, now=NOW + agy.USAGE_GAP_S + 2, fresh=True)
+    assert len(cli.calls) == 3, 'unless it is asked anew'
+    # Never past a window that has reset: the numbers are of the old one.
     fresh()
-    os.makedirs(os.path.join(STATE, 'cache'), exist_ok=True)
-    with open(os.path.join(STATE, 'cache', 'default_project_id.txt'), 'w') as f:
-        f.write('cached-project-1\n')
-    net = Net(load={'currentTier': {'name': 'Free'}})
-    agy.usage(net, now=NOW)
-    sent = json.loads(net.asked('retrieveUserQuotaSummary')[0][1])
-    assert sent == {'project': 'cached-project-1'}, sent
-    os.remove(os.path.join(STATE, 'cache', 'default_project_id.txt'))
+    cli = Cli()
+    agy.usage(cli, now=NOW)
+    agy.usage(cli, now=NOW + 60)
+    assert len(cli.calls) == 1
+    cli.out = answer(weekly_only())
+    assert agy.usage(cli, now=NOW + 3601)['buckets'][0]['id'] == 'gemini-weekly'
+    # Nor for another account than the one it was of.
+    write_login(email='someone.else@example.com')
+    agy.usage(cli, now=NOW + 3602)
+    assert len(cli.calls) == 3
 
 
 @check
-def nothing_is_written_and_nothing_secret_is_said():
+def nothing_is_written_and_no_secret_is_said():
     fresh()
     before = open(CRED, 'rb').read()
-    binary_before = os.path.getsize(BINARY)
-    net = Net()
-    result = agy.usage(net, now=NOW)
+    cli = Cli()
+    result = agy.usage(cli, now=NOW, scratch=SCRATCH)
     assert open(CRED, 'rb').read() == before, 'the login is never written'
-    assert os.path.getsize(BINARY) == binary_before
-    said = agy.shape(result) + ' ' + ' '.join(
-        str(part) for step in agy.doctor(net) for part in step)
-    for secret in (REFRESH, 'fresh-access', 'stale-access', GOOD_SECRET, EMAIL,
-                   'project-of-the-bench'):
+    assert open(BINARY, 'rb').read() == b'not a program'
+    said = ' '.join([agy.shape(result), json.dumps(result), json.dumps(agy.read_login())]
+                    + [str(part) for step in agy.doctor(cli, scratch=SCRATCH) for part in step])
+    for secret in (REFRESH, ACCESS):
         assert secret not in said, f'{secret!r} reached a report'
-    # The refresh token travels in the body, never in the URL or a header.
-    for url, body, headers, _form in net.calls:
-        assert REFRESH not in url and all(REFRESH not in h for h in headers)
+    for argv, _timeout in cli.calls:
+        assert not any(REFRESH in a or ACCESS in a or EMAIL in a for a in argv)
 
 
 @check
 def the_doctor_reads_as_a_report():
     fresh()
-    steps = agy.doctor(Net())
-    names = [s[0] for s in steps]
-    assert names == ['cli', 'login', 'oauth client', 'host', 'plan', 'quota', 'bars'], names
+    steps = agy.doctor(Cli(weekly_only()), scratch=SCRATCH)
+    assert [s[0] for s in steps] == ['cli', 'login', 'usage', 'bars'], steps
     assert all(s[1] in ('ok', 'info') for s in steps), steps
+    assert EMAIL not in str(steps) and '...@example.com' in steps[1][2]
+    assert 'first=3.6% of Gemini Models (168h) second=- third=-' in steps[3][2], steps[3]
+    cli = Cli()
+    cli.code, cli.out, cli.err = 1, '', f'no license for {EMAIL}'
+    steps = agy.doctor(cli)
+    assert steps[-1][:2] == ('usage', 'fail') and EMAIL not in steps[-1][2], steps[-1]
     os.remove(CRED)
-    agy.forget()
-    assert agy.doctor(Net())[-1] == ('login', 'fail', 'agy_no_login')
+    assert agy.doctor(Cli())[-1] == ('login', 'fail', 'agy_no_login')
+
+
+@check
+def windows_and_moments_are_read():
+    for text in ('5h', '5-hour', 'FIVE_HOUR', 'five_hour', '18000s', 'PT5H', 'rolling 5 hours'):
+        assert agy.window_hours(text) == 5.0, text
+    for text in ('weekly', 'Weekly', 'P7D', '7d', '604800s', '1w', 'gemini-weekly'):
+        assert agy.window_hours(text) == 168.0, text
+    assert agy.window_hours('daily') == 24.0
+    for text in ('Gemini 3 Pro', 'gemini-2.5-flash', 'claude 3 5 sonnet', 'rolling', ''):
+        assert agy.window_hours(text) is None, text
+    assert agy.when('2026-12-17T18:57:41Z') == datetime(2026, 12, 17, 18, 57, 41,
+                                                         tzinfo=timezone.utc)
+    assert agy.when('2026-11-16T07:40:37.0044266-03:00').utcoffset().total_seconds() == -10800
+    assert agy.when('not a time') is None and agy.when(None) is None
 
 
 def main():

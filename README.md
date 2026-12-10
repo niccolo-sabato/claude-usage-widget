@@ -180,14 +180,14 @@ The account page, behind **Manage**, and the avatar picker behind the circle:
 - Saved logins live in `%USERPROFILE%\.claude-accounts\`, readable only by your Windows user. Before it writes Claude Code's credentials file (on a switch, or to add the organization a fresh sign-in leaves out) the widget keeps a copy of it, and it never saves a login under an account's name without first making sure the login belongs to that account
 - **From a script**, on the same rules: `"Claude Usage.exe" --cc list | save NAME | switch NAME [--force] | verify NAME | resolve NAME | sync | doctor`. `NAME` is a saved login or the name of an account in the widget; `--quiet` answers in one line (doctor always answers in full), `--out FILE` writes the answer to a file (the widget has no console). Exit codes: 0 done, 2 refused with nothing written, 3 stopped before switching the login, 4 written but not read back as expected, 1 an unexpected error, possibly after a write: check the credentials file (`doctor` says whose the login in use is). `verify` answers 0 when the login works, 2 when the server refused it, 3 when nothing could be learned
 
-### Antigravity CLI accounts (experimental)
+### Antigravity CLI accounts
 
-- An account can belong to a second service: **Google's Antigravity CLI** (`agy`). **Accounts → Add account → Antigravity CLI login** reads the login that CLI already keeps on the computer; there is nothing to paste
-- The bars then show Google's quota instead of Claude's: the **5-hour window**, the **weekly window**, and the most used of the account's other limits, each labelled with its own name and length when it is not the usual one
-- The login is **only read**. It lives in the Windows Credential Manager (entry `gemini:antigravity`) and the widget never writes it; the short access token is renewed in memory, with the OAuth client found in the installed `agy` binary, so no Google credential is kept in the widget's config or shipped in its code
-- The login follows whoever signed in to `agy` last. When that is another Google account, the widget says so instead of drawing its numbers under this account's name
-- `"Claude Usage.exe" --agy doctor [--out FILE]` checks the connector step by step (CLI, login, OAuth client, host, plan, quota, bars) and prints no token and no whole address. From source, `python scripts/test-agy-live.py --raw` also shows the quota answers, masked
-- **Experimental**: the quota is read from the private endpoints the CLI itself calls, which Google does not document and can change without notice. Their answers are parsed from the message definitions found in the CLI (v1.5.9); if a bar looks wrong, the doctor's output is what to attach to an issue
+- An account can belong to a second service: **Google's Antigravity CLI** (`agy`). **Accounts → Add account → Antigravity CLI login** shows the quota of the account that CLI is signed in as on the computer; there is nothing to paste
+- The widget **asks the CLI itself**: it runs `agy usage --json`, the command Google gives for this, at most once every five minutes, and draws what it answers. The widget holds no Google credential and sends nothing to Google on its own
+- The first bar takes the tightest window the account has (the **5-hour** one when the plan has it, otherwise the **weekly** one), the second the next, and the third the most used of the other limits, such as *Claude and GPT models (5h)*. Each bar is labelled with what it really shows
+- The quota belongs to whoever signed in to `agy` last. The widget reads that address, and only the address, from the CLI's entry in the Windows Credential Manager (`gemini:antigravity`, never written), and when it is another Google account than the one in the list it says so instead of drawing those numbers under this account's name
+- Needs the Antigravity CLI installed and signed in, in a version that has `agy usage` (checked with 1.5.9)
+- `"Claude Usage.exe" --agy doctor [--out FILE]` checks the connector step by step (CLI, login, usage, bars) and prints no whole address. From source, `python scripts/test-agy-live.py --raw` also shows the CLI's answer
 
 ### Authentication and setup
 - Companion **[Claude Session Key](https://chromewebstore.google.com/detail/claude-session-key/ppofmhjkjfinjpidlidepeonimpjmadj) extension** copies your session key with one click; it opens in **Chrome's side panel**, and as a popup on Brave and on any browser without one
@@ -207,7 +207,7 @@ The account page, behind **Manage**, and the avatar picker behind the circle:
 
 ### Privacy
 - For a Claude account, your data goes **only** to Anthropic: `claude.ai/api/organizations/*/usage` with a session key, the exact endpoint Claude.ai itself uses (and `.../reset_rate_limits` when you use a limit reset), `api.anthropic.com` with a Claude Code token, and `platform.claude.com` to renew a saved login before a switch or on Verify. The only other request is the update check to GitHub, which carries no credential and nothing about you (`"update_check_enabled": false` turns it off)
-- For an Antigravity account, if you add one, the requests go **only** to Google: `oauth2.googleapis.com` to renew the CLI's access token, and `daily-cloudcode-pa.googleapis.com` / `cloudcode-pa.googleapis.com`, the Antigravity CLI's own backend, to read the quota. Without such an account, nothing is ever sent to Google
+- For an Antigravity account, if you add one, the widget sends nothing itself: it runs the Antigravity CLI installed on the computer (`agy usage --json`), and that CLI talks to Google as it does whenever you use it
 - No analytics, no telemetry, no third-party services, no phoning home
 - Session key stored locally in `%LOCALAPPDATA%\Claude Usage\config.json`; saved Claude Code logins in `%USERPROFILE%\.claude-accounts\`. The details are in [PRIVACY.md](PRIVACY.md)
 - 100 % open source: every line of code is auditable
