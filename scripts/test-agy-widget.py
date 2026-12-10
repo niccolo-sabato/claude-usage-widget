@@ -1,0 +1,332 @@
+"""Bench for the Antigravity account inside the widget itself.
+
+    python scripts/test-agy-widget.py
+
+Loads widget.pyw as a module in dev mode and drives a real Widget for a few
+seconds (a small window shows and goes). Nothing real is touched: the config
+and the log are files in a temporary folder, the Antigravity login is the
+fake one of test-agy-accounts.py, and every transport is replaced, so no
+request leaves the computer. Exit code 0 when every check holds.
+"""
+import importlib.machinery
+import importlib.util
+
+import json
+import os
+import sys
+import time
+
+# stdout is wrapped in UTF-8 by test-agy-accounts.py, loaded below: wrapped
+# here as well, the first wrapper would close the stream on its way out.
+HERE = os.path.dirname(os.path.abspath(__file__))
+os.environ['CLAUDE_USAGE_DEV'] = '1'
+os.environ.pop('CLAUDE_USAGE_REAL_CC', None)
+
+
+def load(name, path):
+    loader = importlib.machinery.SourceFileLoader(name, path)
+    spec = importlib.util.spec_from_file_location(name, path, loader=loader)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+# The fakes first: loading them points the Antigravity module at a login, a
+# binary and a state folder of their own.
+bench = load('agy_bench', os.path.join(HERE, 'test-agy-accounts.py'))
+bench.NOW = time.time()
+agy = bench.agy
+w = load('widget', os.path.join(HERE, '..', 'src', 'widget.pyw'))
+
+w.CFG = os.path.join(bench.BENCH, 'config.json')
+w.CFG_BAK = w.CFG + '.bak'
+w.LOG_FILE = os.path.join(bench.BENCH, 'widget.log')
+
+
+def refuse(*_a, **_k):
+    raise PermissionError('the bench does not talk to claude.ai')
+
+
+# No road to claude.ai from here, whatever the widget decides to read.
+w._fetch_usage_key = refuse
+w.fetch_usage_claude_code = refuse
+w.Widget._schedule_update_check = lambda self: HOLD.__setitem__('widget', self)
+
+HOLD = {}
+NET = bench.Net()
+w.agy_post = NET
+CLAUDE = {'id': 'claude-1', 'name': 'Work', 'session_key': w.SESSION_KEY_PREFIX + 'x' * 40,
+          'org_id': '11111111-2222-3333-4444-555555555555', 'email': bench.EMAIL,
+          'plan': 'Max'}
+AGY = {'id': 'agy-1', 'name': 'Antigravity', 'provider': 'antigravity',
+       'agy_linked': True, 'session_key': '', 'org_id': '', 'email': bench.EMAIL,
+       'plan': ''}
+FAILED = []
+
+
+def check(what, ok, detail=''):
+    print(('ok    ' if ok else 'FAIL  ') + what + (f': {detail}' if detail and not ok else ''))
+    if not ok:
+        FAILED.append(what)
+
+
+def model_checks():
+    """What needs no window."""
+    cfg = {'accounts': [dict(CLAUDE), dict(AGY)], 'active_account': 'agy-1'}
+    claude, google = cfg['accounts']
+    check('an antigravity account has one way in',
+          w.account_methods(google) == (w.AUTH_AGY,) and w.has_credentials(cfg))
+    check('a claude account keeps its own', w.account_methods(claude) == (w.AUTH_KEY,))
+    check('the same address finds the claude account only',
+          w.find_account_by_identity(cfg, None, bench.EMAIL) is claude
+          and w.find_agy_account(cfg, bench.EMAIL.upper()) is google)
+    google['session_key'] = claude['session_key']
+    check('a stray session key reads nothing of it',
+          w.account_methods(google) == (w.AUTH_AGY,))
+    google['session_key'] = ''
+
+    bench.fresh()
+    data, rotation = w.fetch_usage(cfg)
+    check('fetch_usage reads it in the widget\'s shape',
+          rotation is None and data['provider'] == w.PROVIDER_AGY
+          and data['five_hour']['utilization'] == 37.0
+          and data['seven_day']['utilization'] == 10.0
+          and w.scoped_model(data)[2] == 'Third-party', data)
+    check('the self-test asks it anew', w._selftest_api(cfg) == ('ok', w.t('selftest_api_agy')))
+
+    bench.fresh(email='someone.else@example.com')
+    try:
+        w.fetch_usage(cfg)
+        check('another account is an error of its own', False, 'nothing raised')
+    except w.AgyProblem as e:
+        check('another account is an error of its own',
+              'someone.else@example.com' in str(e)
+              and not isinstance(e, PermissionError), str(e))
+
+    bench.fresh()
+    NET.api_status['retrieveUserQuotaSummary'] = 429
+    try:
+        w.fetch_usage(cfg)
+        check('a 429 pauses the reading', False, 'nothing raised')
+    except w.RateLimited:
+        asked = len(NET.calls)
+        try:
+            w.fetch_usage(cfg)
+        except w.RateLimited as e:
+            check('a 429 pauses the reading',
+                  len(NET.calls) == asked and ':' in str(e), str(e))
+    w._agy_paused['until'] = 0.0
+
+    said = w.agy_say(agy.AgyError('agy_server_error', code=None))
+    check('a sentence survives a missing value', 'HTTP ?' in said, said)
+
+
+REAL_MAINLOOP = w.tk.Tk.mainloop
+
+
+def drive(root, *_a):
+    """The main loop, with the script below running inside it: an answer
+    from a worker thread is only delivered to a loop that is really running.
+    The script yields (seconds, condition) to wait, and is sent back whether
+    the condition came true in time."""
+    steps = script(root)
+    state = {'deadline': 0.0, 'until': None}
+
+    def finish():
+        try:
+            root.destroy()
+        except Exception:
+            pass
+
+    def advance(result=None):
+        try:
+            seconds, until = steps.send(result)
+        except StopIteration:
+            finish()
+            return
+        except Exception:
+            import traceback
+            check('the drive ran to its end', False, traceback.format_exc())
+            finish()
+            return
+        state['deadline'], state['until'] = time.time() + seconds, until
+        root.after(20, poll)
+
+    def poll():
+        until = state['until']
+        if until is not None and until():
+            advance(True)
+        elif time.time() >= state['deadline']:
+            advance(until is None)
+        else:
+            root.after(20, poll)
+
+    root.after(50, advance)
+    REAL_MAINLOOP(root)
+
+
+def script(root):
+    """What is done to the widget, step by step."""
+    widget = HOLD['widget']
+    labels = lambda: (widget.s_session.lbl.cget('text'),  # noqa: E731
+                      widget.s_weekly.lbl.cget('text'),
+                      widget.s_sonnet.lbl.cget('text'))
+    try:
+        check('the first answer lands', (yield 15, lambda: widget._has_usage))
+        check('the bars are labelled for antigravity, in Portuguese',
+              labels() == ('Sessão atual', 'Semanal (7d)', 'Third-party (5h)'), labels())
+        check('the strip says the same',
+              widget.ess_bars['sonnet'].lbl.cget('text') == 'Third-party (5h)')
+        check('the plan the answer names is kept',
+              w.active_account(widget.cfg).get('plan') == 'Antigravity Free')
+        check('the claude model name is left alone',
+              widget.cfg.get('model_label', 'Sonnet') == 'Sonnet')
+
+        widget._set_language('en')
+        yield 0.5, None
+        check('the labels follow the language',
+              labels()[:2] == ('Current Session', 'Weekly (7d)'), labels())
+
+        google = w.active_account(widget.cfg)
+        widget._accounts_dialog()
+        yield 0.8, None
+        check('the accounts list draws both', 'accounts' in ' '.join(widget._dialogs))
+        widget._account_details_dialog(google, lambda: None)
+        yield 0.8, None
+        page = widget._dialogs.get('account_details')
+        texts = []
+
+        def walk(node):
+            for child in node.winfo_children():
+                try:
+                    texts.append(str(child.cget('text')))
+                except Exception:
+                    pass
+                walk(child)
+        walk(page)
+        check('its page has one card, and none of claude\'s',
+              w.t('auth_agy') in texts and w.t('acct_agy_here') in texts
+              and w.t('auth_key') not in texts and w.t('auth_claude_code') not in texts,
+              [x for x in texts if x][:12])
+        page.destroy()
+        claude = widget.cfg['accounts'][0]
+        widget._account_details_dialog(claude, lambda: None)
+        yield 0.8, None
+        check('a claude account\'s page still draws',
+              widget._dialogs['account_details'].winfo_exists())
+        widget._dialogs['account_details'].destroy()
+
+        widget._add_account(lambda: None)
+        yield 0.8, None
+        adding = widget._dialogs.get('add_account')
+        texts.clear()
+        walk(adding)
+        check('adding offers the antigravity login',
+              w.t('auth_agy') in texts and w.t('dlg_add_agy_detail') in texts)
+
+        def click_agy(dialog):
+            def find(node):
+                for child in node.winfo_children():
+                    try:
+                        if child.cget('text') == w.t('auth_agy'):
+                            return child
+                    except Exception:
+                        pass
+                    hit = find(child)
+                    if hit is not None:
+                        return hit
+            find(dialog).event_generate('<Button-1>', x=2, y=2)
+
+        def said(dialog, what):
+            texts.clear()
+            try:
+                walk(dialog)
+            except Exception:
+                return False
+            return any(what in x for x in texts)
+
+        click_agy(adding)
+        already = w.t('agy_already_added').format(name='Antigravity')
+        check('the account already in the list is not added twice',
+              (yield 10, lambda: said(adding, already))
+              and len(widget.cfg['accounts']) == 2)
+        adding.destroy()
+        for dlg in list(widget._dialogs.values()):
+            try:
+                dlg.destroy()
+            except Exception:
+                pass
+
+        widget._set_active_account('claude-1')
+        yield 1.5, None
+        check('a claude account gets its own labels back',
+              labels()[1] == w.t('all_models') and labels()[2] == widget._sonnet_label(),
+              labels())
+
+        # Added from nothing, by the click alone.
+        widget.cfg['accounts'] = [a for a in widget.cfg['accounts'] if a['id'] != 'agy-1']
+        widget._add_account(lambda: None)
+        yield 0.8, None
+        click_agy(widget._dialogs['add_account'])
+        made = lambda: next((a for a in widget.cfg['accounts']  # noqa: E731
+                             if a.get('provider') == 'antigravity'), None)
+        check('a click adds the account and shows it',
+              (yield 15, lambda: made() is not None and widget._has_usage)
+              and widget.cfg['active_account'] == made()['id']
+              and made()['email'] == bench.EMAIL and made()['agy_linked'] is True
+              and made()['plan'] == 'Antigravity Free', made())
+        check('the dialog closed behind it',
+              not widget._dialogs['add_account'].winfo_exists())
+        check('and its bars are labelled', labels()[2] == 'Third-party (5h)', labels())
+        saved = json.load(open(w.CFG, encoding='utf-8'))
+        check('the account is on disk, with no secret in it',
+              any(a.get('provider') == 'antigravity' for a in saved['accounts'])
+              and 'fresh-access' not in json.dumps(saved)
+              and bench.REFRESH not in json.dumps(saved))
+
+        NET.email = 'someone.else@example.com'
+        agy.forget()
+        widget._set_active_account('claude-1')
+        yield 0.5, None
+        widget._set_active_account(made()['id'])
+        yield 15, lambda: bool(widget._last_error)
+        check('another account in the CLI is said, not drawn',
+              'someone.else@example.com' in (widget._last_error or '')
+              and not widget._has_usage, widget._last_error)
+    finally:
+        pass
+
+
+def main():
+    model_checks()
+    bench.fresh()
+    NET.email = bench.EMAIL
+    with open(w.CFG, 'w', encoding='utf-8') as f:
+        json.dump({'accounts': [CLAUDE, AGY], 'active_account': 'agy-1',
+                   'language': 'pt-BR', 'expanded': True}, f)
+    w.tk.Tk.mainloop = drive
+    w.Widget()
+    try:
+        log = open(w.LOG_FILE, encoding='utf-8').read()
+    except OSError:
+        log = ''
+    faults = [line for line in log.splitlines()
+              if any(mark in line for mark in ('TKERR', 'UNHANDLED', 'CRASH', 'Traceback'))]
+    if FAILED or faults:
+        print('--- log\n' + '\n'.join(log.splitlines()[-40:]))
+    check('nothing failed behind the window', not faults, faults[:3])
+    check('the log names no address and no token',
+          bench.EMAIL not in log and 'fresh-access' not in log and bench.REFRESH not in log)
+    print(f'{"FAILED" if FAILED else "OK"}: {len(FAILED)} check(s) failed')
+    return 1 if FAILED else 0
+
+
+if __name__ == '__main__':
+    try:
+        code = main()
+    finally:
+        import shutil
+        shutil.rmtree(bench.BENCH, ignore_errors=True)
+        sys.stdout.flush()
+    # Not sys.exit: the widget leaves threads and exit handlers of its own.
+    os._exit(code)

@@ -56,7 +56,7 @@ def _early_excepthook(exc_type, exc_value, exc_tb):
     except OSError:
         pass
     if (os.environ.get('CLAUDE_USAGE_DEV') == '1'
-            or (len(sys.argv) > 1 and sys.argv[1] == '--cc')):
+            or (len(sys.argv) > 1 and sys.argv[1] in ('--cc', '--agy'))):
         # A modal box waits for a click, and a test bench has nobody to give
         # it one: this handler hung a test run until the window was closed by
         # hand. Nor has the command line (--cc): the scripts that run it often
@@ -109,6 +109,8 @@ _SRC_DIR = os.path.dirname(os.path.abspath(__file__))
 if _SRC_DIR not in sys.path:
     sys.path.insert(0, _SRC_DIR)
 import cc_accounts  # noqa: E402
+# The Antigravity CLI login has a module of its own, on the same terms.
+import agy_accounts  # noqa: E402
 
 # ─── DPI awareness ──────────────────────────────────
 try:
@@ -738,6 +740,13 @@ CC_USAGE_URL = 'https://api.anthropic.com/api/oauth/usage'
 CC_PROFILE_URL = 'https://api.anthropic.com/api/oauth/profile'
 # How an account chooses which credential to read with.
 AUTH_AUTO, AUTH_KEY, AUTH_CC = 'auto', 'key', 'claude_code'
+# An account of another service altogether: Google's Antigravity CLI, read
+# through the login that CLI keeps on this computer (agy_accounts). It has one
+# way in, and none of Claude's. An account says which service it belongs to in
+# 'provider'; one that says nothing is a Claude account, as every account was
+# before there was a second service.
+AUTH_AGY = 'antigravity'
+PROVIDER_CLAUDE, PROVIDER_AGY = 'claude', 'antigravity'
 
 # ─── i18n ───────────────────────────────────────────
 LANG = {
@@ -1030,6 +1039,37 @@ LANG = {
         'reset_r_auth': 'The session key was refused: update it, then try again.',
         'reset_r_no_answer': 'No answer from claude.ai. Check Settings > Usage on claude.ai before trying again.',
         'reset_r_changed': 'Nothing was used: the account changed in the meantime.',
+        # Antigravity CLI: an account read through the login `agy` keeps here.
+        'auth_agy': 'Antigravity CLI login',
+        'agy_account_name': 'Antigravity',
+        'agy_weekly': 'Weekly (7d)',
+        'agy_window': 'Limit ({window})',
+        'agy_scoped': '{model} ({window})',
+        'agy_other': 'Other limits',
+        'dlg_add_agy_detail': 'Use the Antigravity CLI login already on this computer, for Google\u2019s quota. Nothing to paste, and it renews itself.',
+        'agy_state_absent': 'Not found on this computer. Run `agy` once and sign in.',
+        'agy_linking': 'Reading this computer\u2019s Antigravity CLI login.',
+        'agy_already_added': 'This account is already in the list: "{name}".',
+        'acct_agy_here': 'in use here',
+        'acct_agy_reads': 'The widget reads this account through the login the Antigravity CLI keeps on this computer. It is never changed from here.',
+        'acct_agy_elsewhere': 'The Antigravity CLI on this computer is signed in as {email}, not as this account.',
+        'acct_agy_elsewhere_chip': 'another account',
+        'acct_agy_none': 'No Antigravity CLI login on this computer. Run `agy` and sign in.',
+        'acct_agy_none_chip': 'not found',
+        'agy_no_login': 'Antigravity CLI login not found. Run `agy` once and sign in.',
+        'agy_login_unreadable': 'The Antigravity CLI login on this computer could not be read. Run `agy` and sign in again.',
+        'agy_login_refused': 'Google no longer accepts the Antigravity CLI login. Run `agy` and sign in again.',
+        'agy_other_account': 'The Antigravity CLI is now signed in as {email}. To read this account, sign in to `agy` with it again.',
+        'agy_refused': 'Antigravity refused the request: {why}',
+        'agy_rate_limited': 'Antigravity asked to slow down. Try again in a few minutes.',
+        'agy_rate_limited_until': 'Antigravity asked to slow down. Trying again at {when}.',
+        'agy_no_answer': 'No answer from Antigravity. Check the connection.',
+        'agy_server_error': 'Antigravity has a problem of its own (HTTP {code}).',
+        'agy_unexpected': 'Unexpected answer from Antigravity (HTTP {code}).',
+        'agy_no_cli': 'The Antigravity CLI is not installed here, so its login cannot be renewed. Install it, or run `agy` once.',
+        'agy_client_unknown': 'This version of the Antigravity CLI is one the widget cannot renew the login of. Run `agy` once, and update the widget.',
+        'agy_no_quota': 'Antigravity answered, but with no quota to show for this account.',
+        'selftest_api_agy': 'Antigravity quota received',
         # Kept for legacy references - consolidated into dlg_step_* above
     },
     'it': {
@@ -1317,6 +1357,36 @@ LANG = {
         'reset_r_auth': 'La chiave di sessione \u00e8 stata rifiutata: aggiornala e riprova.',
         'reset_r_no_answer': 'Nessuna risposta da claude.ai. Controlla Impostazioni > Utilizzo su claude.ai prima di riprovare.',
         'reset_r_changed': 'Non \u00e8 stato usato niente: nel frattempo l\u2019account \u00e8 cambiato.',
+        'auth_agy': 'Login di Antigravity CLI',
+        'agy_account_name': 'Antigravity',
+        'agy_weekly': 'Settimanale (7gg)',
+        'agy_window': 'Limite ({window})',
+        'agy_scoped': '{model} ({window})',
+        'agy_other': 'Altri limiti',
+        'dlg_add_agy_detail': 'Usa il login di Antigravity CLI gi\u00e0 presente su questo computer, per la quota di Google. Niente da incollare, e si rinnova da solo.',
+        'agy_state_absent': 'Non trovato su questo computer. Esegui `agy` una volta e accedi.',
+        'agy_linking': 'Leggo il login di Antigravity CLI di questo computer.',
+        'agy_already_added': 'Questo account \u00e8 gi\u00e0 nella lista: "{name}".',
+        'acct_agy_here': 'in uso qui',
+        'acct_agy_reads': 'Il widget legge questo account con il login che Antigravity CLI tiene su questo computer. Da qui non viene mai modificato.',
+        'acct_agy_elsewhere': 'Antigravity CLI su questo computer \u00e8 autenticato come {email}, non con questo account.',
+        'acct_agy_elsewhere_chip': 'altro account',
+        'acct_agy_none': 'Nessun login di Antigravity CLI su questo computer. Esegui `agy` e accedi.',
+        'acct_agy_none_chip': 'non trovato',
+        'agy_no_login': 'Login di Antigravity CLI non trovato. Esegui `agy` una volta e accedi.',
+        'agy_login_unreadable': 'Il login di Antigravity CLI su questo computer non si riesce a leggere. Esegui `agy` e accedi di nuovo.',
+        'agy_login_refused': 'Google non accetta pi\u00f9 il login di Antigravity CLI. Esegui `agy` e accedi di nuovo.',
+        'agy_other_account': 'Antigravity CLI adesso \u00e8 autenticato come {email}. Per leggere questo account, accedi di nuovo ad `agy` con questo account.',
+        'agy_refused': 'Antigravity ha rifiutato la richiesta: {why}',
+        'agy_rate_limited': 'Antigravity ha chiesto di rallentare. Riprova fra qualche minuto.',
+        'agy_rate_limited_until': 'Antigravity ha chiesto di rallentare. Riprovo alle {when}.',
+        'agy_no_answer': 'Nessuna risposta da Antigravity. Controlla la connessione.',
+        'agy_server_error': 'Antigravity ha un problema suo (HTTP {code}).',
+        'agy_unexpected': 'Risposta inattesa da Antigravity (HTTP {code}).',
+        'agy_no_cli': 'Antigravity CLI non \u00e8 installato qui, quindi il suo login non pu\u00f2 essere rinnovato. Installalo, oppure esegui `agy` una volta.',
+        'agy_client_unknown': 'Di questa versione di Antigravity CLI il widget non sa rinnovare il login. Esegui `agy` una volta, e aggiorna il widget.',
+        'agy_no_quota': 'Antigravity ha risposto, ma senza una quota da mostrare per questo account.',
+        'selftest_api_agy': 'Quota di Antigravity ricevuta',
     },
     'ja': {
         'current_session': '\u73fe\u5728\u306e\u30bb\u30c3\u30b7\u30e7\u30f3',
@@ -1605,6 +1675,36 @@ LANG = {
         'reset_r_auth': '\u30bb\u30c3\u30b7\u30e7\u30f3\u30ad\u30fc\u304c\u62d2\u5426\u3055\u308c\u307e\u3057\u305f\u3002\u66f4\u65b0\u3057\u3066\u304b\u3089\u3082\u3046\u4e00\u5ea6\u304a\u8a66\u3057\u304f\u3060\u3055\u3044\u3002',
         'reset_r_no_answer': 'claude.ai \u304b\u3089\u5fdc\u7b54\u304c\u3042\u308a\u307e\u305b\u3093\u3002\u3082\u3046\u4e00\u5ea6\u8a66\u3059\u524d\u306b\u3001claude.ai \u306e\u8a2d\u5b9a > \u4f7f\u7528\u72b6\u6cc1\u3092\u78ba\u8a8d\u3057\u3066\u304f\u3060\u3055\u3044\u3002',
         'reset_r_changed': '\u4f7f\u7528\u3055\u308c\u3066\u3044\u307e\u305b\u3093: \u305d\u306e\u9593\u306b\u30a2\u30ab\u30a6\u30f3\u30c8\u304c\u5909\u308f\u308a\u307e\u3057\u305f\u3002',
+        'auth_agy': 'Antigravity CLI ログイン',
+        'agy_account_name': 'Antigravity',
+        'agy_weekly': '週間 (7日)',
+        'agy_window': '制限 ({window})',
+        'agy_scoped': '{model} ({window})',
+        'agy_other': 'その他の制限',
+        'dlg_add_agy_detail': 'このPCにあるAntigravity CLIのログインを使って、Googleの利用枠を表示します。貼り付けは不要で、自動的に更新されます。',
+        'agy_state_absent': 'このPCにはありません。`agy` を一度実行してサインインしてください。',
+        'agy_linking': 'このコンピューターの Antigravity CLI ログインを読み取っています。',
+        'agy_already_added': 'このアカウントはすでにリストにあります: "{name}"。',
+        'acct_agy_here': 'このPCで使用中',
+        'acct_agy_reads': 'ウィジェットは、Antigravity CLI がこのPCに保存しているログインでこのアカウントを読み取ります。ここから変更することはありません。',
+        'acct_agy_elsewhere': 'このPCの Antigravity CLI は、このアカウントではなく {email} でサインインしています。',
+        'acct_agy_elsewhere_chip': '別のアカウント',
+        'acct_agy_none': 'このPCに Antigravity CLI のログインがありません。`agy` を実行してサインインしてください。',
+        'acct_agy_none_chip': 'ありません',
+        'agy_no_login': 'Antigravity CLI のログインが見つかりません。`agy` を一度実行してサインインしてください。',
+        'agy_login_unreadable': 'このPCの Antigravity CLI ログインを読み取れませんでした。`agy` を実行してサインインし直してください。',
+        'agy_login_refused': 'Google は Antigravity CLI のログインを受け付けなくなりました。`agy` を実行してサインインし直してください。',
+        'agy_other_account': 'Antigravity CLI は現在 {email} でサインインしています。このアカウントを表示するには、このアカウントで `agy` にもう一度サインインしてください。',
+        'agy_refused': 'Antigravity がリクエストを拒否しました: {why}',
+        'agy_rate_limited': 'Antigravity から速度を落とすよう求められました。数分後にもう一度お試しください。',
+        'agy_rate_limited_until': 'Antigravity から速度を落とすよう求められました。{when} に再試行します。',
+        'agy_no_answer': 'Antigravity から応答がありません。接続を確認してください。',
+        'agy_server_error': 'Antigravity 側の問題です (HTTP {code})。',
+        'agy_unexpected': 'Antigravity から予期しない応答です (HTTP {code})。',
+        'agy_no_cli': 'このPCに Antigravity CLI がインストールされていないため、ログインを更新できません。インストールするか、`agy` を一度実行してください。',
+        'agy_client_unknown': 'このバージョンの Antigravity CLI のログインは、ウィジェットでは更新できません。`agy` を一度実行し、ウィジェットを更新してください。',
+        'agy_no_quota': 'Antigravity から応答がありましたが、このアカウントに表示できる利用枠がありません。',
+        'selftest_api_agy': 'Antigravity の利用枠を取得しました',
     },
     'pt-BR': {
         'current_session': 'Sessão atual',
@@ -1895,6 +1995,37 @@ LANG = {
         'reset_r_auth': 'A chave de sessão foi recusada: atualize-a e tente de novo.',
         'reset_r_no_answer': 'Sem resposta do claude.ai. Confira Configurações > Uso no claude.ai antes de tentar de novo.',
         'reset_r_changed': 'Nada foi usado: a conta mudou nesse meio-tempo.',
+        # Antigravity CLI: conta lida pelo login que o `agy` guarda aqui.
+        'auth_agy': 'Login do Antigravity CLI',
+        'agy_account_name': 'Antigravity',
+        'agy_weekly': 'Semanal (7d)',
+        'agy_window': 'Limite ({window})',
+        'agy_scoped': '{model} ({window})',
+        'agy_other': 'Outros limites',
+        'dlg_add_agy_detail': 'Usa o login do Antigravity CLI que já está neste computador, para a cota do Google. Nada para colar, e ele se renova sozinho.',
+        'agy_state_absent': 'Não encontrado neste computador. Execute `agy` uma vez e entre na conta.',
+        'agy_linking': 'Lendo o login do Antigravity CLI deste computador.',
+        'agy_already_added': 'Esta conta já está na lista: "{name}".',
+        'acct_agy_here': 'em uso aqui',
+        'acct_agy_reads': 'O widget lê esta conta pelo login que o Antigravity CLI guarda neste computador. Ele nunca é alterado por aqui.',
+        'acct_agy_elsewhere': 'O Antigravity CLI neste computador está conectado como {email}, não com esta conta.',
+        'acct_agy_elsewhere_chip': 'outra conta',
+        'acct_agy_none': 'Nenhum login do Antigravity CLI neste computador. Execute `agy` e entre na conta.',
+        'acct_agy_none_chip': 'não encontrado',
+        'agy_no_login': 'Login do Antigravity CLI não encontrado. Execute `agy` uma vez e entre na conta.',
+        'agy_login_unreadable': 'Não foi possível ler o login do Antigravity CLI neste computador. Execute `agy` e entre de novo.',
+        'agy_login_refused': 'O Google não aceita mais o login do Antigravity CLI. Execute `agy` e entre de novo.',
+        'agy_other_account': 'O Antigravity CLI agora está conectado como {email}. Para ler esta conta, entre de novo no `agy` com ela.',
+        'agy_refused': 'O Antigravity recusou a requisição: {why}',
+        'agy_rate_limited': 'O Antigravity pediu para ir mais devagar. Tente de novo em alguns minutos.',
+        'agy_rate_limited_until': 'O Antigravity pediu para ir mais devagar. Nova tentativa às {when}.',
+        'agy_no_answer': 'Sem resposta do Antigravity. Verifique a conexão.',
+        'agy_server_error': 'O Antigravity está com um problema próprio (HTTP {code}).',
+        'agy_unexpected': 'Resposta inesperada do Antigravity (HTTP {code}).',
+        'agy_no_cli': 'O Antigravity CLI não está instalado aqui, então o login dele não pode ser renovado. Instale-o ou execute `agy` uma vez.',
+        'agy_client_unknown': 'O widget não sabe renovar o login desta versão do Antigravity CLI. Execute `agy` uma vez e atualize o widget.',
+        'agy_no_quota': 'O Antigravity respondeu, mas sem cota para mostrar nesta conta.',
+        'selftest_api_agy': 'Cota do Antigravity recebida',
     },
 }
 
@@ -2956,6 +3087,28 @@ def elide(text, font, limit):
     return text[:lo] + dots if lo else dots
 
 
+def account_provider(acc):
+    """Which service an account belongs to. Claude unless it says otherwise:
+    every account made before there was a second service says nothing."""
+    return (PROVIDER_AGY if (acc or {}).get('provider') == PROVIDER_AGY
+            else PROVIDER_CLAUDE)
+
+
+def find_agy_account(cfg, email, skip_id=None):
+    """The Antigravity account already tracking this Google address, if any.
+
+    The address is the identity here: the quota is counted against the Google
+    account, and there is no organization to tell two of them apart by.
+    """
+    if not email:
+        return None
+    for a in cfg.get('accounts', []):
+        if (account_provider(a) == PROVIDER_AGY and a.get('id') != skip_id
+                and (a.get('email') or '').lower() == email.lower()):
+            return a
+    return None
+
+
 def account_methods(acc):
     """Which ways in this account has, best first.
 
@@ -2963,6 +3116,11 @@ def account_methods(acc):
     long as the CLI is used, while a session key has to be pasted again by hand
     every few weeks. An explicit preference moves its own method to the front.
     """
+    if account_provider(acc) == PROVIDER_AGY:
+        # One way in, and it is not one of Claude's: the login the Antigravity
+        # CLI keeps on this computer. A session key or a Claude Code login
+        # left on such an account by hand reads nothing of it.
+        return (AUTH_AGY,) if acc.get('agy_linked') else ()
     out = []
     if acc.get('cc_linked'):
         out.append(AUTH_CC)
@@ -2989,8 +3147,12 @@ def find_account_by_identity(cfg, org_id, email, skip_id=None):
     if not email:
         return None
     for a in cfg.get('accounts', []):
+        # Among Claude accounts only: the same address can hold a Google
+        # account too, and an Antigravity account found here would be given a
+        # session key and an organization that are not its own.
         if a.get('email') and a['email'].lower() == email.lower() \
-                and a.get('id') != skip_id:
+                and a.get('id') != skip_id \
+                and account_provider(a) == PROVIDER_CLAUDE:
             return a
     return None
 
@@ -4037,6 +4199,8 @@ TRANSIENT_RETRY_DELAY_S = 1.5
 # or the self-test report, which users are asked to paste into public issues.
 _SECRET_PATTERNS = (
     (re.compile(r'sk-ant-[A-Za-z0-9_\-]+'), 'sk-ant-***'),
+    # A Google access token, should curl ever print the header it was given.
+    (re.compile(r'ya29\.[A-Za-z0-9._\-]+'), 'ya29.***'),
     # Credentials in a URL, before the email rule can nibble at them. Matches a
     # bare intranet host too, which is the common shape of a corporate proxy.
     (re.compile(r'//[^/\s@]+@'), '//<redacted>@'),
@@ -5057,6 +5221,119 @@ def saved_login_token(org):
 _SAVED_TOKEN_ORG = {}
 
 
+# ═══════════════════════════════════════════════════════
+# Antigravity CLI
+# ═══════════════════════════════════════════════════════
+#
+# The second service the widget reads. agy_accounts does the reading and
+# knows no language; what is here is the transport it is handed, the sentence
+# for each of its failures, and the answer put in the shape every bar already
+# understands.
+
+class AgyProblem(RuntimeError):
+    """An Antigravity account could not be read, said in the user's language.
+
+    Not a PermissionError: that one means "renew the session key", and an
+    Antigravity account has none to renew.
+    """
+
+
+# How long the reading is left alone after a 429, on the rule the Claude Code
+# reading follows (CC_RATE_LIMIT_PAUSE_S): asking again a minute later keeps
+# the limit tripped. One login exists per computer, so one pause is enough.
+AGY_RATE_LIMIT_PAUSE_S = 5 * 60
+_agy_paused = {'until': 0.0}
+# What the last answer was made of, so that the log says it once and again
+# only when it changes.
+_agy_logged = {'structure': None}
+
+
+def agy_post(url, body, headers=(), form=False):
+    """The transport agy_accounts talks to Google with: (status or None,
+    text).
+
+    On the rules of cc_post. The body may carry the renewal token, so curl
+    reads it from its standard input and never finds it on its command line;
+    the answer may carry a new token, so it is handed back and never logged.
+    One retry only, without the revocation check and only when that check is
+    what failed: the request has not left then.
+    """
+    if agy_accounts.on_bench():
+        wlog('AGY    not asked: this login belongs to a bench')
+        return None, ''
+    kind = 'application/x-www-form-urlencoded' if form else 'application/json'
+    args = ['curl', '-sS', '-X', 'POST', '--max-time', '20',
+            '-H', f'Content-Type: {kind}', '-o', '-', '-w', '\n%{http_code}']
+    for h in headers:
+        args += ['-H', h]
+    args += ['--data-binary', '@-', url]
+    tried_no_revoke = False
+    while True:
+        try:
+            r = subprocess.run(args, input=body.encode('utf-8'), capture_output=True,
+                               timeout=25, creationflags=subprocess.CREATE_NO_WINDOW)
+        except subprocess.TimeoutExpired:
+            wlog('AGY    no answer within 25 s')
+            return None, ''
+        except OSError as e:
+            wlog(f'AGY    could not be asked: {_redact(str(e))}')
+            return None, ''
+        if r.returncode == 0:
+            break
+        err = _redact(_first_line(_decode_console(r.stderr)))
+        if not tried_no_revoke and any(h in err.lower() for h in _REVOCATION_HINTS):
+            tried_no_revoke = True
+            args = args[:2] + ['--ssl-no-revoke'] + args[2:]
+            continue
+        wlog(f'AGY    curl exit {r.returncode}: {err}')
+        return None, ''
+    text, _, code = r.stdout.decode('utf-8', 'replace').rpartition('\n')
+    try:
+        return int(code), text
+    except ValueError:
+        return None, ''
+
+
+def agy_say(error):
+    """A failure of agy_accounts as a sentence. The key is the module's and
+    the words are the table's; a missing value never loses the sentence."""
+    text = t(error.key)
+    try:
+        return text.format(**{k: ('?' if v in (None, '') else v)
+                              for k, v in (error.data or {}).items()})
+    except (KeyError, IndexError, ValueError):
+        return text
+
+
+def fetch_usage_antigravity(acc, fresh=False):
+    """Usage of an Antigravity account, in the shape of the claude.ai answer:
+    five_hour, seven_day and limits, so _on_data reads it like any other.
+
+    'provider' marks it, 'windows' says how long each placed window really
+    is, and 'agy' carries what the answer says about the account itself. The
+    address the account holds is the one the numbers must belong to: the
+    login follows whoever signed in to the CLI last, and another account's
+    quota is refused rather than shown under this name.
+    """
+    try:
+        got = agy_accounts.usage(agy_post, expect_email=(acc or {}).get('email') or None,
+                                 fresh=fresh)
+    except agy_accounts.RateLimited:
+        raise RateLimited(t('agy_rate_limited'))
+    except agy_accounts.AgyError as e:
+        raise AgyProblem(agy_say(e))
+    data = agy_accounts.bars(got['buckets'])
+    data['provider'] = PROVIDER_AGY
+    data['agy'] = {'email': got.get('email') or '', 'plan': got.get('plan') or '',
+                   'source': got.get('source') or ''}
+    structure = tuple((b.get('id'), b.get('name'), b.get('window'), b.get('hours'),
+                       b.get('disabled')) for b in got['buckets'])
+    if structure != _agy_logged['structure']:
+        _agy_logged['structure'] = structure
+        wlog(f'AGY    {agy_accounts.shape(got)}')
+    return data
+
+
 def _fetch_usage_key(src):
     """The session-key read. `src` is the active account, or the config itself
     for a layout old enough not to have one.
@@ -5131,7 +5408,11 @@ def fetch_usage(cfg):
         # not to call, and to say when it will try again.
         if method == AUTH_CC and time.time() < _cc_pause_until(acc):
             continue
+        if method == AUTH_AGY and time.time() < _agy_paused['until']:
+            continue
         try:
+            if method == AUTH_AGY:
+                return fetch_usage_antigravity(acc), None
             if method == AUTH_CC:
                 org = acc.get('org_id')
                 if not org:
@@ -5174,6 +5455,15 @@ def fetch_usage(cfg):
                 # took over, and it was the one the user read.
                 e = RateLimited(t('cc_rate_limited_until').format(
                     when=datetime.fromtimestamp(_cc_paused[org_key]).strftime('%H:%M')))
+            elif method == AUTH_AGY:
+                # On the same rule: a pause already running is not stretched,
+                # and the sentence carries the time from the first refusal.
+                if time.time() >= _agy_paused['until']:
+                    _agy_paused['until'] = time.time() + AGY_RATE_LIMIT_PAUSE_S
+                    wlog(f'FETCH  {method} is rate limited, leaving it alone for '
+                         f'{AGY_RATE_LIMIT_PAUSE_S // 60} minutes')
+                e = RateLimited(t('agy_rate_limited_until').format(
+                    when=datetime.fromtimestamp(_agy_paused['until']).strftime('%H:%M')))
             errors.setdefault(method, e)
         except Exception as e:
             # The reason is logged, not just the fact: a reading that quietly
@@ -5201,11 +5491,13 @@ def fetch_usage(cfg):
     # message carries the time: "soon" says nothing to someone reading it
     # for the tenth time in two minutes; and only when it is a real time,
     # still to come.
-    until = _cc_pause_until(acc)
+    agy = AUTH_AGY in methods
+    until = _agy_paused['until'] if agy else _cc_pause_until(acc)
     if until > time.time():
-        raise RateLimited(t('cc_rate_limited_until').format(
+        raise RateLimited(t('agy_rate_limited_until' if agy
+                            else 'cc_rate_limited_until').format(
             when=datetime.fromtimestamp(until).strftime('%H:%M')))
-    raise RateLimited(t('cc_rate_limited'))
+    raise RateLimited(t('agy_rate_limited' if agy else 'cc_rate_limited'))
 
 
 # ═══════════════════════════════════════════════════════
@@ -5370,6 +5662,14 @@ def _selftest_curlrc():
 def _selftest_api(cfg):
     """The end-to-end check: the usage endpoint, with the configured key."""
     account = active_account(cfg) or {}
+    if AUTH_AGY in account_methods(account):
+        # An Antigravity account has no claude.ai endpoint to check: its own
+        # reading is the end-to-end check, asked anew rather than reused.
+        try:
+            fetch_usage_antigravity(account, fresh=True)
+        except Exception as e:
+            return 'fail', _redact(str(e))
+        return 'ok', t('selftest_api_agy')
     if AUTH_CC in account_methods(account):
         try:
             fetch_usage_claude_code(retry_transient=False,
@@ -5947,6 +6247,11 @@ class Widget:
         # usage payload (see scoped_model); persist the last-seen name so the
         # bar reads correctly before the first fetch of a new session.
         self._model_label = self.cfg.get('model_label', 'Sonnet')
+        # What the last answer of an Antigravity account said about its bars
+        # (how long each window is, what the third one is called). The labels
+        # are drawn from it; nothing of it is kept between sessions, and it
+        # goes with the account (_set_active_account).
+        self._agy_seen = {}
         # The theme decides the colour of every widget about to be created,
         # so it goes first: Tk has no way to repaint one afterwards.
         apply_theme(self.cfg.get('theme', 'dark'))
@@ -6272,14 +6577,15 @@ class Widget:
         self.content = tk.Frame(self.main, bg=BG)
         self.content.pack(fill='both', expand=True)
 
-        self.s_session = Section(self.content, t('current_session'),
+        labels = self._bar_labels()
+        self.s_session = Section(self.content, labels['session'],
                                  *self._bar_ft('session'))
 
         # Expandable sections
         self.extra_frame = tk.Frame(self.content, bg=BG)
-        self.s_weekly = Section(self.extra_frame, t('all_models'),
+        self.s_weekly = Section(self.extra_frame, labels['weekly'],
                                 *self._bar_ft('weekly'))
-        self.s_sonnet = Section(self.extra_frame, self._sonnet_label(),
+        self.s_sonnet = Section(self.extra_frame, labels['sonnet'],
                                 *self._bar_ft('sonnet'))
 
         # Essential-collapsed multi-bar strip. Tk can't re-parent the originals,
@@ -6287,11 +6593,11 @@ class Widget:
         # only when essential AND collapsed. Fed the same data every refresh.
         self.ess_row = tk.Frame(self.content, bg=BG)
         self.ess_bars = {
-            'session': Section(self.ess_row, t('current_session'),
+            'session': Section(self.ess_row, labels['session'],
                                *self._bar_ft('session')),
-            'weekly':  Section(self.ess_row, t('all_models'),
+            'weekly':  Section(self.ess_row, labels['weekly'],
                                *self._bar_ft('weekly')),
-            'sonnet':  Section(self.ess_row, self._sonnet_label(),
+            'sonnet':  Section(self.ess_row, labels['sonnet'],
                                *self._bar_ft('sonnet')),
         }
         for sec in self.ess_bars.values():
@@ -6838,6 +7144,81 @@ class Widget:
         self.s_sonnet.lbl.config(text=lbl)
         self.ess_bars['sonnet'].lbl.config(text=lbl)
 
+    def _window_text(self, hours):
+        """How long a window is, the way a bar's label says it: 5h, 24h, 7d."""
+        if hours >= 48 and float(hours).is_integer() and int(hours) % 24 == 0:
+            return f"{int(hours) // 24}{t('unit_d')}"
+        return f"{hours:g}{t('unit_h')}"
+
+    def _bar_labels(self):
+        """The label of each bar, for the service of the account on show.
+
+        A Claude account has the three it always had. An Antigravity account
+        is labelled from what its last answer said: a window that is not the
+        usual length says its own, and the third bar carries the name of the
+        limit it shows with its window. Before any answer, the usual ones.
+        """
+        if account_provider(active_account(self.cfg)) != PROVIDER_AGY:
+            return {'session': t('current_session'), 'weekly': t('all_models'),
+                    'sonnet': self._sonnet_label()}
+        seen = self._agy_seen
+        windows, names = seen.get('windows') or {}, seen.get('names') or {}
+        session, weekly = windows.get('session'), windows.get('weekly')
+        labels = {'session': (t('agy_window').format(window=self._window_text(session))
+                              if session and session > 12 else t('current_session'))}
+        if weekly and weekly != 168:
+            labels['weekly'] = t('agy_window').format(window=self._window_text(weekly))
+        elif weekly or not seen.get('weekly_placed'):
+            labels['weekly'] = t('agy_weekly')
+        else:
+            # On the bar by its reset time alone: how long it is was not
+            # said, and "7d" would be a guess written as a fact.
+            labels['weekly'] = names.get('weekly') or t('agy_other')
+        name, hours = seen.get('third') or (None, None)
+        if name and hours:
+            labels['sonnet'] = t('agy_scoped').format(model=name,
+                                                      window=self._window_text(hours))
+        else:
+            labels['sonnet'] = name or t('agy_other')
+        return labels
+
+    def _relabel_bars(self):
+        """Write every bar's label again, on the stacked bars and on the
+        essential strip. Returns whether any of them changed."""
+        if not hasattr(self, 'ess_bars'):
+            return False
+        labels = self._bar_labels()
+        changed = False
+        for code, sec in (('session', self.s_session), ('weekly', self.s_weekly),
+                          ('sonnet', self.s_sonnet)):
+            for bar in (sec, self.ess_bars[code]):
+                if bar.lbl.cget('text') != labels[code]:
+                    bar.lbl.config(text=labels[code])
+                    changed = True
+        return changed
+
+    def _agy_note(self, d):
+        """Keep what an Antigravity answer says about its own bars, and about
+        the account: the plan can change without the account changing."""
+        third = next((lim for lim in d.get('limits') or []
+                      if ((lim.get('scope') or {}).get('model') or {}).get('display_name')),
+                     None)
+        self._agy_seen = {
+            'windows': dict(d.get('windows') or {}),
+            'names': dict(d.get('names') or {}),
+            'weekly_placed': bool(d.get('seven_day')),
+            'third': ((third['scope']['model']['display_name'], third.get('window_hours'))
+                      if third else None)}
+        acc = active_account(self.cfg)
+        said = d.get('agy') or {}
+        if acc is not None and account_provider(acc) == PROVIDER_AGY:
+            fresh = {k: said[k] for k in ('plan', 'email')
+                     if said.get(k) and (k == 'plan' or not acc.get('email'))
+                     and acc.get(k) != said[k]}
+            if fresh:
+                acc.update(fresh)
+                save_cfg(self.cfg)
+
     def _update_ess_bars(self, d):
         """Push fetched usage onto the essential-row bars with the right
         reset-label form for the current bar count."""
@@ -7213,6 +7594,14 @@ class Widget:
             # account may not have one (review of 2026-09-26).
             wlog('FETCH  no claude code login on this computer')
             self._after_fetch(gen, lambda msg=str(e): self._error(msg))
+        except AgyProblem as e:
+            # Said whole on screen and redacted in the log: the sentence may
+            # name the address the CLI is signed in as, which is what the
+            # user needs to read. And never "session expired": there is no
+            # session key on such an account, so the way out is its own page.
+            wlog(f'FETCH  antigravity: {_redact(e)}')
+            self._after_fetch(gen, lambda msg=str(e): self._error(
+                msg, t('menu_accounts'), self._accounts_dialog))
         except PermissionError:
             wlog('FETCH  session expired (401/403)')
             self._after_fetch(gen, lambda: self._error(
@@ -7383,7 +7772,13 @@ class Widget:
                              sd.get('resets_at') if sd else None)
         sp, sr, sname = scoped_model(d)
         self.s_sonnet.update(sp, sr)
-        self._apply_model_label(sname)
+        if d.get('provider') == PROVIDER_AGY:
+            # Not through _apply_model_label: it keeps the name for the next
+            # session as the Claude model's, which this is not.
+            self._agy_note(d)
+            self._relabel_bars()
+        else:
+            self._apply_model_label(sname)
         # Mirror the same data onto the essential-row bars (shown only in
         # collapsed essential mode, but kept in sync so the switch is instant).
         self._last_data = d
@@ -7405,7 +7800,8 @@ class Widget:
         now = f'{datetime.now():%H:%M}'
         self._last_time = now
         self.btn_r.config(fg=DIM)
-        wlog(f'FETCH  ok: session={fh["utilization"] if fh else "?"} weekly={sd["utilization"] if sd else "?"} {self._model_label}={sp if sp is not None else "?"}')
+        third = 'third' if d.get('provider') == PROVIDER_AGY else self._model_label
+        wlog(f'FETCH  ok: session={fh["utilization"] if fh else "?"} weekly={sd["utilization"] if sd else "?"} {third}={sp if sp is not None else "?"}')
         # Threshold notifications on session usage (5-hour window).
         if fh and fh.get('utilization') is not None:
             self._check_thresholds(int(fh['utilization']),
@@ -9283,9 +9679,7 @@ class Widget:
                            icon='\u23F3︎', icon_ft=FT_EMOJI, tip=t('tip_reset_left'))
             self._menu_sep(m)
             self._menu_section(m, t('menu_essential_bars'))
-            for code, name in (('session', t('current_session')),
-                               ('weekly', t('all_models')),
-                               ('sonnet', self._sonnet_label())):
+            for code, name in self._bar_labels().items():
                 self._ess_bar_row(m, code, name, locked=False)
         elif cat == 'data':
             cur = self.cfg.get('refresh_ms', REFRESH) // 1000
@@ -9464,12 +9858,7 @@ class Widget:
         save_cfg(self.cfg)
         self._close_menu()
         # Retranslate section labels
-        self.s_session.lbl.config(text=t('current_session'))
-        self.s_weekly.lbl.config(text=t('all_models'))
-        self.s_sonnet.lbl.config(text=self._sonnet_label())
-        self.ess_bars['session'].lbl.config(text=t('current_session'))
-        self.ess_bars['weekly'].lbl.config(text=t('all_models'))
-        self.ess_bars['sonnet'].lbl.config(text=self._sonnet_label())
+        self._relabel_bars()
         # And the line under each bar, which carries a weekday and the word for
         # 'reset'. Waiting for the refresh below was enough only when it
         # succeeds: on an expired key or offline it never lands, and the old
@@ -12298,6 +12687,47 @@ class Widget:
 
         status_lbl.config = status_config
 
+        if account_provider(acc) == PROVIDER_AGY:
+            # One way in, and nothing of Claude's: no session key, no saved
+            # login to switch to, no limit reset, no advanced options. What
+            # the card says is read from this computer alone; the server is
+            # asked by the refresh, not by opening a page.
+            try:
+                cli_email = agy_accounts.read_login().get('email') or ''
+                mine = (not acc.get('email') or not cli_email
+                        or cli_email.lower() == acc['email'].lower())
+                state = 'here' if mine else 'elsewhere'
+            except agy_accounts.AgyError:
+                cli_email, state = '', 'none'
+            except Exception as e:
+                wlog(f'ACCT   the antigravity login could not be looked at: '
+                     f'{_redact(str(e))}')
+                cli_email, state = '', 'none'
+            chip, chip_fg, words = {
+                'here': (t('acct_agy_here'), DOT_GREEN, t('acct_agy_reads')),
+                'elsewhere': (t('acct_agy_elsewhere_chip'), ORANGE,
+                              t('acct_agy_elsewhere').format(email=cli_email or '?')),
+                'none': (t('acct_agy_none_chip'), RED, t('acct_agy_none')),
+            }[state]
+            box = tk.Frame(body, bg=BAR_BG)
+            box.pack(fill='x', pady=(0, self.dp(8)))
+            inner = tk.Frame(box, bg=BAR_BG)
+            inner.pack(fill='x', padx=self.dp(14), pady=self.dp(12))
+            top = tk.Frame(inner, bg=BAR_BG)
+            top.pack(fill='x')
+            tk.Label(top, text=t('auth_agy'), font=FT_DLG_BTN_B, fg=FG, bg=BAR_BG,
+                     anchor='w').pack(side='left')
+            if state == 'here':
+                tk.Label(top, text=t('acct_source'), font=FT_DLG_HINT, fg=BLUE,
+                         bg=BAR_BG).pack(side='left', padx=(self.dp(8), 0))
+            tk.Label(top, text=chip, font=FT_DLG_HINT, fg=chip_fg, bg=BAR_BG,
+                     anchor='e').pack(side='right')
+            tk.Label(inner, text=words, font=FT_DLG_HINT, fg=DIM, bg=BAR_BG,
+                     anchor='w', justify='left',
+                     wraplength=inner_w - self.dp(28)).pack(fill='x', pady=(6, 0))
+            self._place_dialog(dlg, dw, dh_floor=dh)
+            return
+
         # ── the ways in: one card each, its state in plain words ──
         methods = account_methods(acc)
         cc_st = self._cc_state()
@@ -13423,7 +13853,10 @@ class Widget:
         # something to move onto, and not on the account already signed in,
         # where it would do nothing.
         st_cc = cc_state or getattr(self, '_cc_saved', None) or {}
-        profile = self._cc_profile_for(acc, st_cc or None)
+        agy = account_provider(acc) == PROVIDER_AGY
+        # An Antigravity account has nothing to do with Claude Code's logins:
+        # no saved one is its own, and no switch leads to it.
+        profile = None if agy else self._cc_profile_for(acc, st_cc or None)
         # 🔴 One decision, two things drawn from it: this button and the
         # badge below. The module elects ONE profile as the account in use;
         # when each profile answered for itself, two of them could say yes at
@@ -13443,7 +13876,7 @@ class Widget:
             # login is proof enough. 2.9.1 showed the badge from it, and the
             # account page says "in use here" from the same reading (review of
             # 2026-09-26).
-            signed_in_here = bool(live_cc.get('org_source') == 'server'
+            signed_in_here = bool(not agy and live_cc.get('org_source') == 'server'
                                   and live_cc.get('org') == acc.get('org_id'))
         # And a switch is offered only when it is known whose login is live.
         # When nobody can say, the module refuses the switch anyway, and a
@@ -13509,7 +13942,8 @@ class Widget:
         # second badge beside the name.
 
         methods = account_methods(acc)
-        how = (t('auth_claude_code') if methods and methods[0] == AUTH_CC
+        how = (t('auth_agy') if methods and methods[0] == AUTH_AGY
+               else t('auth_claude_code') if methods and methods[0] == AUTH_CC
                else t('auth_key') if methods else t('dlg_account_no_method'))
         sub_txt = ' \u00b7 '.join([x for x in (acc.get('email'), acc.get('plan'), how) if x])
         shown = elide(sub_txt, FT_DLG_HINT, room)
@@ -13819,6 +14253,13 @@ class Widget:
         self._last_data = None
         self._last_session_pct = None
         self._resets_at = []
+        # The labels are the account's too: another service calls its bars
+        # by other names, and what one account's windows were says nothing
+        # of the next one's.
+        self._agy_seen = {}
+        if self._relabel_bars():
+            self._update_minsize()
+            self._sync_ess_reset_mode()
         self._push_taskbar_state()
         # Reset the countdown / dot so they restart for the new account.
         self._set_pulse(False)
@@ -13904,7 +14345,66 @@ class Widget:
             except tk.TclError:
                 pass
 
-        dw, dh = self._dlg_size(460, 250)
+        agy_busy = {'on': False}
+
+        def say(text, colour):
+            # In the window itself, which grows for it: the reading takes a
+            # few seconds, and its outcome belongs where the click was.
+            try:
+                if not dlg.winfo_exists():
+                    return
+                self._hold(dlg)
+                note.config(text=text, fg=colour)
+                if not note.winfo_manager():
+                    note.pack(fill='x', pady=(0, 8), before=buttons)
+                self._place_dialog(dlg, dw, dh_floor=dh)
+            except tk.TclError:
+                pass
+
+        def with_agy():
+            # The login is read where it is and nothing is asked of the
+            # user: the answer says whose it is, and that is the account.
+            if agy_busy['on']:
+                return
+            agy_busy['on'] = True
+            say(t('agy_linking'), DIM)
+
+            def work():
+                try:
+                    got, err = agy_accounts.usage(agy_post, fresh=True), None
+                except agy_accounts.AgyError as e:
+                    got, err = None, agy_say(e)
+                except Exception as e:
+                    got, err = None, _redact(str(e))
+                try:
+                    self.root.after(0, lambda: agy_done(got, err))
+                except (tk.TclError, RuntimeError):
+                    pass
+
+            threading.Thread(target=work, daemon=True).start()
+
+        def agy_done(got, err):
+            agy_busy['on'] = False
+            if err:
+                say(err, RED)
+                return
+            email = got.get('email') or ''
+            existing = find_agy_account(self.cfg, email) if email else next(
+                (a for a in self.cfg.get('accounts', [])
+                 if account_provider(a) == PROVIDER_AGY and not a.get('email')), None)
+            if existing is not None:
+                say(t('agy_already_added').format(name=existing.get('name') or '-'), DIM)
+                return
+            acc = {'id': _new_id(), 'name': t('agy_account_name'),
+                   'provider': PROVIDER_AGY, 'agy_linked': True,
+                   'session_key': '', 'org_id': '',
+                   'email': email, 'plan': got.get('plan') or ''}
+            self.cfg.setdefault('accounts', []).append(acc)
+            close()
+            self._set_active_account(acc['id'])
+            finish()
+
+        dw, dh = self._dlg_size(460, 330)
         dlg, body = self._build_dialog_frame(t('dlg_add_account'), dw, dh, key='add_account')
         tk.Label(body, text=t('dlg_add_how'), font=FT_DLG_H, fg=FG, bg=BG,
                  anchor='w').pack(fill='x', pady=(0, 12))
@@ -13930,7 +14430,16 @@ class Widget:
                t('dlg_add_cc_detail') if cc_there else t('cc_state_absent'),
                with_login, enabled=cc_there)
         option(t('auth_key'), t('dlg_add_key_detail'), with_key)
+        try:
+            agy_there = agy_accounts.login_present()
+        except Exception:
+            agy_there = False
+        option(t('auth_agy'),
+               t('dlg_add_agy_detail') if agy_there else t('agy_state_absent'),
+               with_agy, enabled=agy_there)
 
+        note = tk.Label(body, text='', font=FT_DLG_HINT, fg=DIM, bg=BG, anchor='w',
+                        wraplength=dw - 2 * DLG_PAD_X, justify='left')
         buttons = tk.Frame(body, bg=BG)
         buttons.pack(fill='x', pady=(4, 0))
         self._outline_pill(buttons, t('dlg_cancel'), close).pack(side='right')
@@ -14447,6 +14956,31 @@ if __name__ == '__main__':
         try:
             import cc_cli
             _code = cc_cli.main(sys.argv[2:], sys.modules[__name__])
+        except Exception:
+            import traceback
+            wlog('CLI    failed: ' + _redact(traceback.format_exc()))
+            _code = 1
+        sys.exit(_code)
+    # The Antigravity CLI connector checked from the command line, step by
+    # step: `--agy doctor`, with `--out FILE` for the packaged widget, which
+    # has no console to print to. The report names buckets and windows; no
+    # token, no project and no whole address (agy_accounts.doctor).
+    if len(sys.argv) > 1 and sys.argv[1] == '--agy':
+        try:
+            _args = sys.argv[2:]
+            if _args[:1] != ['doctor']:
+                _lines, _code = ['usage: --agy doctor [--out FILE]'], 2
+            else:
+                _steps = agy_accounts.doctor(agy_post)
+                _lines = [f'{_state:<5} {_step:<13} {_redact(str(_detail))}'
+                          for _step, _state, _detail in _steps]
+                _code = 1 if any(_s[1] == 'fail' for _s in _steps) else 0
+            _text = '\n'.join(_lines) + '\n'
+            if '--out' in _args and _args.index('--out') + 1 < len(_args):
+                with open(_args[_args.index('--out') + 1], 'w', encoding='utf-8') as _f:
+                    _f.write(_text)
+            elif sys.stdout is not None:
+                sys.stdout.write(_text)
         except Exception:
             import traceback
             wlog('CLI    failed: ' + _redact(traceback.format_exc()))

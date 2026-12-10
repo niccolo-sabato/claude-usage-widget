@@ -789,7 +789,8 @@ def bars(buckets, now=None):
     one that resets soonest is the session and the one that resets last the
     week; one bucket alone goes where its reset says. 'windows' carries how
     long each placed bucket really is, in hours or None, so the caller can
-    label a daily bucket as daily instead of as a week.
+    label a daily bucket as daily instead of as a week; 'names' what the
+    backend calls each, for a window whose length could not be read.
     """
     now = datetime.now(timezone.utc) if now is None else now
     live = [b for b in buckets if not b.get('disabled') and b.get('used') is not None]
@@ -821,7 +822,9 @@ def bars(buckets, now=None):
                'window_hours': b.get('hours')} for b in rest]
     return {'five_hour': bar(session), 'seven_day': bar(weekly), 'limits': limits,
             'windows': {'session': session.get('hours') if session else None,
-                        'weekly': weekly.get('hours') if weekly else None}}
+                        'weekly': weekly.get('hours') if weekly else None},
+            'names': {'session': (session.get('name') or '') if session else '',
+                      'weekly': (weekly.get('name') or '') if weekly else ''}}
 
 
 def shape(result):
