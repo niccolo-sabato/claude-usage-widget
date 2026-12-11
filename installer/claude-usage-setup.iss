@@ -2,8 +2,8 @@
 ; Run from the installer/ folder. All Source paths are relative to this script.
 
 #define MyAppName "Claude Usage"
-#define MyAppVersion "2.11.2"
-#define MyAppPublisher "Niccolo Sabato"
+#define MyAppVersion "2.12.0"
+#define MyAppPublisher "marcosjmfilho (fork of niccolo-sabato/claude-usage-widget)"
 #define MyAppExeName "Claude Usage.exe"
 #define MyAppIcon "claude.ico"
 
@@ -40,6 +40,7 @@ CloseApplicationsFilter=*.exe,*.dll,*.pyd
 Name: "english"; MessagesFile: "compiler:Default.isl"
 Name: "italian"; MessagesFile: "compiler:Languages\Italian.isl"
 Name: "japanese"; MessagesFile: "compiler:Languages\Japanese.isl"
+Name: "brazilianportuguese"; MessagesFile: "compiler:Languages\BrazilianPortuguese.isl"
 
 [InstallDelete]
 ; Clean previous installation to avoid stale files. This runs BEFORE the new

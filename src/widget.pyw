@@ -56,7 +56,7 @@ def _early_excepthook(exc_type, exc_value, exc_tb):
     except OSError:
         pass
     if (os.environ.get('CLAUDE_USAGE_DEV') == '1'
-            or (len(sys.argv) > 1 and sys.argv[1] == '--cc')):
+            or (len(sys.argv) > 1 and sys.argv[1] in ('--cc', '--agy'))):
         # A modal box waits for a click, and a test bench has nobody to give
         # it one: this handler hung a test run until the window was closed by
         # hand. Nor has the command line (--cc): the scripts that run it often
@@ -109,6 +109,8 @@ _SRC_DIR = os.path.dirname(os.path.abspath(__file__))
 if _SRC_DIR not in sys.path:
     sys.path.insert(0, _SRC_DIR)
 import cc_accounts  # noqa: E402
+# So does the reader of an Antigravity CLI account, on the same terms.
+import agy_accounts  # noqa: E402
 
 # ─── DPI awareness ──────────────────────────────────
 try:
@@ -260,10 +262,14 @@ BAR_DEFAULT_FILL = {'session': BAR_FILL_SESSION,
 BAR_PRESETS = [BAR_FILL_SESSION, BAR_FILL_WEEKLY, BAR_FILL_HIGH, BAR_FILL_PURPLE]
 
 # ─── App ────────────────────────────────────────────
-APP_VERSION = '2.11.2'
+APP_VERSION = '2.12.0'
 
 # ─── Auto-update ────────────────────────────────────
-UPDATE_REPO = 'niccolo-sabato/claude-usage-widget'
+# This fork's own releases: it carries the pt-BR translation, the Antigravity
+# accounts, the ring layout and the second Claude Code folder, none of which
+# the original has. Left on the original's releases, its next version would
+# be offered as an update and installed over all of that.
+UPDATE_REPO = 'marcosjmfilho/ia-usage-widget'
 UPDATE_API_URL = f'https://api.github.com/repos/{UPDATE_REPO}/releases/latest'
 UPDATE_RELEASES_URL = f'https://github.com/{UPDATE_REPO}/releases'
 UPDATE_ASSET_NAME = 'ClaudeUsage-Setup.exe'
@@ -738,6 +744,16 @@ CC_USAGE_URL = 'https://api.anthropic.com/api/oauth/usage'
 CC_PROFILE_URL = 'https://api.anthropic.com/api/oauth/profile'
 # How an account chooses which credential to read with.
 AUTH_AUTO, AUTH_KEY, AUTH_CC = 'auto', 'key', 'claude_code'
+# An account of another service altogether: Google's Antigravity CLI, whose
+# quota is asked of that CLI on this computer (agy_accounts). It has one way
+# in, and none of Claude's. An account says which service it belongs to in
+# 'provider'; one that says nothing is a Claude account, as every account was
+# before there was a second service.
+AUTH_AGY = 'antigravity'
+# A Claude Code login kept in a folder of its own (CLAUDE_CONFIG_DIR): the
+# account is the folder, read where it is (fetch_usage_cc_dir).
+AUTH_CC_DIR = 'claude_code_dir'
+PROVIDER_CLAUDE, PROVIDER_AGY = 'claude', 'antigravity'
 
 # ─── i18n ───────────────────────────────────────────
 LANG = {
@@ -790,6 +806,8 @@ LANG = {
         'menu_cat_general': 'General',
         'menu_mode_normal': 'Normal mode',
         'menu_mode_essential': 'Essential mode',
+        'menu_layout_rings': 'Ring layout',
+        'menu_layout_bars': 'Bar layout',
         'menu_open_config': 'Open config.json',
         'menu_open_claude': 'Go to Claude Usage',
         'menu_accounts': 'Accounts\u2026',
@@ -1030,6 +1048,44 @@ LANG = {
         'reset_r_auth': 'The session key was refused: update it, then try again.',
         'reset_r_no_answer': 'No answer from claude.ai. Check Settings > Usage on claude.ai before trying again.',
         'reset_r_changed': 'Nothing was used: the account changed in the meantime.',
+        # Antigravity CLI: an account read through the login `agy` keeps here.
+        'auth_agy': 'Antigravity CLI login',
+        'auth_cc_dir': 'Claude Code login in another folder',
+        'dlg_add_cc_dir_detail': 'Show the usage of the account Claude Code is signed in as in {folder} (a second login, kept with CLAUDE_CONFIG_DIR). Nothing to paste: the login is read where it is and never changed.',
+        'cc_dir_none': 'No Claude Code login in {folder}.',
+        'cc_dir_expired': 'The Claude Code login in {folder} has expired. Run Claude Code with that folder once: it renews its own login.',
+        'cc_dir_same_account': '{folder} is signed in as the same account as Claude Code’s main login, so it would show the same usage twice. Sign in there as the other account (/login), or click again to add it anyway.',
+        'acct_cc_dir_ok': 'login valid',
+        'acct_cc_dir_expired_chip': 'login expired',
+        'acct_cc_dir_reads': 'The widget reads the Claude Code login kept in {folder} and asks for the usage of the account signed in there. The login stays Claude Code’s own: it is never renewed or changed from here, so it can be read for some hours after Claude Code last ran with that folder.',
+        'menu_accounts_shown': 'Accounts to show',
+        'menu_cat_show': 'Accounts and bars',
+        'agy_account_name': 'Antigravity',
+        'agy_weekly': 'Weekly (7d)',
+        'agy_window': 'Limit ({window})',
+        'agy_scoped': '{model} ({window})',
+        'agy_other': 'Other limits',
+        'dlg_add_agy_detail': 'Show Google\u2019s quota of the account the Antigravity CLI is signed in as on this computer. Nothing to paste: the CLI itself is asked.',
+        'agy_state_absent': 'Not found on this computer. Run `agy` once and sign in.',
+        'agy_linking': 'Asking the Antigravity CLI for the quota of its account.',
+        'agy_already_added': 'This account is already in the list: "{name}".',
+        'acct_agy_here': 'in use here',
+        'acct_agy_reads': 'The widget asks the Antigravity CLI on this computer for this account\u2019s quota (`agy usage`). The login stays the CLI\u2019s own and is never changed from here.',
+        'acct_agy_elsewhere': 'The Antigravity CLI on this computer is signed in as {email}, not as this account.',
+        'acct_agy_elsewhere_chip': 'another account',
+        'acct_agy_none': 'No Antigravity CLI login on this computer. Run `agy` and sign in.',
+        'acct_agy_none_chip': 'not found',
+        'agy_no_login': 'Antigravity CLI login not found. Run `agy` once and sign in.',
+        'agy_login_unreadable': 'The Antigravity CLI login on this computer could not be read. Run `agy` and sign in again.',
+        'agy_other_account': 'The Antigravity CLI is now signed in as {email}. To read this account, sign in to `agy` with it again.',
+        'agy_no_cli': 'The Antigravity CLI was not found on this computer. Install it, then run `agy` once and sign in.',
+        'agy_cli_failed': 'The Antigravity CLI could not give the quota: {why}',
+        'agy_cli_timeout': 'The Antigravity CLI did not answer in time. It will be asked again at the next refresh.',
+        'agy_bad_answer': 'The Antigravity CLI answered in a form the widget does not know. Update the CLI (`agy update`) and the widget.',
+        'agy_no_limit': 'No other limit',
+        'others_switch_tip': 'Click to put this account on the main bars',
+        'agy_no_quota': 'The Antigravity CLI answered, but with no quota to show for this account.',
+        'selftest_api_agy': 'Antigravity quota received',
         # Kept for legacy references - consolidated into dlg_step_* above
     },
     'it': {
@@ -1064,6 +1120,8 @@ LANG = {
         'menu_cat_general': 'Generale',
         'menu_mode_normal': 'Modalit\u00e0 normale',
         'menu_mode_essential': 'Modalit\u00e0 essential',
+        'menu_layout_rings': 'Layout ad anelli',
+        'menu_layout_bars': 'Layout a barre',
         'menu_open_config': 'Apri config.json',
         'menu_open_claude': 'Vai a Claude Usage',
         'menu_accounts': 'Account\u2026',
@@ -1317,6 +1375,43 @@ LANG = {
         'reset_r_auth': 'La chiave di sessione \u00e8 stata rifiutata: aggiornala e riprova.',
         'reset_r_no_answer': 'Nessuna risposta da claude.ai. Controlla Impostazioni > Utilizzo su claude.ai prima di riprovare.',
         'reset_r_changed': 'Non \u00e8 stato usato niente: nel frattempo l\u2019account \u00e8 cambiato.',
+        'auth_agy': 'Login di Antigravity CLI',
+        'auth_cc_dir': 'Login di Claude Code in un’altra cartella',
+        'dlg_add_cc_dir_detail': 'Mostra il consumo dell’account con cui Claude Code è autenticato in {folder} (un secondo login, tenuto con CLAUDE_CONFIG_DIR). Niente da incollare: il login viene letto dov’è e non viene mai modificato.',
+        'cc_dir_none': 'Nessun login di Claude Code in {folder}.',
+        'cc_dir_expired': 'Il login di Claude Code in {folder} è scaduto. Avvia una volta Claude Code con quella cartella: rinnova da sé il proprio login.',
+        'cc_dir_same_account': '{folder} è autenticata con lo stesso account del login principale di Claude Code, quindi mostrerebbe due volte lo stesso consumo. Accedi lì con l’altro account (/login), oppure clicca di nuovo per aggiungerla comunque.',
+        'acct_cc_dir_ok': 'login valido',
+        'acct_cc_dir_expired_chip': 'login scaduto',
+        'acct_cc_dir_reads': 'Il widget legge il login di Claude Code tenuto in {folder} e chiede il consumo dell’account autenticato lì. Il login resta quello di Claude Code: da qui non viene mai rinnovato né modificato, quindi è leggibile per alcune ore dopo l’ultimo avvio di Claude Code con quella cartella.',
+        'menu_accounts_shown': 'Account da mostrare',
+        'menu_cat_show': 'Account e barre',
+        'agy_account_name': 'Antigravity',
+        'agy_weekly': 'Settimanale (7gg)',
+        'agy_window': 'Limite ({window})',
+        'agy_scoped': '{model} ({window})',
+        'agy_other': 'Altri limiti',
+        'dlg_add_agy_detail': 'Mostra la quota Google dell\u2019account con cui Antigravity CLI \u00e8 autenticato su questo computer. Niente da incollare: si chiede alla CLI stessa.',
+        'agy_state_absent': 'Non trovato su questo computer. Esegui `agy` una volta e accedi.',
+        'agy_linking': 'Chiedo ad Antigravity CLI la quota del suo account.',
+        'agy_already_added': 'Questo account \u00e8 gi\u00e0 nella lista: "{name}".',
+        'acct_agy_here': 'in uso qui',
+        'acct_agy_reads': 'Il widget chiede ad Antigravity CLI su questo computer la quota di questo account (`agy usage`). Il login resta quello della CLI e da qui non viene mai modificato.',
+        'acct_agy_elsewhere': 'Antigravity CLI su questo computer \u00e8 autenticato come {email}, non con questo account.',
+        'acct_agy_elsewhere_chip': 'altro account',
+        'acct_agy_none': 'Nessun login di Antigravity CLI su questo computer. Esegui `agy` e accedi.',
+        'acct_agy_none_chip': 'non trovato',
+        'agy_no_login': 'Login di Antigravity CLI non trovato. Esegui `agy` una volta e accedi.',
+        'agy_login_unreadable': 'Il login di Antigravity CLI su questo computer non si riesce a leggere. Esegui `agy` e accedi di nuovo.',
+        'agy_other_account': 'Antigravity CLI adesso \u00e8 autenticato come {email}. Per leggere questo account, accedi di nuovo ad `agy` con questo account.',
+        'agy_no_cli': 'Antigravity CLI non \u00e8 stato trovato su questo computer. Installalo, poi esegui `agy` una volta e accedi.',
+        'agy_cli_failed': 'Antigravity CLI non ha potuto dare la quota: {why}',
+        'agy_cli_timeout': 'Antigravity CLI non ha risposto in tempo. Verr\u00e0 interrogato di nuovo al prossimo aggiornamento.',
+        'agy_bad_answer': 'Antigravity CLI ha risposto in una forma che il widget non conosce. Aggiorna la CLI (`agy update`) e il widget.',
+        'agy_no_limit': 'Nessun altro limite',
+        'others_switch_tip': 'Clicca per mettere questo account sulle barre principali',
+        'agy_no_quota': 'Antigravity CLI ha risposto, ma senza una quota da mostrare per questo account.',
+        'selftest_api_agy': 'Quota di Antigravity ricevuta',
     },
     'ja': {
         'current_session': '\u73fe\u5728\u306e\u30bb\u30c3\u30b7\u30e7\u30f3',
@@ -1352,6 +1447,8 @@ LANG = {
         'menu_cat_general': '\u4e00\u822c',
         'menu_mode_normal': '\u901a\u5e38\u30e2\u30fc\u30c9',
         'menu_mode_essential': '\u30b7\u30f3\u30d7\u30eb\u30e2\u30fc\u30c9',
+        'menu_layout_rings': 'リング表示',
+        'menu_layout_bars': 'バー表示',
         'menu_open_config': 'config.json\u3092\u958b\u304f',
         'menu_open_claude': 'Claude Usage\u306b\u79fb\u52d5',
         'menu_accounts': '\u30a2\u30ab\u30a6\u30f3\u30c8\u2026',
@@ -1605,6 +1702,373 @@ LANG = {
         'reset_r_auth': '\u30bb\u30c3\u30b7\u30e7\u30f3\u30ad\u30fc\u304c\u62d2\u5426\u3055\u308c\u307e\u3057\u305f\u3002\u66f4\u65b0\u3057\u3066\u304b\u3089\u3082\u3046\u4e00\u5ea6\u304a\u8a66\u3057\u304f\u3060\u3055\u3044\u3002',
         'reset_r_no_answer': 'claude.ai \u304b\u3089\u5fdc\u7b54\u304c\u3042\u308a\u307e\u305b\u3093\u3002\u3082\u3046\u4e00\u5ea6\u8a66\u3059\u524d\u306b\u3001claude.ai \u306e\u8a2d\u5b9a > \u4f7f\u7528\u72b6\u6cc1\u3092\u78ba\u8a8d\u3057\u3066\u304f\u3060\u3055\u3044\u3002',
         'reset_r_changed': '\u4f7f\u7528\u3055\u308c\u3066\u3044\u307e\u305b\u3093: \u305d\u306e\u9593\u306b\u30a2\u30ab\u30a6\u30f3\u30c8\u304c\u5909\u308f\u308a\u307e\u3057\u305f\u3002',
+        'auth_agy': 'Antigravity CLI ログイン',
+        'auth_cc_dir': '別フォルダーの Claude Code ログイン',
+        'dlg_add_cc_dir_detail': '{folder} で Claude Code がサインインしているアカウントの使用量を表示します (CLAUDE_CONFIG_DIR で保持している 2 つ目のログイン)。貼り付けは不要で、ログインはその場で読み取るだけで変更しません。',
+        'cc_dir_none': '{folder} に Claude Code のログインがありません。',
+        'cc_dir_expired': '{folder} の Claude Code ログインは期限切れです。そのフォルダーで Claude Code を一度実行すると、自動的に更新されます。',
+        'cc_dir_same_account': '{folder} は Claude Code のメインのログインと同じアカウントでサインインしているため、同じ使用量が 2 回表示されます。そこで別のアカウントにサインインするか (/login)、もう一度クリックしてこのまま追加してください。',
+        'acct_cc_dir_ok': 'ログイン有効',
+        'acct_cc_dir_expired_chip': 'ログイン期限切れ',
+        'acct_cc_dir_reads': 'ウィジェットは {folder} にある Claude Code のログインを読み取り、そこでサインインしているアカウントの使用量を問い合わせます。ログインは Claude Code のもので、ここから更新や変更は行いません。そのため、そのフォルダーで Claude Code を最後に実行してから数時間のあいだ読み取れます。',
+        'menu_accounts_shown': '表示するアカウント',
+        'menu_cat_show': 'アカウントとバー',
+        'agy_account_name': 'Antigravity',
+        'agy_weekly': '週間 (7日)',
+        'agy_window': '制限 ({window})',
+        'agy_scoped': '{model} ({window})',
+        'agy_other': 'その他の制限',
+        'dlg_add_agy_detail': 'このPCで Antigravity CLI がサインインしているアカウントの Google 利用枠を表示します。貼り付けは不要で、CLI に直接問い合わせます。',
+        'agy_state_absent': 'このPCにはありません。`agy` を一度実行してサインインしてください。',
+        'agy_linking': 'Antigravity CLI にアカウントの利用枠を問い合わせています。',
+        'agy_already_added': 'このアカウントはすでにリストにあります: "{name}"。',
+        'acct_agy_here': 'このPCで使用中',
+        'acct_agy_reads': 'ウィジェットは、このPCの Antigravity CLI にこのアカウントの利用枠を問い合わせます (`agy usage`)。ログインは CLI のもので、ここから変更することはありません。',
+        'acct_agy_elsewhere': 'このPCの Antigravity CLI は、このアカウントではなく {email} でサインインしています。',
+        'acct_agy_elsewhere_chip': '別のアカウント',
+        'acct_agy_none': 'このPCに Antigravity CLI のログインがありません。`agy` を実行してサインインしてください。',
+        'acct_agy_none_chip': 'ありません',
+        'agy_no_login': 'Antigravity CLI のログインが見つかりません。`agy` を一度実行してサインインしてください。',
+        'agy_login_unreadable': 'このPCの Antigravity CLI ログインを読み取れませんでした。`agy` を実行してサインインし直してください。',
+        'agy_other_account': 'Antigravity CLI は現在 {email} でサインインしています。このアカウントを表示するには、このアカウントで `agy` にもう一度サインインしてください。',
+        'agy_no_cli': 'このPCに Antigravity CLI が見つかりません。インストールしてから `agy` を一度実行してサインインしてください。',
+        'agy_cli_failed': 'Antigravity CLI から利用枠を取得できませんでした: {why}',
+        'agy_cli_timeout': 'Antigravity CLI が時間内に応答しませんでした。次の更新時にもう一度問い合わせます。',
+        'agy_bad_answer': 'Antigravity CLI の応答がウィジェットの知らない形式です。CLI (`agy update`) とウィジェットを更新してください。',
+        'agy_no_limit': '他の制限なし',
+        'others_switch_tip': 'クリックすると、このアカウントをメインのバーに表示します',
+        'agy_no_quota': 'Antigravity CLI から応答がありましたが、このアカウントに表示できる利用枠がありません。',
+        'selftest_api_agy': 'Antigravity の利用枠を取得しました',
+    },
+    'pt-BR': {
+        'current_session': 'Sessão atual',
+        'all_models': 'Todos os modelos (7d)',
+        'model_scoped': 'Só {model} (7d)',
+        'not_available': 'não disponível',
+        'not_used': 'não usado',
+        'soon': 'em breve',
+        'reset_prefix': 'reset',
+        'tip_resize': 'Arraste para redimensionar\nClique duplo para trocar de modo',
+        'tip_expand': 'Clique para ver todas as barras',
+        'tip_collapse': 'Clique para voltar à faixa',
+        'days': ['seg', 'ter', 'qua', 'qui', 'sex', 'sáb', 'dom'],
+        'unit_d': 'd', 'unit_h': 'h', 'unit_min': 'min',
+        'setup_required': 'É preciso uma chave de sessão para conectar ao Claude.ai.',
+        'session_expired': 'Sessão expirada. Renove a chave de sessão para continuar acompanhando o uso.',
+        'error': 'erro',
+        'empty_response': 'Resposta vazia',
+        'plan_inactive': 'Esta conta não tem assinatura ativa, então o Claude não informa limites para ela.',
+        'no_org': 'Nenhuma organização encontrada',
+        'session_expired_short': 'Sessão expirada',
+        'action_setup_now': 'Configurar agora',
+        'action_renew_now': 'Renovar sessão',
+        'cc_use_login': 'Usar o login do Claude Code',
+        'cc_linking': 'Vinculando o login do Claude Code deste computador.',
+        'dlg_retry': 'Tentar de novo',
+        'dlg_use_key_instead': 'Usar uma chave de sessão',
+        'cc_no_creds': 'Login do Claude Code não encontrado. Execute `claude` uma vez e entre na conta.',
+        'cc_no_org': 'O login do Claude Code desta conta não diz a qual organização pertence. Vincule-o de novo em Contas.',
+        'plan_inactive_next': 'Renove a assinatura no claude.ai ou remova esta conta.',
+        'plan_inactive_add': 'Renove a assinatura no claude.ai e adicione a conta de novo.',
+        'no_plan_short': 'sem plano',
+        'cc_elsewhere_switch': 'O Claude Code agora está conectado como {email}. Para ler esta conta, traga o Claude Code de volta para ela (Contas › Trocar) ou adicione a chave de sessão dela.',
+        'cc_elsewhere_signin': 'O Claude Code agora está conectado como {email}. Para ler esta conta, entre de novo no Claude Code com ela ou adicione a chave de sessão dela.',
+        'cc_token_expired': 'O login do Claude Code expirou. Execute `claude` uma vez para renová-lo.',
+        'cc_rate_limited': 'O Claude pediu para ir mais devagar. Tente de novo em alguns minutos.',
+        'cc_rate_limited_until': 'O Claude pediu para ir mais devagar. Nova tentativa às {when}.',
+        'cc_account_name': 'Claude Code',
+        # Toast notifications
+        'toast_title': 'Claude Usage',
+        'toast_line_pct': 'Sessão: {pct}% atingido às {now}',
+        'toast_line_reset': 'Reset às {reset} (em {countdown})',
+        'toast_line_no_reset': 'Limite da sessão atingido',
+        # Menu
+        'menu_refresh': 'Atualizar',
+        'menu_cat_display': 'Exibição',
+        'menu_cat_data': 'Dados e alertas',
+        'menu_cat_general': 'Geral',
+        'menu_mode_normal': 'Modo normal',
+        'menu_mode_essential': 'Modo essencial',
+        'menu_layout_rings': 'Layout em anéis',
+        'menu_layout_bars': 'Layout em barras',
+        'menu_open_config': 'Abrir config.json',
+        'menu_open_claude': 'Ir para o uso no Claude',
+        'menu_accounts': 'Contas…',
+        'dlg_accounts_title': 'Contas',
+        'dlg_add_account': 'Adicionar conta',
+        'dlg_bar_color': 'Cor da barra',
+        'dlg_presets': 'Predefinições',
+        'dlg_account_name': 'Nome da conta',
+        'dlg_rename': 'Renomear',
+        'dlg_remove': 'Remover',
+        'dlg_remove_confirm': 'Remover esta conta? As outras contas continuam no widget.',
+        'dlg_update_key': 'Atualizar chave de sessão',
+        'dlg_no_accounts': 'Nenhuma conta ainda.',
+        'dlg_active': 'Ativa',
+        'dlg_save': 'Salvar',
+        'acct_source': 'fonte dos dados',
+        'acct_cc_here': 'em uso aqui',
+        'acct_cc_saved': 'salvo',
+        'acct_cc_dead': 'entre de novo',
+        'acct_cc_none': 'não salvo',
+        'acct_cc_reads': 'O widget lê esta conta por este login.',
+        'acct_cc_in_use': 'O Claude Code neste computador está conectado com esta conta.',
+        'acct_cc_elsewhere': 'O Claude Code está conectado com outra conta no momento.',
+        'acct_cc_unknown': 'Ainda não está claro com qual conta o Claude Code está conectado.',
+        'acct_cc_no_login': 'O Claude Code está sem login neste computador no momento: ao trocar, este passa a ser usado.',
+        'acct_cc_how': 'Para poder trocar para ela, entre uma vez no Claude Code com esta conta: o widget salva o login sozinho.',
+        'acct_cc_how_manual': 'Para poder trocar para ela, entre uma vez no Claude Code com esta conta, depois abra esta página de novo e clique em "Salvar este login".',
+        'acct_cc_dead_how': 'Entre no Claude Code com esta conta: o widget atualiza o login salvo sozinho.',
+        'acct_switch_here': 'Trocar para esta conta',
+        'acct_save_login': 'Salvar este login',
+        'acct_key_why': 'Permite ao widget ler esta conta enquanto o Claude Code está conectado com outra.',
+        'acct_advanced': 'Opções avançadas',
+        'acct_read_with': 'Ler os dados com',
+        'acct_saved_login': 'Login salvo válido até {when}',
+        'acct_saved_copy': 'salvo em {when}',
+        'acct_refresh_copy': 'Atualizar o login salvo',
+        'menu_open_repo': 'Abrir repositório no GitHub',
+        'menu_notifications_on': 'Notificações: LIGADAS',
+        'menu_notifications_off': 'Notificações: DESLIGADAS',
+        'menu_autostart_on': 'Iniciar com o Windows: LIGADO',
+        'menu_autostart_off': 'Iniciar com o Windows: DESLIGADO',
+        'menu_taskbar_on': 'Ícone na barra de tarefas: LIGADO',
+        'menu_taskbar_off': 'Ícone na barra de tarefas: DESLIGADO',
+        'menu_countdown': 'Contagem regressiva',
+        'countdown_full': 'Numérica',
+        'countdown_dot': 'Ponto',
+        'menu_essential_bars': 'Barras a exibir',
+        'menu_sync_on': 'Hora da sincronização na barra: LIGADA',
+        'menu_colors_fixed': 'Cores das barras: fixas',
+        'menu_colors_dynamic': 'Cores das barras: por uso',
+        'menu_sync_off': 'Hora da sincronização na barra: DESLIGADA',
+        'tip_countdown_dot': 'Um ponto pulsante avisa quando a próxima atualização está perto.',
+        'tip_countdown_full': 'Mostra o tempo exato que falta para o limite zerar.',
+        'tip_sync': 'Mostra ao lado de cada barra a hora da última atualização.',
+        'menu_theme': 'Tema',
+        'theme_dark': 'Escuro',
+        'theme_light': 'Claro',
+        'menu_restart': 'Reiniciar o widget',
+        'tip_restart': 'O tema faz parte de como a interface é construída, '
+                       'então ele aparece quando o widget inicia de novo.',
+        'menu_reset_label': 'Abaixo das barras',
+        'menu_reset_time_on': 'Horário do reset: LIGADO',
+        'menu_reset_time_off': 'Horário do reset: DESLIGADO',
+        'menu_reset_left_on': 'Tempo restante: LIGADO',
+        'menu_reset_left_off': 'Tempo restante: DESLIGADO',
+        'tip_reset_time': 'Mostra o horário em que cada limite zera.',
+        'tip_reset_left': 'Mostra quanto falta para cada limite zerar.\nDesligue os dois para a faixa mais estreita: passe o mouse sobre uma barra para ler.',
+        'dlg_add_how': 'Como você quer conectá-la?',
+        'dlg_add_cc_detail': 'Usa o login do Claude Code que já está neste computador. Nada para colar, e ele se renova sozinho.',
+        'dlg_add_key_detail': 'Cole uma chave de sessão tirada do navegador. Dura cerca de um mês.',
+        'info_plan': 'Plano',
+        'info_org': 'Organização',
+        'info_extra': 'Uso extra',
+        'info_on': 'ligado',
+        'info_off': 'desligado',
+        'info_session_reset': 'A sessão zera',
+        'info_week_reset': 'A semana zera',
+        'pref_auto': 'Automático',
+        'dlg_remove_account': 'Remover conta',
+        'dlg_last_credential_title': 'Última credencial',
+        'dlg_last_credential': 'Esta é a única forma de ler esta conta. Ao removê-la, a conta e os dados dela ficam, e você pode adicionar uma credencial de novo depois.',
+        'auth_claude_code': 'Login do Claude Code',
+        'auth_key': 'Chave de sessão',
+        'cc_here': 'Claude Code neste computador: {email}',
+        'cc_here_checking': 'Verificando o login do Claude Code...',
+        'cc_here_none': 'Nenhum login do Claude Code neste computador',
+        'cc_here_unknown': 'Claude Code neste computador: conta ainda não identificada',
+        'cc_here_unlisted': 'Claude Code neste computador: uma conta que não está nesta lista',
+        'cc_here_renews': '(ele renova o login no próximo comando)',
+        'cc_link_failed': 'A conta não foi adicionada.',
+        'cc_other_account': 'Esse login pertence a {email}',
+        'cc_state_absent': 'Não encontrado neste computador',
+        'cc_link': 'Vincular',
+        'cc_unlink': 'Desvincular',
+        'key_add': 'Adicionar chave',
+        'key_remove': 'Remover',
+        'key_state_present': 'Salva',
+        'key_state_absent': 'Não definida',
+        'sub_active': 'Ativa',
+        'sub_canceled': 'Cancelada',
+        'sub_past_due': 'Pagamento em atraso',
+        'dlg_avatar_title': 'Avatar da conta',
+        'avatar_kind_initials': 'Iniciais',
+        'avatar_kind_text': 'Texto',
+        'avatar_kind_icon': 'Ícone',
+        'avatar_text_hint': 'Até três caracteres.',
+        'avatar_bg': 'Fundo',
+        'avatar_fg': 'Símbolo',
+        'dlg_custom': 'Personalizada…',
+        'dlg_account_details': 'Conta',
+        'dlg_account_unknown': 'Identidade ainda não conhecida',
+        'dlg_account_no_method': 'Sem credencial',
+        'dlg_account_manage': 'Gerenciar',
+        'dlg_cc_here': 'Claude Code',
+        'dlg_account_exists_title': 'Conta já adicionada',
+        'dlg_update': 'Atualizar',
+        'dlg_login_other_account': 'O Claude Code está conectado com outra conta, não com esta. Entre no Claude Code com esta conta primeiro e tente de novo.',
+        'dlg_account_exists': 'Esta é a mesma conta que "{name}". Atualizá-la em vez de adicionar uma segunda?',
+        'tip_colors': 'Fixas: cada barra mantém a própria cor. Por uso: cada barra é colorida pelo consumo (azul, âmbar, vermelho).',
+        'menu_split': 'Divisão semanal',
+        'split_none': 'nenhuma',
+        'split_parts': '{n} partes',
+        'split_intro': 'Divide a barra semanal em partes iguais.',
+        'split_remove': 'Remover divisão',
+        'tip_split': 'Divide a barra semanal em partes iguais.',
+        'tip_notifications': 'Notificação do Windows quando o uso da sessão cruza um limiar.',
+        'tip_autostart': 'Abre o widget automaticamente quando você entra no Windows.',
+        'tip_taskbar': 'Mostra um botão na barra de tarefas com o progresso do uso.',
+        'menu_refresh_interval': 'Intervalo de atualização…',
+        'dlg_interval_title': 'Intervalo de atualização',
+        'dlg_interval_label': 'Intervalo em segundos (mínimo 10):',
+        'dlg_interval_invalid': 'Digite um número entre 10 e 3600',
+        'menu_quit': 'Sair',
+        'menu_language': 'Idioma',
+        'menu_check_updates': 'Verificar atualizações…',
+        # Update flow
+        'update_banner_available': 'Atualização disponível: v{version}',
+        'update_banner_update': 'Atualizar',
+        'update_banner_later': 'Depois',
+        'update_banner_skip': 'Pular',
+        'update_dlg_title': 'Atualização disponível',
+        'update_dlg_subtitle': 'A versão {version} está disponível. Você está usando a {current}.',
+        'update_dlg_changelog': 'Novidades',
+        'update_dlg_install': 'Instalar agora',
+        'update_dlg_cancel': 'Cancelar',
+        'update_dlg_no_changelog': 'Sem notas de versão.',
+        'update_dlg_downloading': 'Baixando {percent}%  ({done} / {total})',
+        'update_dlg_launching': 'Atualizando…',
+        'update_dlg_failed': 'A atualização falhou: {error}',
+        'update_dlg_open_page': 'Ver no GitHub',
+        'update_check_uptodate': 'Você já está na versão mais recente (v{version}).',
+        'update_check_failed': 'Não foi possível acessar o GitHub. Tente de novo mais tarde.',
+        'update_check_no_asset': 'Há uma versão nova, mas o instalador não está na release.',
+        # Dialog
+        'dlg_renew_title': 'Renovar sessão',
+        'dlg_setup_title': 'Boas-vindas',
+        'dlg_welcome_hint': 'Conecte o widget à sua conta do Claude.ai.',
+        'dlg_step_guide': 'Onde encontro minha chave de sessão?',
+        'dlg_step_paste': 'Cole sua chave de sessão abaixo',
+        'dlg_open_guide': 'Abrir o guia no navegador',
+        'dlg_paste_empty': 'Cole a chave de sessão no campo acima.',
+        'dlg_invalid_prefix': 'O valor deve começar com sk-ant-',
+        'dlg_verifying': 'Verificando…',
+        'dlg_error_prefix': 'Erro',
+        'dlg_renew_gone': 'Esta conta foi removida enquanto a janela estava aberta: a chave não foi salva.',
+        'dlg_connect': 'Conectar',
+        'dlg_cancel': 'Cancelar',
+        'key_invalid_or_expired': 'Chave de sessão inválida ou expirada',
+        'net_err_revocation': 'Sua rede está bloqueando a verificação de revogação do certificado. A causa mais comum é uma VPN, um firewall ou um pacote de segurança.',
+        'net_err_untrusted': 'Não foi possível confiar no certificado. A causa mais comum é um proxy ou antivírus inspecionando o tráfego HTTPS.',
+        'net_err_unreachable': 'Não foi possível acessar claude.ai. Verifique sua conexão com a internet.',
+        'net_err_timeout': 'A conexão com claude.ai expirou.',
+        'net_err_reset': 'A conexão com claude.ai foi interrompida. A causa mais comum é um software de segurança ou um proxy no caminho.',
+        'net_err_tls': 'A conexão segura com claude.ai falhou.',
+        'net_err_generic': 'A requisição a claude.ai falhou.',
+        'menu_selftest': 'Autoteste de conexão…',
+        'selftest_title': 'Autoteste de conexão',
+        'selftest_hint': 'Verifica como este PC chega ao claude.ai. Se alguma linha falhar, copie o relatório para um relato de bug.',
+        'selftest_running': 'Executando as verificações…',
+        'selftest_copy': 'Copiar relatório',
+        'selftest_copied': 'Relatório copiado para a área de transferência.',
+        'selftest_close': 'Fechar',
+        'selftest_rerun': 'Executar de novo',
+        'selftest_summary_ok': 'Tudo funciona: o widget consegue acessar o claude.ai.',
+        'selftest_summary_warn': 'A conexão funciona, mas algo neste PC pode interferir.',
+        'selftest_summary_fail': 'Uma verificação falhou. A primeira linha com falha é a que deve ser tratada.',
+        'selftest_summary_partial': 'A conexão funciona. Nenhuma conta está configurada, então o endpoint de uso não foi verificado.',
+        'selftest_dns_failed': 'Não foi possível resolver claude.ai. Ou este PC está offline, ou um DNS com filtro (Pi-hole, resolvedor da empresa, controle parental) está interceptando o nome.',
+        'selftest_step_curl': 'curl e backend TLS',
+        'selftest_step_dns': 'Resolução de nome (claude.ai)',
+        'selftest_step_tls': 'Handshake TLS',
+        'selftest_step_revoke': 'Handshake TLS sem verificação de revogação',
+        'selftest_step_proxy': 'Configuração de proxy',
+        'selftest_step_curlrc': 'Arquivo de configuração do curl',
+        'selftest_step_api': 'API de uso',
+        'selftest_curl_missing': 'curl não encontrado. Ele vem com o Windows 10 1803 e posteriores.',
+        'selftest_curl_backend': 'Este curl não usa o repositório de certificados do Windows, então pode rejeitar certificados em que o Windows confia.',
+        'selftest_tls_ok': 'Certificado aceito',
+        'selftest_revoke_not_needed': 'Desnecessário: a verificação do certificado já passou.',
+        'selftest_revoke_worked': 'Funciona sem a verificação de revogação, então o certificado é válido e a rede está bloqueando a consulta de revogação. O widget pula essa consulta sozinho.',
+        'selftest_revoke_inconsistent': 'O handshake deu certo na segunda tentativa, então a verificação de revogação não era o problema. Parece uma falha isolada.',
+        'selftest_proxy_none': 'Nenhum proxy configurado',
+        'selftest_proxy_found': 'Proxy configurado',
+        'selftest_curlrc_none': 'Nenhum encontrado',
+        'selftest_curlrc_found': 'Encontrado',
+        'selftest_api_no_account': 'Nenhuma conta configurada ainda',
+        'selftest_api_key_rejected': 'Chave de sessão rejeitada: renove-a na janela Contas.',
+        'selftest_api_bad_body': 'Resposta inesperada do claude.ai',
+        'selftest_api_ok': 'Dados de uso recebidos',
+        'dlg_pick_org_title': 'Escolher organização',
+        'dlg_pick_org_hint': 'Este login pertence a mais de uma organização do Claude, e cada uma é uma conta à parte. Escolha a que quer acompanhar; para acompanhar outra também, adicione a conta de novo e escolha-a.',
+        'dlg_pick_org_use': 'Usar esta organização',
+        'dlg_pick_org_added': 'já está na lista',
+        'reset_title': 'Resets de limite',
+        'reset_checking': 'Verificando se há resets…',
+        'reset_none': 'Nenhum disponível agora. A Anthropic concede resets de vez em quando, e eles aparecem aqui.',
+        'reset_grant_left': 'restam {left} de {total} · até {when}',
+        'reset_full_what': 'Um reset zera os limites de 5 horas e semanal de uma vez.',
+        'reset_use': 'Usar reset',
+        'reset_needs_limit': 'Pode ser usado quando você atingir um limite.',
+        'reset_unusable': 'Não pode ser usado agora.',
+        'reset_available': 'disponível',
+        'reset_session_ready': 'Há um reset do limite de 5 horas disponível ({n} por semana).',
+        'reset_session_next': 'O reset de 5 horas pode ser usado de novo a partir de {when}.',
+        'reset_session_use': 'Zerar o limite de 5 horas',
+        'reset_confirm_title': 'Usar o reset?',
+        'reset_confirm_full': 'O uso de 5 horas e o semanal de {name} voltam a zero agora. Não dá para desfazer, e a semana continua recomeçando no horário de sempre ({week}).',
+        'reset_confirm_session': 'O uso de 5 horas de {name} volta a zero agora. O limite semanal continua valendo.',
+        'reset_using': 'Usando o reset…',
+        'reset_done': 'Pronto: os limites foram zerados.',
+        'reset_failed_check': 'Não foi possível verificar os resets: {why}',
+        'reset_r_already_used': 'Esse reset já tinha sido usado: nada mudou.',
+        'reset_r_not_limited': 'Nada foi usado: este reset só funciona em um limite, e você não está em um.',
+        'reset_r_cooldown': 'Ainda não disponível: tente de novo mais tarde.',
+        'reset_r_ineligible': 'Esta conta não pode usar o reset.',
+        'reset_r_unavailable': 'O reset não está mais disponível: nada foi usado.',
+        'reset_r_rate_limited': 'Requisições demais: tente de novo em um minuto.',
+        'reset_r_auth': 'A chave de sessão foi recusada: atualize-a e tente de novo.',
+        'reset_r_no_answer': 'Sem resposta do claude.ai. Confira Configurações > Uso no claude.ai antes de tentar de novo.',
+        'reset_r_changed': 'Nada foi usado: a conta mudou nesse meio-tempo.',
+        # Antigravity CLI: conta lida pelo login que o `agy` guarda aqui.
+        'auth_agy': 'Login do Antigravity CLI',
+        'auth_cc_dir': 'Login do Claude Code em outra pasta',
+        'dlg_add_cc_dir_detail': 'Mostra o uso da conta em que o Claude Code está conectado em {folder} (um segundo login, mantido com CLAUDE_CONFIG_DIR). Nada para colar: o login é lido onde está e nunca é alterado.',
+        'cc_dir_none': 'Não há login do Claude Code em {folder}.',
+        'cc_dir_expired': 'O login do Claude Code em {folder} expirou. Execute o Claude Code com essa pasta uma vez: ele renova o próprio login.',
+        'cc_dir_same_account': '{folder} está conectada na mesma conta do login principal do Claude Code, então mostraria o mesmo uso duas vezes. Entre lá com a outra conta (/login), ou clique de novo para adicionar mesmo assim.',
+        'acct_cc_dir_ok': 'login válido',
+        'acct_cc_dir_expired_chip': 'login expirado',
+        'acct_cc_dir_reads': 'O widget lê o login do Claude Code guardado em {folder} e pergunta o uso da conta conectada ali. O login continua sendo o do Claude Code: nunca é renovado nem alterado por aqui, então pode ser lido por algumas horas depois da última vez que o Claude Code rodou com essa pasta.',
+        'menu_accounts_shown': 'Contas a exibir',
+        'menu_cat_show': 'Contas e barras',
+        'agy_account_name': 'Antigravity',
+        'agy_weekly': 'Semanal (7d)',
+        'agy_window': 'Limite ({window})',
+        'agy_scoped': '{model} ({window})',
+        'agy_other': 'Outros limites',
+        'dlg_add_agy_detail': 'Mostra a cota do Google da conta em que o Antigravity CLI está conectado neste computador. Nada para colar: a pergunta é feita ao próprio CLI.',
+        'agy_state_absent': 'Não encontrado neste computador. Execute `agy` uma vez e entre na conta.',
+        'agy_linking': 'Perguntando ao Antigravity CLI a cota da conta dele.',
+        'agy_already_added': 'Esta conta já está na lista: "{name}".',
+        'acct_agy_here': 'em uso aqui',
+        'acct_agy_reads': 'O widget pergunta ao Antigravity CLI deste computador a cota desta conta (`agy usage`). O login continua sendo o do CLI e nunca é alterado por aqui.',
+        'acct_agy_elsewhere': 'O Antigravity CLI neste computador está conectado como {email}, não com esta conta.',
+        'acct_agy_elsewhere_chip': 'outra conta',
+        'acct_agy_none': 'Nenhum login do Antigravity CLI neste computador. Execute `agy` e entre na conta.',
+        'acct_agy_none_chip': 'não encontrado',
+        'agy_no_login': 'Login do Antigravity CLI não encontrado. Execute `agy` uma vez e entre na conta.',
+        'agy_login_unreadable': 'Não foi possível ler o login do Antigravity CLI neste computador. Execute `agy` e entre de novo.',
+        'agy_other_account': 'O Antigravity CLI agora está conectado como {email}. Para ler esta conta, entre de novo no `agy` com ela.',
+        'agy_no_cli': 'O Antigravity CLI não foi encontrado neste computador. Instale-o, depois execute `agy` uma vez e entre na conta.',
+        'agy_cli_failed': 'O Antigravity CLI não conseguiu informar a cota: {why}',
+        'agy_cli_timeout': 'O Antigravity CLI não respondeu a tempo. Ele será consultado de novo na próxima atualização.',
+        'agy_bad_answer': 'O Antigravity CLI respondeu em um formato que o widget não conhece. Atualize o CLI (`agy update`) e o widget.',
+        'agy_no_limit': 'Sem outro limite',
+        'others_switch_tip': 'Clique para colocar esta conta nas barras principais',
+        'agy_no_quota': 'O Antigravity CLI respondeu, mas sem cota para mostrar nesta conta.',
+        'selftest_api_agy': 'Cota do Antigravity recebida',
     },
 }
 
@@ -2082,6 +2546,163 @@ CC_LANG = {
         'cc_ui_when_day': '{day} {time}',
         'cc_ui_day': '{m}/{d}',
     },
+    'pt-BR': {
+        # o que é
+        'cc_j_already_active': 'O Claude Code já está conectado como {name}.',
+        'cc_j_answered': 'O Claude respondeu.',
+        'cc_j_200_not_data': 'O Claude respondeu, mas com uma página em vez de dados.',
+        'cc_j_403_page': 'O Claude respondeu 403 com uma página em vez de dados: é o filtro na frente do site, e isso não diz nada sobre estas credenciais.',
+        'cc_j_refused_401': 'O Claude recusou estas credenciais (401).',
+        'cc_j_refused_403': 'O Claude recusou estas credenciais (403, da própria API).',
+        'cc_j_archive_failed': 'Não foi possível arquivar: {why}',
+        'cc_j_archived': '{name} foi arquivado.',
+        'cc_j_bad_name': '"{name}" não é um nome que uma pasta possa ter.',
+        'cc_j_not_checked_stale': 'Não verificado com o Claude agora, o que é normal para uma conta em que você não está conectado. O que a troca usa é a renovação deste login salvo, válida até {renewal}.',
+        'cc_j_checked_alive': 'Verificado: as credenciais funcionam e são de {email}.',
+        'cc_j_file_corrupt': 'Este arquivo não é um JSON válido: {path}',
+        'cc_j_file_missing': 'Este arquivo não existe: {path}',
+        'cc_j_file_unreadable': 'Não consigo ler {path}: {why}',
+        'cc_j_live_no_email': 'O e-mail ainda não está no cache de identidade.',
+        'cc_j_live_no_org': 'As credenciais em uso não trazem a organização, o que é normal logo depois de entrar.',
+        'cc_j_live_no_token': 'As credenciais em uso não trazem token de acesso.',
+        'cc_j_live_ok': 'As credenciais em uso estão legíveis e completas.',
+        'cc_j_live_unidentified': 'Não consigo saber com qual conta o Claude Code está conectado agora, então não mudei nada: uma troca poderia gravar um login mais antigo por cima do que acabou de ser feito.',
+        'cc_j_live_moving': 'O Claude Code estava regravando o login dele enquanto eu fazia a troca, então não mudei nada.',
+        'cc_r_identify_live': 'Tente de novo em alguns minutos. Se o Claude Code está parado há horas, execute um comando nele antes, para que ele renove o login.',
+        'cc_j_name_taken': 'Já existe um login salvo chamado "{name}".',
+        'cc_j_no_access': 'Sem token de acesso.',
+        'cc_j_no_answer': 'Sem resposta do Claude.',
+        'cc_j_no_block': 'Este login salvo não contém credenciais.',
+        'cc_j_no_org': 'Sem organização: este login salvo está no formato antigo.',
+        'cc_j_no_refresh': 'Sem token de renovação, então ele não consegue se renovar.',
+        'cc_j_no_refresh_expiry_access_alive': 'A data da renovação não está registrada, mas o token de acesso vale até {when}.',
+        'cc_j_no_refresh_expiry_access_dead': 'A data da renovação não está registrada e o token de acesso expirou em {when}. O token de renovação existe e talvez ainda funcione.',
+        'cc_j_no_such_profile': 'Não existe login salvo chamado "{name}". Salvos: {known}.',
+        'cc_j_other_account': 'Essas credenciais funcionam, mas pertencem a {email}.',
+        'cc_j_outgoing_not_saved': 'Não consegui salvar a conta da qual você está saindo: {why}',
+        'cc_j_profile_outdated': 'Este login salvo está atrasado: em {when} a conta já tinha outro token de renovação.',
+        'cc_j_rate_limited': 'O Claude pediu para ir mais devagar.',
+        'cc_j_refresh_expired': 'A renovação expirou em {when}.',
+        'cc_j_refresh_soon': 'A renovação expira em {when}, em menos de três dias.',
+        'cc_j_rename_failed': 'Não consegui renomear: {why}',
+        'cc_j_renamed': '"{old}" agora se chama "{new}".',
+        'cc_j_renamed_not_inside': 'A pasta foi renomeada, mas o nome dentro do arquivo ainda é o antigo.',
+        'cc_j_server_error': 'O Claude está com um problema próprio (HTTP {code}).',
+        'cc_j_snapshot_behind': 'Esta é a conta em uso e ela funciona. O login salvo dela, de {saved}, está atrasado.',
+        'cc_j_switched': 'O Claude Code agora está conectado como {name}.',
+        'cc_j_unexpected_code': 'Resposta inesperada do Claude (HTTP {code}).',
+        'cc_j_unrecognised': 'Nenhum login salvo corresponde ao deste computador. Tentei: {tried}.',
+        'cc_j_usable': 'Utilizável.',
+        'cc_j_write_unverified': 'Não consegui conferir o que foi gravado. O arquivo anterior está em {backups}.',
+        # o que fazer
+        'cc_r_applies_at_once': 'Vale na hora e em todas as conversas já abertas. Nada para fechar ou reabrir.',
+        'cc_r_archive_is_reversible': 'Nada foi destruído: está em {where}, e mover a pasta de volta a recoloca na lista.',
+        'cc_r_check_connection': 'Verifique a conexão.',
+        'cc_r_check_permissions': 'Verifique quem tem permissão para ler esse arquivo.',
+        'cc_r_close_what_uses_it': 'Feche o que estiver usando essa pasta.',
+        'cc_r_email_is_a_label': 'O e-mail é só um rótulo: uma conta é reconhecida pela organização.',
+        'cc_r_from_backup': 'Recupere-o da pasta de backups.',
+        'cc_r_nothing_to_do': 'Nada a fazer.',
+        'cc_r_pick_another_name': 'Escolha outro nome.',
+        'cc_r_pick_existing': 'Escolha um dos logins salvos.',
+        'cc_r_resave_while_active': 'Salve este login de novo enquanto essa conta for a que está conectada.',
+        'cc_r_restore_from_backup': 'Recoloque o arquivo anterior a partir da pasta de backups.',
+        'cc_r_save_current': 'Salve o login da conta conectada agora, para que ela tenha o seu.',
+        'cc_r_save_now': 'Salve agora: isso coloca o login salvo em dia.',
+        'cc_r_save_repairs_org': 'Salvar o login de novo recoloca a organização no lugar.',
+        'cc_r_sign_in': 'Execute `claude` uma vez e entre na conta.',
+        'cc_r_sign_in_then_save': 'Entre com essa conta e salve o login dela de novo.',
+        'cc_r_switch_and_save': 'Troque para essa conta e salve-a de novo.',
+        'cc_r_try_again': 'Tente de novo.',
+        'cc_r_try_again_soon': 'Tente de novo daqui a pouco.',
+        'cc_r_try_later': 'Tente de novo mais tarde: isto não tem a ver com as suas credenciais.',
+        'cc_r_wait_a_few_minutes': 'Espere alguns minutos antes de perguntar de novo.',
+        # quanta certeza há de que este perfil é a conta em uso
+        'cc_why_same_refresh': 'mesmo token de renovação das credenciais em uso',
+        'cc_why_same_org_live': 'mesma organização das credenciais em uso',
+        'cc_why_same_org_cache': 'mesma organização do cache de identidade',
+        # o que foi tentado, quando nada funcionou
+        'cc_try_refresh_print': 'a impressão digital do token de renovação',
+        'cc_try_no_refresh_print': 'a impressão digital do token de renovação, que está faltando',
+        'cc_try_org_live': 'a organização nas credenciais em uso',
+        'cc_try_no_org_live': 'a organização nas credenciais em uso, que está faltando',
+        'cc_try_org_cache': 'a organização no cache de identidade',
+        'cc_try_no_org_cache': 'a organização no cache de identidade, que está faltando',
+        'cc_try_live_unreadable': 'as credenciais em uso, que não puderam ser lidas',
+        'cc_try_org_server': 'a organização que o servidor informou para este login',
+        # recusas
+        'cc_e_bad_name': 'Letras, dígitos, espaço, ponto, hífen e sublinhado, até 41 caracteres.',
+        'cc_e_no_live_token': 'As credenciais em uso não trazem token de acesso.',
+        'cc_e_save_other_account': 'Não salvo: a conta conectada agora não é a dona deste login salvo, e salvar gravaria outra conta por cima dele.',
+        'cc_e_save_unproven': 'Não salvo: não consegui confirmar qual conta está conectada agora, e um palpite errado gravaria outra conta por cima deste login salvo. Tente de novo em alguns minutos; se o Claude Code está parado há horas, execute um comando nele antes.',
+        'cc_e_save_older': 'Não salvo: o login em uso é um estado anterior deste login salvo, e salvar o colocaria por cima do mais recente.',
+        # a janela
+        'cc_ui_switch': 'Trocar',
+        'cc_ui_close': 'Fechar',
+        'cc_ui_snapshot_saved': 'Login salvo em {when}. Agora ele está em dia com o que está em uso.',
+        'cc_ui_switch_to': 'Trocar para {name}',
+        'cc_j_no_subscription': 'A assinatura de {email} não está mais ativa, então o Claude não vai renovar este login. Trocar para ele deixaria o Claude Code pedindo para você entrar no próximo comando.',
+        'cc_r_renew_or_pick_other': 'Renove a assinatura ou troque para outra conta.',
+        'cc_ui_checking': 'Verificando as credenciais…',
+        'cc_ui_saving_out': 'Salvando a conta da qual você está saindo…',
+        'cc_ui_switching': 'Trocando…',
+        'cc_ui_proceed': 'Trocar mesmo assim',
+        'cc_ui_now_widget': 'O widget agora mostra: {name}',
+        'cc_ui_verdict_good': 'Utilizável',
+        'cc_ui_verdict_bad': 'Não utilizável',
+        'cc_ui_verdict_unknown': 'Não dá para saber',
+        'cc_cli_uses': 'Para esta conta o widget usa o login salvo "{name}".',
+        'cc_cli_saved_into': 'Esta conta já tem um login salvo, "{name}": foi salvo nele.',
+        'cc_cli_force': 'Para trocar mesmo assim: claude-account.ps1 switch "{name}" -Force',
+        'cc_cli_incoherent': 'O arquivo de credenciais cita a organização de uma conta, mas os tokens pertencem a outra.',
+        'cc_cli_synced': 'O login salvo "{name}" agora está em dia com o que está em uso.',
+        'cc_cli_usage': 'Uso: --cc list | save NOME | switch NOME [--force] | verify NOME | resolve NOME | sync | doctor, com --quiet para uma linha e --out ARQUIVO para a saída.',
+        'cc_cli_failed': 'O comando falhou; o motivo está em widget.log.',
+        'cc_cli_in_step': 'O login salvo "{name}" já está em dia com o que está em uso.',
+        'cc_cli_unlisted': 'A conta em uso ainda não tem login salvo: salve-o uma vez, escolhendo o nome.',
+        'cc_cli_not_synced': 'O login salvo "{name}" foi deixado como está: o login em uso é um pelo qual ele já tinha passado.',
+        'cc_cli_not_written': 'Não foi possível colocar em dia o login salvo "{name}". Execute o mesmo comando de novo.',
+        'cc_cli_sync_unverified': 'O login salvo "{name}" foi gravado, mas, ao ser lido de volta, não é o que está em uso. Execute o mesmo comando de novo.',
+        # a renovação e a verificação de um login salvo
+        'cc_j_renewed': 'O login salvo foi renovado: funciona, e vale até {until}.',
+        'cc_j_renewed_no_date': 'O login salvo foi renovado: funciona.',
+        'cc_j_renew_unidentified': 'Não consigo saber com qual conta o Claude Code está conectado agora, então não renovei o login salvo de {name}: ele pode ser uma cópia anterior do login em uso.',
+        'cc_j_renew_refused': 'O servidor não aceita mais o login salvo de {name}: trocar para ele desconectaria o Claude Code.',
+        'cc_j_renew_refused_before': 'O servidor recusou este login salvo em {when}.',
+        'cc_j_renew_in_use': 'Este é o login que o Claude Code está usando: ele não é renovado por aqui.',
+        'cc_j_renew_account_in_use': 'O Claude Code está conectado com esta conta: o login salvo dela não é renovado por aqui, porque o token pode ser um que o Claude Code já substituiu.',
+        'cc_j_renew_moved': 'O login salvo de {name} mudou enquanto eu o renovava, então não mudei nada.',
+        'cc_j_renew_busy': 'Outra troca ou verificação de login salvo já estava em andamento neste computador, então não mudei nada.',
+        'cc_j_renew_live_refused': 'O servidor recusa o login que o Claude Code está usando agora, então não consigo saber de quem ele é, e não renovei o login salvo de {name}.',
+        'cc_j_renew_same_signin': 'O login salvo de {name} guarda um token anterior do login que o Claude Code usa agora: ele desconectaria o Claude Code, então não é usado.',
+        'cc_j_renew_signin_unknown': 'O login salvo de {name} não tem data de entrada e o servidor nunca confirmou a conta dele: pode ser um token anterior do login que o Claude Code usa, então não é usado.',
+        'cc_j_renew_live_undated': 'O login que o Claude Code usa não tem data de entrada, e o servidor nunca confirmou a conta do login salvo de {name}: não consigo saber se é um token anterior daquele login, então não é usado.',
+        'cc_j_renew_installing': 'Uma atualização do widget está sendo instalada, então não mudei nada: tente de novo quando ela terminar.',
+        'cc_j_label_contradicted': 'Este login salvo guarda os mesmos tokens do login salvo {other}, cuja conta o servidor confirmou: o rótulo dele está errado, então não é usado.',
+        'cc_j_renew_not_kept': 'O servidor renovou o login salvo de {name}, mas não consegui garantir que os tokens novos foram salvos, e os antigos não funcionam mais.',
+        'cc_j_renew_other': 'O servidor recusou a requisição ({error}, HTTP {code}), não o login.',
+        'cc_j_in_use_renews': 'Em uso pelo Claude Code, que o renova no próximo comando: não há com o que verificá-lo agora.',
+        'cc_j_in_use_refused': 'O servidor recusou o login que o Claude Code está usando.',
+        'cc_j_verified_in_use': 'Em uso pelo Claude Code, e funciona.',
+        'cc_r_login_again': 'Entre nessa conta com /login no Claude Code: o widget salva o login novo sozinho.',
+        'cc_ui_verify': 'Verificar',
+        'cc_ui_verify_tip': 'Renova o login salvo agora, para ter certeza de que o servidor ainda o aceita. O login que o Claude Code está usando é verificado sem ser renovado.',
+        'cc_ui_verifying': 'Verificando…',
+        'cc_ui_renewing': 'Renovando o login salvo, para ter certeza de que funciona…',
+        'cc_ui_unverified_risk': 'Trocar sem a verificação grava o login como foi salvo: se o servidor não o aceitar mais, o Claude Code vai pedir para você entrar.',
+        'cc_ui_st_in_use': 'Em uso pelo Claude Code neste computador',
+        'cc_ui_st_in_use_ok': 'Em uso pelo Claude Code neste computador · verificado {when}',
+        'cc_ui_st_saved': 'Login salvo · vale até {until}',
+        'cc_ui_st_saved_no_date': 'Login salvo',
+        'cc_ui_st_verified': 'Verificado {when} · vale até {until}',
+        'cc_ui_st_verified_no_date': 'Verificado {when}',
+        'cc_ui_st_refused': 'Recusado pelo servidor {when}: entre de novo com /login',
+        'cc_ui_st_bad': 'Não utilizável: {why}',
+        'cc_ui_st_unverified': 'Não verificado {when}: {why}',
+        'cc_ui_when_today': 'às {time}',
+        'cc_ui_when_day': 'em {day} às {time}',
+        'cc_ui_day': '{d}/{m}',
+    },
 }
 
 for _code, _msgs in CC_LANG.items():
@@ -2509,6 +3130,28 @@ def elide(text, font, limit):
     return text[:lo] + dots if lo else dots
 
 
+def account_provider(acc):
+    """Which service an account belongs to. Claude unless it says otherwise:
+    every account made before there was a second service says nothing."""
+    return (PROVIDER_AGY if (acc or {}).get('provider') == PROVIDER_AGY
+            else PROVIDER_CLAUDE)
+
+
+def find_agy_account(cfg, email, skip_id=None):
+    """The Antigravity account already tracking this Google address, if any.
+
+    The address is the identity here: the quota is counted against the Google
+    account, and there is no organization to tell two of them apart by.
+    """
+    if not email:
+        return None
+    for a in cfg.get('accounts', []):
+        if (account_provider(a) == PROVIDER_AGY and a.get('id') != skip_id
+                and (a.get('email') or '').lower() == email.lower()):
+            return a
+    return None
+
+
 def account_methods(acc):
     """Which ways in this account has, best first.
 
@@ -2516,6 +3159,16 @@ def account_methods(acc):
     long as the CLI is used, while a session key has to be pasted again by hand
     every few weeks. An explicit preference moves its own method to the front.
     """
+    if account_provider(acc) == PROVIDER_AGY:
+        # One way in, and it is not one of Claude's: the login the Antigravity
+        # CLI keeps on this computer. A session key or a Claude Code login
+        # left on such an account by hand reads nothing of it.
+        return (AUTH_AGY,) if acc.get('agy_linked') else ()
+    if acc.get('cc_dir'):
+        # One way in here too: the login Claude Code keeps in that folder.
+        # The account is the folder, not an organization: a session key or
+        # the main login left on it would read somebody else's numbers.
+        return (AUTH_CC_DIR,)
     out = []
     if acc.get('cc_linked'):
         out.append(AUTH_CC)
@@ -2542,8 +3195,12 @@ def find_account_by_identity(cfg, org_id, email, skip_id=None):
     if not email:
         return None
     for a in cfg.get('accounts', []):
+        # Among Claude accounts only: the same address can hold a Google
+        # account too, and an Antigravity account found here would be given a
+        # session key and an organization that are not its own.
         if a.get('email') and a['email'].lower() == email.lower() \
-                and a.get('id') != skip_id:
+                and a.get('id') != skip_id \
+                and account_provider(a) == PROVIDER_CLAUDE:
             return a
     return None
 
@@ -2558,7 +3215,10 @@ def find_account_by_org(cfg, org_id, skip_id=None):
     if not org_id:
         return None
     for a in cfg.get('accounts', []):
-        if a.get('org_id') == org_id and a.get('id') != skip_id:
+        # Not an account that is a folder (cc_dir): two seats of one team
+        # share the organization, each with limits of its own, and the
+        # folder is what tells that account apart.
+        if a.get('org_id') == org_id and a.get('id') != skip_id and not a.get('cc_dir'):
             return a
     return None
 
@@ -2965,6 +3625,90 @@ def _dot_image(diameter, color):
         im = im.resize((diameter, diameter), Image.LANCZOS)
         img = ImageTk.PhotoImage(im)
         _DOT_IMG_CACHE[key] = img
+    return img
+
+
+_RING_IMG_CACHE = {}
+RING_ICON_INK = {'claude': '#DA7756', 'gemini': '#8AB4F8'}
+
+
+def _ring_image(size, width, pct, color, track, bg, kind, ink):
+    """One limit of the ring layout as a PhotoImage: a ring `width` thick,
+    filled clockwise from the top for `pct` percent, around the icon of whose
+    limit it is ('claude', 'gemini', 'third' for the models another service
+    resells, anything else for a limit of no known family).
+
+    Drawn at 4x and scaled down, as the dots are: Tk's own arcs are not
+    anti-aliased, and at this size a jagged circle is all there is to see.
+    On the window's colour rather than on transparency, which Tk composes
+    with a hard edge. The icons are drawn here, shapes of the widget's own,
+    not anybody's logo files. Cached by everything it is made of.
+    """
+    whole = None if pct is None else max(0, min(100, int(round(pct))))
+    key = (size, width, whole, color, track, bg, kind, ink)
+    img = _RING_IMG_CACHE.get(key)
+    if img is not None:
+        return img
+    ss = 4
+    side, thick = size * ss, width * ss
+    im = Image.new('RGB', (side, side), bg)
+    d = ImageDraw.Draw(im)
+    box = (0, 0, side - 1, side - 1)
+    d.arc(box, 0, 360, fill=track, width=thick)
+    c = (side - 1) / 2.0
+    if whole:
+        mid = c - thick / 2.0
+
+        def cap(angle):
+            x = c + mid * math.cos(math.radians(angle))
+            y = c + mid * math.sin(math.radians(angle))
+            d.ellipse((x - thick / 2.0, y - thick / 2.0, x + thick / 2.0, y + thick / 2.0),
+                      fill=color)
+
+        end = -90 + 3.6 * whole
+        if whole >= 100:
+            d.arc(box, 0, 360, fill=color, width=thick)
+        else:
+            d.arc(box, -90, end, fill=color, width=thick)
+            cap(-90)
+            cap(end)
+    # The icon: about two fifths of the ring across.
+    r = side * 0.2
+    pen = max(ss, int(round(side / 26.0)))
+    tint = RING_ICON_INK.get(kind, ink)
+
+    def stroke(x0, y0, x1, y1):
+        d.line((x0, y0, x1, y1), fill=tint, width=pen)
+        for x, y in ((x0, y0), (x1, y1)):
+            d.ellipse((x - pen / 2.0, y - pen / 2.0, x + pen / 2.0, y + pen / 2.0), fill=tint)
+
+    if kind == 'claude':
+        for k in range(8):
+            a = math.radians(45 * k)
+            stroke(c + 0.38 * r * math.cos(a), c + 0.38 * r * math.sin(a),
+                   c + r * math.cos(a), c + r * math.sin(a))
+    elif kind == 'gemini':
+        # A four-pointed spark: four curves from point to point, each pulled
+        # towards the centre.
+        tips = [(0, -1), (1, 0), (0, 1), (-1, 0)]
+        pts = []
+        for k in range(4):
+            (ax, ay), (bx, by) = tips[k], tips[(k + 1) % 4]
+            mx, my = (ax + bx) * 0.09, (ay + by) * 0.09
+            for step in range(12):
+                u = step / 12.0
+                pts.append((c + r * 1.08 * ((1 - u) ** 2 * ax + 2 * u * (1 - u) * mx + u * u * bx),
+                            c + r * 1.08 * ((1 - u) ** 2 * ay + 2 * u * (1 - u) * my + u * u * by)))
+        d.polygon(pts, fill=tint)
+    elif kind == 'third':
+        for dx in (-0.36 * r, 0.36 * r):
+            d.ellipse((c + dx - 0.6 * r, c - 0.6 * r, c + dx + 0.6 * r, c + 0.6 * r),
+                      outline=tint, width=pen)
+    else:
+        d.ellipse((c - 0.62 * r, c - 0.62 * r, c + 0.62 * r, c + 0.62 * r),
+                  outline=tint, width=pen)
+    img = ImageTk.PhotoImage(im.resize((size, size), Image.LANCZOS))
+    _RING_IMG_CACHE[key] = img
     return img
 
 
@@ -4610,6 +5354,212 @@ def saved_login_token(org):
 _SAVED_TOKEN_ORG = {}
 
 
+# ═══════════════════════════════════════════════════════
+# Antigravity CLI
+# ═══════════════════════════════════════════════════════
+#
+# The second service the widget reads. agy_accounts does the reading - it
+# asks the CLI itself, with `agy usage --json` - and knows no language; what
+# is here is the way that command is run, the sentence for each of its
+# failures, and the answer put in the shape every bar already understands.
+
+class AgyProblem(RuntimeError):
+    """An Antigravity account could not be read, said in the user's language.
+
+    Not a PermissionError: that one means "renew the session key", and an
+    Antigravity account has none to renew.
+    """
+
+
+# What the last answer was made of, so that the log says it once and again
+# only when it changes.
+_agy_logged = {'structure': None}
+
+
+def agy_run(argv, timeout):
+    """Run the Antigravity CLI for agy_accounts: (exit code or None, stdout,
+    stderr).
+
+    With no window, and with nothing on its standard input: a CLI that
+    decides to ask a question reads an end of file instead of leaving the
+    widget waiting on an answer nobody can give. Past the time limit it is
+    stopped. What it wrote on stderr comes back redacted and cut to a line,
+    since it ends up in a message and in the log.
+    """
+    if agy_accounts.on_bench():
+        wlog('AGY    not run: this login belongs to a bench')
+        return None, '', 'bench'
+    try:
+        r = subprocess.run(argv, stdin=subprocess.DEVNULL, capture_output=True,
+                           timeout=timeout, creationflags=subprocess.CREATE_NO_WINDOW)
+    except subprocess.TimeoutExpired:
+        wlog(f'AGY    no answer within {timeout} s')
+        return None, '', 'timeout'
+    except OSError as e:
+        wlog(f'AGY    could not be run: {_redact(str(e))}')
+        return None, '', _redact(str(e))
+    return (r.returncode, r.stdout.decode('utf-8', 'replace'),
+            _redact(_first_line(r.stderr.decode('utf-8', 'replace'))))
+
+
+def agy_say(error):
+    """A failure of agy_accounts as a sentence. The key is the module's and
+    the words are the table's; a missing value never loses the sentence."""
+    text = t(error.key)
+    try:
+        return text.format(**{k: ('?' if v in (None, '') else v)
+                              for k, v in (error.data or {}).items()})
+    except (KeyError, IndexError, ValueError):
+        return text
+
+
+def fetch_usage_antigravity(acc, fresh=False):
+    """Usage of an Antigravity account, in the shape of the claude.ai answer:
+    five_hour, seven_day and limits, so _on_data reads it like any other.
+
+    'provider' marks it and 'slots' says what each of the first two bars
+    really holds (an account whose only limit is weekly has its week on the
+    first). The address the account holds is the one the numbers must belong
+    to: the CLI's login follows whoever signed in last, and another
+    account's quota is refused rather than shown under this name.
+    """
+    try:
+        got = agy_accounts.usage(agy_run, expect_email=(acc or {}).get('email') or None,
+                                 fresh=fresh, scratch=DATA_DIR)
+    except agy_accounts.AgyError as e:
+        raise AgyProblem(agy_say(e))
+    data = agy_accounts.bars(got['buckets'])
+    data['provider'] = PROVIDER_AGY
+    data['agy'] = {'email': got.get('email') or ''}
+    structure = tuple((b.get('id'), b.get('name'), b.get('window'), b.get('hours'),
+                       b.get('disabled')) for b in got['buckets'])
+    if structure != _agy_logged['structure']:
+        _agy_logged['structure'] = structure
+        wlog(f'AGY    {agy_accounts.shape(got)}')
+    return data
+
+
+class CCDirProblem(RuntimeError):
+    """The Claude Code login kept in another folder cannot be read: there is
+    none, or it has expired. Named, as AgyProblem is: such an account has no
+    session key, and "session expired, renew your key" would lead nowhere."""
+
+
+def cc_dir_show(folder):
+    """A folder the way the user wrote it: ~/.claude-work under the home."""
+    try:
+        rel = os.path.relpath(folder, cc_accounts.HOME)
+    except ValueError:
+        return folder
+    if rel.startswith('..') or os.path.isabs(rel):
+        return folder
+    return '~/' + rel.replace(os.sep, '/')
+
+
+def cc_dir_login(folder):
+    """What the Claude Code login kept in `folder` says of itself, or None
+    when there is none. Read and nothing else: the file is Claude Code's."""
+    try:
+        with open(os.path.join(folder, '.credentials.json'), encoding='utf-8') as f:
+            whole = json.load(f)
+        oauth = whole.get('claudeAiOauth') or {}
+        token = oauth.get('accessToken')
+    except (OSError, ValueError, AttributeError):
+        return None
+    if not token:
+        return None
+    try:
+        expires = int(oauth.get('expiresAt')) / 1000
+    except (TypeError, ValueError):
+        expires = None
+    return {'token': token, 'expires': expires,
+            'org': oauth.get('organizationUuid') or whole.get('organizationUuid') or '',
+            'account': oauth.get('accountUuid') or ''}
+
+
+def cc_dir_candidates(cfg, home=None):
+    """The folders beside Claude Code's own that hold a login of their own
+    and are not an account yet: ~/.claude-something, which is where a second
+    login set up with CLAUDE_CONFIG_DIR usually lives. Not the widget's store
+    of saved logins, and nothing at all on a test bench with no home given."""
+    if home is None:
+        home = os.environ.get('CLAUDE_WIDGET_CC_HOME') or (
+            None if cc_accounts.on_bench() else cc_accounts.HOME)
+    if not home:
+        return []
+    same = lambda path: os.path.normcase(os.path.abspath(path))  # noqa: E731
+    skip = {same(a['cc_dir']) for a in cfg.get('accounts', []) if a.get('cc_dir')}
+    skip |= {same(cc_accounts.store()), same(os.path.dirname(cc_accounts.cred_file()))}
+    try:
+        names = sorted(os.listdir(home))
+    except OSError:
+        return []
+    found = []
+    for name in names:
+        path = os.path.join(home, name)
+        if (name.lower().startswith('.claude-') and same(path) not in skip
+                and os.path.isdir(path) and cc_dir_login(path)):
+            found.append(path)
+    return found
+
+
+# folder -> what was read of it last: {'print', 'at', 'data'} and 'pause'
+_CC_DIR_SEEN = {}
+
+
+def fetch_usage_cc_dir(acc):
+    """Usage of the account Claude Code is signed in as in the account's
+    folder, with that login's own short token.
+
+    🔴 Read, never renewed. A renewal rotates the login, and the Claude Code
+    that runs with that folder would be left holding a token the server no
+    longer knows: signed out by a widget. So an expired login is said, with
+    what renews it (running Claude Code there), and nothing is sent.
+
+    The account is the folder: whoever is signed in there is who it shows.
+    Asked at most once every CC_MIN_GAP_S, and left alone for a while after
+    a refusal for asking too often, as the main login is.
+    """
+    folder = acc.get('cc_dir') or ''
+    shown = cc_dir_show(folder)
+    login = cc_dir_login(folder)
+    if login is None:
+        raise CCDirProblem(t('cc_dir_none').format(folder=shown))
+    if login['expires'] is not None and login['expires'] <= time.time():
+        raise CCDirProblem(t('cc_dir_expired').format(folder=shown))
+    key = os.path.normcase(os.path.abspath(folder))
+    seen = _CC_DIR_SEEN.get(key) or {}
+
+    def paused():
+        return RateLimited(t('cc_rate_limited_until').format(
+            when=datetime.fromtimestamp(_CC_DIR_SEEN[key]['pause']).strftime('%H:%M')))
+
+    if time.time() < seen.get('pause', 0.0):
+        raise paused()
+    mark = cc_accounts.fingerprint(login['token'])
+    data = seen.get('data')
+    if not (data is not None and seen.get('print') == mark
+            and time.time() - seen.get('at', 0.0) < CC_MIN_GAP_S
+            and not _windows_passed(data)):
+        # The main login's own reuse is put back as it was: it holds one
+        # answer, and this read is not the one it is there to spare.
+        kept = dict(_CC_USAGE_CACHE)
+        try:
+            data = fetch_usage_claude_code(expect_org=login['org'] or None,
+                                           token=login['token'])
+        except CCLoginExpired:
+            raise CCDirProblem(t('cc_dir_expired').format(folder=shown))
+        except RateLimited:
+            _CC_DIR_SEEN[key] = dict(seen, pause=time.time() + CC_RATE_LIMIT_PAUSE_S)
+            raise paused()
+        finally:
+            _CC_USAGE_CACHE.update(kept)
+        _CC_DIR_SEEN[key] = {'print': mark, 'at': time.time(), 'data': data}
+    if no_active_plan(data):
+        raise NoActivePlan(t('plan_inactive'))
+    return data
+
+
 def _fetch_usage_key(src):
     """The session-key read. `src` is the active account, or the config itself
     for a layout old enough not to have one.
@@ -4685,6 +5635,10 @@ def fetch_usage(cfg):
         if method == AUTH_CC and time.time() < _cc_pause_until(acc):
             continue
         try:
+            if method == AUTH_AGY:
+                return fetch_usage_antigravity(acc), None
+            if method == AUTH_CC_DIR:
+                return fetch_usage_cc_dir(acc), None
             if method == AUTH_CC:
                 org = acc.get('org_id')
                 if not org:
@@ -4923,6 +5877,14 @@ def _selftest_curlrc():
 def _selftest_api(cfg):
     """The end-to-end check: the usage endpoint, with the configured key."""
     account = active_account(cfg) or {}
+    if AUTH_AGY in account_methods(account):
+        # An Antigravity account has no claude.ai endpoint to check: its own
+        # reading is the end-to-end check, asked anew rather than reused.
+        try:
+            fetch_usage_antigravity(account, fresh=True)
+        except Exception as e:
+            return 'fail', _redact(str(e))
+        return 'ok', t('selftest_api_agy')
     if AUTH_CC in account_methods(account):
         try:
             fetch_usage_claude_code(retry_transient=False,
@@ -5500,6 +6462,27 @@ class Widget:
         # usage payload (see scoped_model); persist the last-seen name so the
         # bar reads correctly before the first fetch of a new session.
         self._model_label = self.cfg.get('model_label', 'Sonnet')
+        # What the last answer of an Antigravity account said about its bars
+        # (how long each window is, what the third one is called). The labels
+        # are drawn from it; nothing of it is kept between sessions, and it
+        # goes with the account (_set_active_account).
+        self._agy_seen = {}
+        # The last answer about every account, by id: the ones not on show
+        # are drawn from it under the bars (_refresh_others), and an account
+        # that leaves the bars is still there the moment it does.
+        self._others = {}
+        self._others_shape = None
+        self._others_rows = {}
+        # The ring layout (_pack_rings): every account's limits as rings, in
+        # place of the bars. A layout of standard mode: the essential strip
+        # is its own, so a config that says both opens as the strip.
+        self._rings = (self.cfg.get('layout') == 'rings'
+                       and not self.cfg.get('essential', False))
+        self._rings_shape = None
+        self._rings_rows = {}
+        # The ring layout's essential form: one line of small rings, for the
+        # taskbar (_build_ring_strip). Only read while _rings is on.
+        self._rings_strip = bool(self.cfg.get('rings_strip'))
         # The theme decides the colour of every widget about to be created,
         # so it goes first: Tk has no way to repaint one afterwards.
         apply_theme(self.cfg.get('theme', 'dark'))
@@ -5557,6 +6540,9 @@ class Widget:
         self._last_time = ''
         self._resets_at = []  # ISO reset times - trigger refresh when reached
         self._last_data = None  # last fetched usage dict (for ess-bar re-render)
+        # Here, not at the first error: a widget that opens in the ring layout
+        # draws its rows, which read it, before any fetch has said anything.
+        self._last_error = None
         # Which account the fetches are for: bumped at every change of the
         # account on show, so an answer still on its way is recognised as
         # describing the previous one and dropped (see _set_active_account).
@@ -5702,7 +6688,7 @@ class Widget:
         else:
             self._pack_stacked()
             self._update_expand_visibility()
-            self._auto_height()
+            self._launch_height()
 
         if has_credentials(self.cfg):
             self.refresh()
@@ -5767,8 +6753,9 @@ class Widget:
         ico.bind('<B1-Motion>', self._drag_move)
         ico.bind('<ButtonRelease-1>', self._save_geometry_user)
 
-        title = tk.Label(self.tb, text='Claude Usage', font=FT_B, fg=FG, bg=BG_TITLE)
+        title = tk.Label(self.tb, text=self._title_text(), font=FT_B, fg=FG, bg=BG_TITLE)
         title.pack(side='left', padx=(2, 0))
+        self.lbl_title = title
         title.bind('<Button-1>', self._drag_start)
         title.bind('<B1-Motion>', self._drag_move)
         title.bind('<ButtonRelease-1>', self._save_geometry_user)
@@ -5825,26 +6812,60 @@ class Widget:
         self.content = tk.Frame(self.main, bg=BG)
         self.content.pack(fill='both', expand=True)
 
-        self.s_session = Section(self.content, t('current_session'),
+        labels = self._bar_labels()
+        self.s_session = Section(self.content, labels['session'],
                                  *self._bar_ft('session'))
 
         # Expandable sections
         self.extra_frame = tk.Frame(self.content, bg=BG)
-        self.s_weekly = Section(self.extra_frame, t('all_models'),
+        self.s_weekly = Section(self.extra_frame, labels['weekly'],
                                 *self._bar_ft('weekly'))
-        self.s_sonnet = Section(self.extra_frame, self._sonnet_label(),
+        self.s_sonnet = Section(self.extra_frame, labels['sonnet'],
                                 *self._bar_ft('sonnet'))
 
         # Essential-collapsed multi-bar strip. Tk can't re-parent the originals,
         # so this row owns its own compact Section instances, shown side-by-side
         # only when essential AND collapsed. Fed the same data every refresh.
+        # The accounts that are not on the bars, one compact block each
+        # (_refresh_others). Packed under the stacked bars, never in the strip.
+        self.others_frame = tk.Frame(self.content, bg=BG)
+
+        # The ring layout: a slim line of controls (the title bar is hidden
+        # there), then a row of rings per account (_refresh_rings).
+        self.rings_frame = tk.Frame(self.content, bg=BG)
+        rings_head = self.rings_head = tk.Frame(self.rings_frame, bg=BG)
+        rings_head.pack(fill='x', padx=(PAD, 2), pady=(2, 0))
+        self.rings_menu = tk.Label(rings_head, text=' \u2261 ', font=('Segoe UI', 12),
+                                   fg=DIM, bg=BG, cursor='hand2', pady=0)
+        self.rings_menu.pack(side='right')
+        self.rings_menu.bind('<Button-1>', self._show_menu)
+        self.rings_menu.bind('<Enter>', lambda e: self.rings_menu.config(fg=FG))
+        self.rings_menu.bind('<Leave>', lambda e: self.rings_menu.config(fg=DIM))
+        self.rings_refresh = tk.Label(rings_head, text=f' {ICON_REFRESH} ', font=FT_MDL2_TB,
+                                      fg=DIM, bg=BG, cursor='hand2', pady=0)
+        self.rings_refresh.pack(side='right')
+        self.rings_refresh.bind('<Button-1>', lambda e: self.refresh())
+        self.rings_refresh.bind('<Enter>', lambda e: self.rings_refresh.config(fg=BLUE))
+        self.rings_refresh.bind('<Leave>', lambda e: self.rings_refresh.config(fg=DIM))
+        self.rings_time = tk.Label(rings_head, text='', font=FT_S, fg=DIM, bg=BG, pady=0)
+        self.rings_time.pack(side='right', padx=(0, 2))
+        self.rings_title = tk.Label(rings_head, text='', font=FT_B, fg=FG, bg=BG,
+                                    anchor='w', pady=0)
+        self.rings_title.pack(side='left')
+        self.rings_body = tk.Frame(self.rings_frame, bg=BG)
+        self.rings_body.pack(fill='x')
+        # With no title bar, the whole of it is the handle to move it by.
+        for handle in (self.rings_frame, rings_head, self.rings_time, self.rings_title,
+                       self.rings_body):
+            self._bind_drag(handle)
+
         self.ess_row = tk.Frame(self.content, bg=BG)
         self.ess_bars = {
-            'session': Section(self.ess_row, t('current_session'),
+            'session': Section(self.ess_row, labels['session'],
                                *self._bar_ft('session')),
-            'weekly':  Section(self.ess_row, t('all_models'),
+            'weekly':  Section(self.ess_row, labels['weekly'],
                                *self._bar_ft('weekly')),
-            'sonnet':  Section(self.ess_row, self._sonnet_label(),
+            'sonnet':  Section(self.ess_row, labels['sonnet'],
                                *self._bar_ft('sonnet')),
         }
         for sec in self.ess_bars.values():
@@ -6075,6 +7096,16 @@ class Widget:
 
     def _flip_essential(self):
         """Switch between the essential strip and standard mode (_reshape)."""
+        if self._rings:
+            # The ring layout has an essential form of its own: one line of
+            # rings. The bars' strip is not gone through.
+            self._rings_strip = not self._rings_strip
+            self.cfg['rings_strip'] = self._rings_strip
+            save_cfg(self.cfg)
+            self._pack_rings()
+            self._size_rings()
+            self._save_geometry()
+            return
         self._essential = not self._essential
         if self._essential:
             self.tb.pack_forget()
@@ -6258,6 +7289,9 @@ class Widget:
         for sec in bars:
             sec.set_reset_level(ess_level)
         stacked = [s for s in self._all_sections() if s not in bars]
+        # The accounts under the bars follow, so that every bar on the widget
+        # words its reset the same way.
+        stacked += self._other_sections()
         for sec in stacked:
             sec.set_reset_level(self._reset_level_for(stacked, width - 2 * PAD))
 
@@ -6391,6 +7425,627 @@ class Widget:
         self.s_sonnet.lbl.config(text=lbl)
         self.ess_bars['sonnet'].lbl.config(text=lbl)
 
+    def _window_text(self, hours):
+        """How long a window is, the way a bar's label says it: 5h, 24h, 7d."""
+        if hours >= 48 and float(hours).is_integer() and int(hours) % 24 == 0:
+            return f"{int(hours) // 24}{t('unit_d')}"
+        return f"{hours:g}{t('unit_h')}"
+
+    def _bar_labels(self):
+        """The label of each bar, for the service of the account on show.
+
+        A Claude account has the three it always had. An Antigravity account
+        is labelled from what its last answer said: a window that is not the
+        usual length says its own, and the third bar carries the name of the
+        limit it shows with its window; a bar with nothing on it says so.
+        Before any answer, the usual ones.
+        """
+        if account_provider(active_account(self.cfg)) != PROVIDER_AGY:
+            return {'session': t('current_session'), 'weekly': t('all_models'),
+                    'sonnet': self._sonnet_label()}
+        return self._agy_labels(self._agy_seen)
+
+    def _labels_of(self, acc, d):
+        """The same three labels for any account, from an answer of its own:
+        what the blocks of the accounts not on show are labelled with."""
+        if account_provider(acc) != PROVIDER_AGY:
+            name = scoped_model(d)[2] if d else None
+            return {'session': t('current_session'), 'weekly': t('all_models'),
+                    'sonnet': t('model_scoped').format(model=name or self._model_label)}
+        return self._agy_labels(self._agy_seen_of(d) if d else {})
+
+    def _agy_labels(self, seen):
+        """An Antigravity account's labels, from what an answer said (_agy_seen_of)."""
+        if not seen:
+            return {'session': t('current_session'), 'weekly': t('agy_weekly'),
+                    'sonnet': t('agy_other')}
+
+        many = seen.get('many')
+
+        def label(slot, first):
+            if not slot:
+                return t('agy_no_limit')
+            hours, name = slot.get('hours'), slot.get('name')
+            if not hours:
+                # How long it is was not said, and a length written anyway
+                # would be a guess stated as a fact.
+                return name or t('agy_other')
+            if (many or not slot.get('main')) and name:
+                # The account counts more than one group of models (Gemini's,
+                # and Claude's and GPT's): every bar says whose it is, or
+                # "Current Session" beside "Claude and GPT models (5h)" reads
+                # as the session of nothing in particular.
+                return t('agy_scoped').format(model=name, window=self._window_text(hours))
+            if hours <= 12 and first:
+                return t('current_session')
+            if hours == 168:
+                return t('agy_weekly')
+            return t('agy_window').format(window=self._window_text(hours))
+
+        slots = seen.get('slots') or {}
+        name, hours = seen.get('third') or (None, None)
+        if name and hours:
+            third = t('agy_scoped').format(model=name, window=self._window_text(hours))
+        else:
+            third = name or t('agy_no_limit')
+        return {'session': label(slots.get('first'), True),
+                'weekly': label(slots.get('second'), False), 'sonnet': third}
+
+    def _account_label(self, acc, limit=22):
+        """An account by name and service, cut to fit: "Work \u00b7 Claude",
+        "Antigravity". The service is not said twice over a name that has it."""
+        service = 'Antigravity' if account_provider(acc) == PROVIDER_AGY else 'Claude'
+        name = (acc.get('name') or '').strip() or service
+        text = name if service.lower() in name.lower() else f'{name} \u00b7 {service}'
+        return text if len(text) <= limit else text[:limit - 1].rstrip() + '\u2026'
+
+    def _title_text(self):
+        """What the title bar says: the widget's name, or the account on the
+        bars when that needs saying - an account of another service (folded
+        to one bar, nothing else tells an Antigravity quota from Claude's),
+        or one account among several, each of the others under its own name."""
+        acc = active_account(self.cfg)
+        if acc is None or (account_provider(acc) != PROVIDER_AGY
+                           and len(self.cfg.get('accounts', [])) < 2):
+            return 'Claude Usage'
+        return self._account_label(acc, 20)
+
+    def _relabel_bars(self):
+        """Write every bar's label again, on the stacked bars and on the
+        essential strip, and the title with them. Returns whether any of the
+        bars' changed."""
+        title = getattr(self, 'lbl_title', None)
+        if title is not None and title.cget('text') != self._title_text():
+            title.config(text=self._title_text())
+        if not hasattr(self, 'ess_bars'):
+            return False
+        labels = self._bar_labels()
+        changed = False
+        for code, sec in (('session', self.s_session), ('weekly', self.s_weekly),
+                          ('sonnet', self.s_sonnet)):
+            for bar in (sec, self.ess_bars[code]):
+                if bar.lbl.cget('text') != labels[code]:
+                    bar.lbl.config(text=labels[code])
+                    changed = True
+        return changed
+
+    @staticmethod
+    def _agy_seen_of(d):
+        """What an Antigravity answer says about its own bars: what the first
+        two hold, the third one's name and window, and whether the account
+        counts more than one group of models."""
+        third = next((lim for lim in d.get('limits') or []
+                      if ((lim.get('scope') or {}).get('model') or {}).get('display_name')),
+                     None)
+        slots = dict(d.get('slots') or {})
+        groups = {s.get('name') for s in slots.values() if s and s.get('name')}
+        groups.update(((lim.get('scope') or {}).get('model') or {}).get('display_name')
+                      for lim in d.get('limits') or [])
+        return {
+            'slots': slots,
+            'many': len(groups - {None, ''}) > 1,
+            'third': ((third['scope']['model']['display_name'], third.get('window_hours'))
+                      if third else None)}
+
+    def _agy_note(self, d):
+        """Keep what an Antigravity answer says about its own bars, and the
+        address it is of for an account that did not have one yet."""
+        self._agy_seen = self._agy_seen_of(d)
+        acc = active_account(self.cfg)
+        email = (d.get('agy') or {}).get('email')
+        if (acc is not None and account_provider(acc) == PROVIDER_AGY
+                and email and not acc.get('email')):
+            acc['email'] = email
+            save_cfg(self.cfg)
+
+    # ── The accounts not on the bars ────────────────
+
+    # An account not on show is not read more often than this, whatever the
+    # refresh interval (down to 10 s) and however often refresh is pressed:
+    # every reading is a request to that account's service.
+    OTHERS_GAP_S = 60
+
+    def _other_accounts(self):
+        """Every account but the one on the bars, in the list's order, that
+        the user has not taken off the widget ("Accounts to show"). One taken
+        off is not read either."""
+        on_show = self.cfg.get('active_account')
+        return [a for a in self.cfg.get('accounts', [])
+                if a.get('id') and a.get('id') != on_show and not a.get('hidden')]
+
+    def _toggle_account_shown(self, acc_id):
+        """Take an account off the widget, or put it back. The last one on
+        show stays, as the last bar does. The account on the bars, taken off,
+        hands them to the next one that is shown."""
+        accounts = [a for a in self.cfg.get('accounts', []) if a.get('id')]
+        acc = next((a for a in accounts if a['id'] == acc_id), None)
+        if acc is None:
+            return
+        if acc.get('hidden'):
+            acc.pop('hidden', None)
+        else:
+            left = [a for a in accounts if not a.get('hidden') and a['id'] != acc_id]
+            if not left:
+                return
+            acc['hidden'] = True
+            if self.cfg.get('active_account') == acc_id:
+                self._set_active_account(left[0]['id'])
+        save_cfg(self.cfg)
+        self._refresh_others()
+        self.refresh()
+
+    def _fetch_others(self):
+        """Read the accounts that are not on the bars. On the refresh worker,
+        after the account on show, one at a time: the widget shows every
+        account's usage at once, and each of them is read the way it would be
+        on the bars (fetch_usage, on a view of the config in which it is the
+        active one). A failure is that account's alone and is said in its own
+        block; nothing here touches the bars."""
+        try:
+            accounts = list(self._other_accounts())
+        except Exception:
+            return
+        for n, acc in enumerate(accounts, 1):
+            aid = acc.get('id')
+            state = self._others.setdefault(aid, {})
+            if time.time() - state.get('tried', 0.0) < self.OTHERS_GAP_S:
+                continue
+            state['tried'] = time.time()
+            data = err = None
+            keep = False
+            try:
+                data, rotation = fetch_usage({'accounts': [acc], 'active_account': aid})
+                if rotation:
+                    self.root.after(0, self._apply_rotated_key, *rotation)
+            except NoActivePlan as e:
+                err = str(e) or t('no_plan_short')
+                if e.rotation:
+                    self.root.after(0, self._apply_rotated_key, *e.rotation)
+            except RateLimited as e:
+                # A wait, not a fault: what is drawn stays (_on_other).
+                err, keep = _redact(e), True
+            except (AgyProblem, CCDirProblem) as e:
+                # Whole, as on the bars: it may name the address the CLI is
+                # signed in as, which is what the user needs to read.
+                err = str(e)
+            except (CCLoginElsewhere, CCLoginExpired, CCNoLogin, CCNoOrg) as e:
+                err = str(e)
+            except PermissionError:
+                err = t('session_expired_short')
+            except Exception as e:
+                err = _redact(e)
+            wlog(f'FETCH  account {n} not on show: ' + ('ok' if data else _redact(err)))
+            try:
+                self.root.after(0, self._on_other, aid, data, err, keep)
+            except (tk.TclError, RuntimeError):
+                return
+
+    def _on_other(self, aid, data, err, keep=False):
+        """An answer about an account that is not on the bars (main thread)."""
+        state = self._others.setdefault(aid, {})
+        if data is not None:
+            state.update(data=data, error=None)
+        elif not (keep and state.get('data')):
+            state.update(data=None, error=err)
+        self._refresh_others()
+
+    def _others_view(self):
+        """What the blocks under the bars should say now: per account, its
+        name, the bars it has among the ones chosen to be shown, or a note."""
+        codes = ('session', 'weekly', 'sonnet')
+        view = []
+        for acc in self._other_accounts():
+            sel = (codes if (self._essential and self._expanded)
+                   else tuple(self._bar_ids_of(acc)))
+            state = self._others.get(acc['id']) or {}
+            d, note, rows = state.get('data'), state.get('error') or '', []
+            if d:
+                labels = self._labels_of(acc, d)
+                fh, sd = d.get('five_hour') or {}, d.get('seven_day') or {}
+                sp, sr, _name = scoped_model(d)
+                values = {'session': (fh.get('utilization'), fh.get('resets_at')),
+                          'weekly': (sd.get('utilization'), sd.get('resets_at')),
+                          'sonnet': (sp, sr)}
+                have = [c for c in codes if values[c][0] is not None]
+                # The same bars as above; and never none, when the account
+                # has a number at all: an account is not hidden by a choice
+                # made for another service's bars.
+                rows = [(c, labels[c]) + values[c]
+                        for c in ([c for c in have if c in sel] or have[:1])]
+                note = '' if rows else '\u2014'
+            elif not note:
+                note = '\u2026'       # not read yet
+            view.append({'id': acc['id'], 'title': self._account_label(acc, 32),
+                         'rows': rows, 'note': note})
+        return view
+
+    def _refresh_others(self, fit=True):
+        """Draw the accounts that are not on the bars, each in a block of its
+        own under them: name, then a bar per limit, or the reason it could
+        not be read. The bars are the very ones of the account on show (a
+        Section each): same height, same number inside, same line under them
+        for the reset. They were thin lines once, and a widget with two sizes
+        of bar read as two widgets. A click on the name puts that account
+        on the bars. Built again only when what there is to show changes its
+        shape; otherwise the texts are written into what is there. The title
+        goes with it, since it names the account on the bars when there are
+        several. Not in the collapsed strip, which has no room: expanded, or
+        in standard mode."""
+        if not hasattr(self, 'others_frame'):
+            return
+        title = getattr(self, 'lbl_title', None)
+        if title is not None and title.cget('text') != self._title_text():
+            title.config(text=self._title_text())
+        known = {a.get('id') for a in self.cfg.get('accounts', [])}
+        for gone in [k for k in self._others if k not in known]:
+            del self._others[gone]
+        if self._rings:
+            # The same accounts, drawn as rings: the blocks have no place there.
+            self.others_frame.pack_forget()
+            self._refresh_rings(fit)
+            return
+        view = self._others_view()
+        shape = tuple((v['id'], tuple(r[0] for r in v['rows']), bool(v['note']))
+                      for v in view)
+        frame = self.others_frame
+        before = frame.winfo_reqheight() if frame.winfo_manager() else 0
+        if shape != self._others_shape:
+            for child in frame.winfo_children():
+                child.destroy()
+            self._others_rows = {}
+            for v in view:
+                self._build_other(v)
+            self._others_shape = shape
+        wrap = max(120, self.root.winfo_width() - 2 * PAD)
+        for v in view:
+            made = self._others_rows[v['id']]
+            made['head'].config(text=v['title'])
+            for code, label, pct, resets_at in v['rows']:
+                sec = made['rows'][code]
+                sec.lbl.config(text=label)
+                # As the bars above are, whatever was chosen since this one
+                # was made: colour, palette, the weekly bar's parts.
+                sec.set_colors(*self._bar_ft(code))
+                sec.set_dynamic(bool(self.cfg.get('bar_dynamic', False)))
+                if code == 'weekly':
+                    sec.set_split(self.cfg.get('weekly_split', 0))
+                sec.set_reset_level(self.s_session._reset_level)
+                sec.update(pct, resets_at)
+            if made['note'] is not None:
+                made['note'].config(text=v['note'], wraplength=wrap,
+                                    fg=RED if len(v['note']) > 1 else DIM)
+        stacked = not (self._essential and not self._expanded)
+        if view and stacked and self.bottom_pad.winfo_manager():
+            # With room under the last thin bar: the resize dot sits on the
+            # window's corner, and drawn over the bar's end it read as part of it.
+            frame.pack(fill='x', before=self.bottom_pad, pady=(0, 8))
+        else:
+            frame.pack_forget()
+        if fit:
+            self.root.update_idletasks()
+            after = frame.winfo_reqheight() if frame.winfo_manager() else 0
+            if after != before:
+                self._fit_panel_height()
+
+    # ── The ring layout ─────────────────────────────
+
+    RING_D = 52
+    RING_W = 5
+
+    def _ring_kind(self, acc, group):
+        """Whose icon goes inside a ring: the service's own models, or, on
+        an Antigravity account, the family its group of models names."""
+        if account_provider(acc) != PROVIDER_AGY:
+            return 'claude'
+        low = (group or '').lower()
+        if 'gemini' in low:
+            return 'gemini'
+        if 'claude' in low or 'gpt' in low:
+            return 'third'
+        return 'other'
+
+    def _rings_view(self):
+        """What the ring layout should say now: per account, the one on show
+        first, a ring for every limit it has a number for, or a note."""
+        on_show = active_account(self.cfg)
+        view = []
+        for acc in ([on_show] if on_show is not None else []) + self._other_accounts():
+            mine = acc is on_show
+            # The account on show after an error: its numbers are no longer
+            # vouched for (the bars say "error" under them), so no rings.
+            state = ({'data': None if self._last_error else self._last_data} if mine
+                     else self._others.get(acc['id']) or {})
+            d, error, cells = state.get('data'), state.get('error') or '', []
+            who = self._account_label(acc, 40)
+            if d:
+                labels = self._labels_of(acc, d)
+                agy = account_provider(acc) == PROVIDER_AGY
+                fh, sd = d.get('five_hour') or {}, d.get('seven_day') or {}
+                sp, sr, model = scoped_model(d)
+                seen = self._agy_seen_of(d) if agy else {}
+                slots = seen.get('slots') or {}
+                first, second = slots.get('first') or {}, slots.get('second') or {}
+                third = seen.get('third') or (None, None)
+                limits = (
+                    ('session', fh.get('utilization'), fh.get('resets_at'),
+                     first.get('name'), first.get('hours') if agy else 5),
+                    ('weekly', sd.get('utilization'), sd.get('resets_at'),
+                     second.get('name'), second.get('hours') if agy else 168),
+                    # Claude's own third limit is a week like the second: it
+                    # is told apart by the model it is of, not by its length.
+                    ('sonnet', sp, sr, third[0] if agy else model,
+                     third[1] if agy else None))
+                # The limits chosen for this account ("Bars to show"), and
+                # never none when it has a number at all, as in the blocks.
+                sel = self._bar_ids_of(acc)
+                have = [x for x in limits if x[1] is not None]
+                for code, pct, resets_at, group, hours in (
+                        [x for x in have if x[0] in sel] or have[:1]):
+                    short = self._window_text(hours) if hours else (group or '')
+                    when = (format_reset(resets_at, RESET_NO_PREFIX, parts=(True, False))
+                            or ('' if pct else t('not_used')))
+                    full = format_reset(resets_at, RESET_FULL, parts=(True, True)) or ''
+                    tip = '\n'.join(x for x in (who, f'{labels[code]}: {int(pct)}%', full) if x)
+                    cells.append((code, self._ring_kind(acc, group), float(pct),
+                                  ' \u00b7 '.join(x for x in (short, when) if x), tip))
+            if cells:
+                note = ''
+            elif error:
+                note = error
+            elif mine and self._last_error:
+                # Why is in the panel under the rings; the strip has no panel.
+                note = self._last_error if self._rings_strip else ''
+                error = note
+            else:
+                note = '\u2026'
+            view.append({'id': acc['id'], 'cells': cells, 'note': note,
+                         'bad': bool(error) and not cells,
+                         'who': self._title_text() if mine else self._account_label(acc)})
+        return view
+
+    def _refresh_rings(self, fit=True):
+        """Draw the ring layout: a row per account, a ring per limit around
+        the icon of its models, the percentage under it, then the window and
+        the reset. Whose row and which limit are on hover. As the blocks are
+        (_refresh_others): built again only when the shape of what there is
+        to show changes."""
+        view = self._rings_view()
+        strip = self._rings_strip
+        shape = (strip,) + tuple((v['id'], tuple(c[0] for c in v['cells']), bool(v['note']))
+                                 for v in view)
+        body = self.rings_body
+        before = self.rings_frame.winfo_reqheight()
+        if shape != self._rings_shape:
+            for child in body.winfo_children():
+                child.destroy()
+            self._rings_rows = {}
+            if strip:
+                self._build_ring_strip(view)
+            else:
+                for n, v in enumerate(view):
+                    self._build_ring_row(v, first=(n == 0))
+            self._rings_shape = shape
+        size = self.dp(self.RING_STRIP_D if strip else self.RING_D)
+        width = self.dp(self.RING_STRIP_W if strip else self.RING_W)
+        wrap = max(120, self.root.winfo_width() - 2 * PAD)
+        for n, v in enumerate(view):
+            made = self._rings_rows[v['id']]
+            if made['head'] is not None:
+                made['head'].config(text=v['who'])
+            elif n == 0:
+                self.rings_title.config(text=v['who'])
+            for code, kind, pct, sub, tip in v['cells']:
+                pic, number, line, hold = made['cells'][code]
+                img = _ring_image(size, width, pct, dynamic_fill(pct), BAR_BG, BG, kind, DIM)
+                pic.config(image=img)
+                pic._img = img          # Tk keeps no reference of its own
+                number.config(text=f'{int(pct)}%')
+                if line is not None:
+                    line.config(text=sub)
+                hold['text'] = tip
+            if made['note'] is None:
+                continue
+            if strip:
+                # No room to say why: who, and a mark; why is on hover.
+                mark = '!' if v['bad'] else '\u2026'
+                made['note'].config(text=f"{v['who']} {mark}", fg=RED if v['bad'] else DIM)
+                made['note_hold']['text'] = '\n'.join(
+                    x for x in (v['who'], v['note'] if v['bad'] else '') if x)
+            else:
+                made['note'].config(text=v['note'], wraplength=wrap,
+                                    fg=RED if v['bad'] else DIM)
+        if fit:
+            self.root.update_idletasks()
+            if strip:
+                self._fit_ring_strip()
+            elif self.rings_frame.winfo_reqheight() != before:
+                self._update_minsize(keep_height=True)
+                self._fit_panel_height()
+
+    RING_STRIP_D = 26
+    RING_STRIP_W = 3
+
+    def _ring_strip(self):
+        """Whether the widget is the ring layout's one line of rings."""
+        return self._rings and self._rings_strip
+
+    def _build_ring_strip(self, view):
+        """The ring layout in essential mode: every account on one line, a
+        small ring per limit with its percentage beside it, a rule between
+        accounts, and the menu at the end. Low enough for the taskbar, which
+        is what essential mode is for. Whose ring and which limit are on
+        hover, as nothing else on the line says it."""
+        row = tk.Frame(self.rings_body, bg=BG)
+        row.pack(fill='x', padx=(8, 0), pady=5)
+        self._bind_drag(row)
+        for n, v in enumerate(view):
+            if n:
+                tk.Frame(row, bg=BAR_BG, width=1).pack(side='left', fill='y',
+                                                       padx=(1, 8), pady=3)
+            cells = {}
+            for code in (c[0] for c in v['cells']):
+                cell = tk.Frame(row, bg=BG)
+                cell.pack(side='left', padx=(0, 8))
+                pic = tk.Label(cell, bg=BG, bd=0, padx=0, pady=0)
+                pic.pack(side='left')
+                # As wide as what it says: the line is refitted when a number
+                # gains or loses a digit (_fit_ring_strip), which is rare, and
+                # a column for "100%" under every "7%" cost a fifth of the line.
+                number = tk.Label(cell, text='', font=FT_B, fg=FG, bg=BG, padx=0, pady=0)
+                number.pack(side='left', padx=(3, 0))
+                hold = {'text': ''}
+                for part in (cell, pic, number):
+                    self._bind_drag(part)
+                    self._tooltip(part, lambda h=hold: h['text'], delay=500)
+                cells[code] = (pic, number, None, hold)
+            note, note_hold = None, {'text': ''}
+            if v['note']:
+                note = tk.Label(row, text='', font=FT_S, fg=DIM, bg=BG, padx=0, pady=0)
+                note.pack(side='left', padx=(0, 6))
+                self._bind_drag(note)
+                self._tooltip(note, lambda h=note_hold: h['text'], delay=500)
+            self._rings_rows[v['id']] = {'cells': cells, 'note': note, 'head': None,
+                                         'note_hold': note_hold}
+        menu = tk.Label(row, text='\u2261', font=('Segoe UI', 11), fg=DIM, bg=BG,
+                        cursor='hand2', padx=0, pady=0)
+        # Clear of the resize dot, which stands in the corner.
+        menu.pack(side='left', padx=(0, 14))
+        menu.bind('<Button-1>', self._show_menu)
+        menu.bind('<Enter>', lambda e: menu.config(fg=FG))
+        menu.bind('<Leave>', lambda e: menu.config(fg=DIM))
+
+    def _put_size(self, w, h):
+        """The window to this size from its bottom-right corner, where the
+        widget stands still, and no further up or left than the edges of its
+        monitor. Applied at once (see _update_minsize)."""
+        x, y = self.root.winfo_x(), self.root.winfo_y()
+        cw, ch = self.root.winfo_width(), self.root.winfo_height()
+        if (cw, ch) == (w, h):
+            return
+        left, top = x + cw - w, y + ch - h
+        area = self._widget_monitor_area()
+        if left < area[0] <= x:
+            left = area[0]
+        if top < area[1] <= y:
+            top = area[1]
+        self.root.geometry(f'{w}x{h}+{left}+{top}')
+        self.root.update_idletasks()
+
+    def _fit_ring_strip(self):
+        """The strip of rings is as wide and as high as its line: there is
+        nothing in it to stretch. The error panel, packed under it, stays out
+        of sight, as it does under the bars' strip."""
+        self.root.update_idletasks()
+        w, h = self.rings_frame.winfo_reqwidth(), self.rings_frame.winfo_reqheight()
+        self.root.minsize(w, 0)
+        self._put_size(w, h)
+
+    def _size_rings(self):
+        """The window to what the ring layout asks for in the form it is in."""
+        self.root.update_idletasks()
+        if self._rings_strip:
+            self._fit_ring_strip()
+            return
+        self.root.minsize(1, 0)
+        self._put_size(max(MIN_W, self.rings_frame.winfo_reqwidth()),
+                       self.root.winfo_reqheight())
+        self._update_minsize(keep_height=True)
+
+    def _build_ring_row(self, v, first):
+        """One account's row of the ring layout: its name, then three equal
+        columns, so the rings of every account stand in line whatever their
+        number. The first row is the account on show, named on the line of
+        controls above it (rings_title); a click on another's name puts that
+        account on show, as in the blocks under the bars."""
+        head = None
+        if not first:
+            tk.Frame(self.rings_body, bg=BAR_BG, height=1).pack(fill='x', padx=PAD,
+                                                                 pady=(8, 0))
+            head = tk.Label(self.rings_body, text='', font=FT_B, fg=FG, bg=BG,
+                            anchor='w', cursor='hand2', pady=0)
+            head.pack(fill='x', padx=PAD, pady=(4, 0))
+            head.bind('<Button-1>', lambda e, aid=v['id']: self._switch_account(aid))
+            self._tooltip(head, lambda: t('others_switch_tip'), delay=700)
+        row = tk.Frame(self.rings_body, bg=BG)
+        row.pack(fill='x', padx=PAD, pady=(6, 0))
+        self._bind_drag(row)
+        for n in range(3):
+            row.columnconfigure(n, weight=1, uniform='ring')
+        cells = {}
+        for n, code in enumerate(c[0] for c in v['cells']):
+            cell = tk.Frame(row, bg=BG)
+            cell.grid(row=0, column=n, sticky='n')
+            pic = tk.Label(cell, bg=BG, bd=0, padx=0, pady=0)
+            pic.pack()
+            number = tk.Label(cell, text='', font=FT_B, fg=FG, bg=BG, pady=0)
+            number.pack(pady=(3, 0))
+            line = tk.Label(cell, text='', font=FT_S, fg=DIM, bg=BG, pady=0)
+            line.pack()
+            hold = {'text': ''}
+            for part in (cell, pic, number, line):
+                # The drag first: the tooltip adds its own to it.
+                self._bind_drag(part)
+                self._tooltip(part, lambda h=hold: h['text'], delay=500)
+            cells[code] = (pic, number, line, hold)
+        note = None
+        if v['note']:
+            note = tk.Label(row, text='', font=FT_S, fg=DIM, bg=BG, anchor='w',
+                            justify='left')
+            note.grid(row=1, column=0, columnspan=3, sticky='w')
+            self._bind_drag(note)
+        self._rings_rows[v['id']] = {'cells': cells, 'note': note, 'head': head,
+                                     'note_hold': None}
+
+    def _build_other(self, v):
+        """One account's block: a rule, its name, and a bar for each limit
+        (a Section, as on the account on show), or the line that says why
+        there is none."""
+        block = tk.Frame(self.others_frame, bg=BG)
+        block.pack(fill='x', pady=(8, 0))
+        tk.Frame(block, bg=BAR_BG, height=1).pack(fill='x', padx=PAD, pady=(0, 4))
+        head = tk.Label(block, text='', font=FT_B, fg=FG, bg=BG, anchor='w',
+                        cursor='hand2')
+        head.pack(fill='x', padx=PAD)
+        head.bind('<Button-1>', lambda e, aid=v['id']: self._switch_account(aid))
+        self._tooltip(head, lambda: t('others_switch_tip'), delay=700)
+        rows = {}
+        for code in (r[0] for r in v['rows']):
+            # A Section packs itself, with the margins of the bars above.
+            sec = Section(block, '', *self._bar_ft(code))
+            sec.cv.config(width=1)      # its width is the window's (fill='x')
+            rows[code] = sec
+        note = None
+        if v['note']:
+            note = tk.Label(block, text='', font=FT_S, fg=DIM, bg=BG, anchor='w',
+                            justify='left')
+            note.pack(fill='x', padx=PAD)
+        self._others_rows[v['id']] = {'head': head, 'rows': rows, 'note': note}
+
+    def _other_sections(self):
+        """The bars of the accounts that are not on show."""
+        return [sec for made in self._others_rows.values()
+                for sec in made['rows'].values()]
+
     def _update_ess_bars(self, d):
         """Push fetched usage onto the essential-row bars with the right
         reset-label form for the current bar count."""
@@ -6420,6 +8075,8 @@ class Widget:
         bars = self._essential_bar_ids()
         self.s_session.frame.pack_forget()
         self.extra_frame.pack_forget()
+        self.others_frame.pack_forget()
+        self.rings_frame.pack_forget()
         self.bottom_pad.pack_forget()
         self.ess_menu.pack_forget()
         for sec in self.ess_bars.values():
@@ -6467,12 +8124,17 @@ class Widget:
         essential-expanded (all_bars=True) shows every bar, since expanding is
         the 'see everything' action. The caller owns drag binding and the
         bottom_pad height."""
+        if self._rings:
+            self._pack_rings()
+            return
         sel = ['session', 'weekly', 'sonnet'] if all_bars else self._essential_bar_ids()
         self._set_pulse(False)
         self._apply_dot_phase('off')
         self.ess_menu.pack_forget()
         self.ess_row.pack_forget()
         self.bottom_pad.pack_forget()
+        self.others_frame.pack_forget()
+        self.rings_frame.pack_forget()
         self.s_session.frame.pack_forget()
         self.extra_frame.pack_forget()
         self.s_weekly.frame.pack_forget()
@@ -6489,7 +8151,92 @@ class Widget:
         if show_extra:
             self.extra_frame.pack(fill='x')
         self.bottom_pad.pack(fill='x')
+        # Under the bars, above the pad: the caller fits the height.
+        self._refresh_others(fit=False)
         self._reassert_error_order()
+
+    def _pack_rings(self):
+        """Lay out the ring layout: no title bar, no bars; the slim line of
+        controls and a row of rings per account, or, in essential mode, the
+        one line of rings and nothing else. The caller fits the size."""
+        self._set_pulse(False)
+        self._apply_dot_phase('off')
+        for gone in (self.tb, self.sep, self.ess_menu, self.ess_row, self.bottom_pad,
+                     self.others_frame, self.s_session.frame, self.extra_frame,
+                     self.rings_frame, self.rings_head):
+            gone.pack_forget()
+        if not self._rings_strip:
+            self.rings_head.pack(fill='x', padx=(PAD, 2), pady=(2, 0),
+                                 before=self.rings_body)
+        self.rings_frame.pack(fill='x')
+        if not self._rings_strip:
+            self.bottom_pad.pack(fill='x')
+        self._refresh_others(fit=False)
+        # The error panel under the rings again. Asked of the packer, not of
+        # the screen: under the strip the panel is packed and out of sight.
+        if self.err_frame.winfo_manager():
+            self.err_frame.pack_forget()
+            self.err_frame.pack(fill='x', pady=(4, 0))
+
+    def _toggle_rings(self):
+        if self._reshaping:
+            return
+        wlog(f'MODE   toggle rings: {self._rings} -> {not self._rings}')
+        self._reshape(self._flip_rings)
+
+    def _flip_rings(self):
+        """Switch between the bars and the rings (_reshape). The mode goes
+        along: a strip of bars becomes the strip of rings, and back. The
+        bars' own strip is left and entered through standard mode, where the
+        two layouts share the window."""
+        strip = (self._rings_strip if self._rings
+                 else self._essential and not self._expanded)
+        if not self._rings and self._essential:
+            self._flip_essential()
+        self._rings = not self._rings
+        self.cfg['layout'] = 'rings' if self._rings else 'bars'
+        if self._rings:
+            self.root.update_idletasks()
+            self.cfg['bars_width'] = self.root.winfo_width()
+            self._rings_strip = strip
+            self.cfg['rings_strip'] = strip
+        save_cfg(self.cfg)
+        if not self._rings:
+            self._bars_width_back()
+            self.rings_frame.pack_forget()
+            self.content.pack_forget()
+            self.tb.pack(fill='x')
+            self.sep.pack(fill='x')
+            self.content.pack(fill='both', expand=True)
+        self._pack_stacked()
+        self.root.update_idletasks()
+        if self._rings:
+            self._size_rings()
+        else:
+            self._update_minsize(keep_height=True)
+            self.root.update_idletasks()
+            self._resize_bottom_anchored()
+            self.root.update_idletasks()
+            if strip:
+                self._flip_essential()
+        self._save_geometry()
+
+    def _bars_width_back(self):
+        """Leaving the ring layout: the width the bars had before it. The
+        rings need their three columns and may have widened the window; the
+        bars would keep that width, stretched. From the right edge, as every
+        change of width is; _update_minsize, which the caller runs next, puts
+        the real floor back."""
+        was = self.cfg.pop('bars_width', None)
+        self.root.update_idletasks()
+        cur = self.root.winfo_width()
+        if not isinstance(was, int) or was <= 0 or was == cur:
+            return
+        self.root.minsize(1, 0)
+        right = self.root.winfo_x() + cur
+        self.root.geometry(f'{was}x{self.root.winfo_height()}+{right - was}'
+                           f'+{self.root.winfo_y()}')
+        self.root.update_idletasks()
 
     def _resize_bottom_anchored(self):
         """Fit the height to the content, keeping the bottom edge fixed so the
@@ -6532,6 +8279,33 @@ class Widget:
         title bar from clipping either.
         """
         self.root.update_idletasks()
+        if self._ring_strip():
+            self._fit_ring_strip()
+            return
+        if self._rings:
+            # Three rings abreast, each with its line of text: what the rows
+            # ask for, and never less than standard mode's own floor.
+            needed = max(MIN_W, self.rings_frame.winfo_reqwidth())
+            self.root.minsize(needed, 0)
+            cur_w = self.root.winfo_width()
+            if 1 < cur_w < needed:
+                x = self.root.winfo_x()
+                left = x + cur_w - needed
+                edge = self._widget_monitor_area()[0]
+                if left < edge <= x:
+                    left = edge
+                # From the bottom edge too, when the height goes with it: the
+                # rows grow this layout upward (_fit_panel_height), and a
+                # height written from the top here moved the widget down by
+                # whatever had arrived since the last fit.
+                y, cur_h = self.root.winfo_y(), self.root.winfo_height()
+                h = cur_h if keep_height else self.root.winfo_reqheight()
+                top = y + cur_h - h
+                if top < y:
+                    top = max(top, min(y, self._widget_monitor_area()[1]))
+                self.root.geometry(f'{needed}x{h}+{left}+{top}')
+                self.root.update_idletasks()
+            return
         # Measured on the narrow form over the bars actually on screen, not on
         # whatever the label happens to be showing: the floor is how small the
         # user may drag the window, and below the full label the widget
@@ -6608,6 +8382,28 @@ class Widget:
             # would take the new width but keep the old x, growing rightward
             # into whatever the user parked it next to.
             self.root.update_idletasks()
+
+    def _launch_height(self):
+        """At launch: the height the content asks for now, on the bottom edge
+        the widget was saved with. The rows that come with the first answers
+        (the other accounts' blocks, the rings) grow it upward from there
+        (_fit_panel_height), back to where it was. Set from the saved top, it
+        climbed by the height of those rows at every launch, and off the top
+        of its monitor in the end."""
+        self.root.update_idletasks()
+        x, y = self.root.winfo_x(), self.root.winfo_y()
+        w = self.root.winfo_width()
+        new_h = self.root.winfo_reqheight()
+        saved = self.cfg.get('height')
+        if isinstance(saved, int) and saved > 0 and 'y' in self.cfg:
+            top = self._widget_monitor_area()[1]
+            lower = y + saved - new_h
+            if lower >= top or y < top:
+                y = lower
+        self.root.geometry(f'{w}x{new_h}+{x}+{y}')
+        # Now, not at Tk's next idle moment: the topmost re-assert can land
+        # first and drop the move (see _update_minsize).
+        self.root.update_idletasks()
 
     def _auto_height(self):
         self.root.update_idletasks()
@@ -6726,6 +8522,8 @@ class Widget:
         wlog('FETCH  thread started')
         try:
             self._fetch_once()
+            # And then every other account, for their blocks under the bars.
+            self._fetch_others()
         finally:
             # Always released, or the widget would never refresh again. Read
             # and cleared under the lock: a refresh queued at this exact
@@ -6766,6 +8564,19 @@ class Widget:
             # account may not have one (review of 2026-09-26).
             wlog('FETCH  no claude code login on this computer')
             self._after_fetch(gen, lambda msg=str(e): self._error(msg))
+        except CCDirProblem as e:
+            # The login of a folder: not a session key to renew, and it says
+            # itself what renews it.
+            wlog(f'FETCH  claude code folder: {_redact(e)}')
+            self._after_fetch(gen, lambda msg=str(e): self._error(msg))
+        except AgyProblem as e:
+            # Said whole on screen and redacted in the log: the sentence may
+            # name the address the CLI is signed in as, which is what the
+            # user needs to read. And never "session expired": there is no
+            # session key on such an account, so the way out is its own page.
+            wlog(f'FETCH  antigravity: {_redact(e)}')
+            self._after_fetch(gen, lambda msg=str(e): self._error(
+                msg, t('menu_accounts'), self._accounts_dialog))
         except PermissionError:
             wlog('FETCH  session expired (401/403)')
             self._after_fetch(gen, lambda: self._error(
@@ -6936,7 +8747,13 @@ class Widget:
                              sd.get('resets_at') if sd else None)
         sp, sr, sname = scoped_model(d)
         self.s_sonnet.update(sp, sr)
-        self._apply_model_label(sname)
+        if d.get('provider') == PROVIDER_AGY:
+            # Not through _apply_model_label: it keeps the name for the next
+            # session as the Claude model's, which this is not.
+            self._agy_note(d)
+            self._relabel_bars()
+        else:
+            self._apply_model_label(sname)
         # Mirror the same data onto the essential-row bars (shown only in
         # collapsed essential mode, but kept in sync so the switch is instant).
         self._last_data = d
@@ -6958,13 +8775,25 @@ class Widget:
         now = f'{datetime.now():%H:%M}'
         self._last_time = now
         self.btn_r.config(fg=DIM)
-        wlog(f'FETCH  ok: session={fh["utilization"] if fh else "?"} weekly={sd["utilization"] if sd else "?"} {self._model_label}={sp if sp is not None else "?"}')
+        third = 'third' if d.get('provider') == PROVIDER_AGY else self._model_label
+        wlog(f'FETCH  ok: session={fh["utilization"] if fh else "?"} weekly={sd["utilization"] if sd else "?"} {third}={sp if sp is not None else "?"}')
         # Threshold notifications on session usage (5-hour window).
         if fh and fh.get('utilization') is not None:
-            self._check_thresholds(int(fh['utilization']),
-                                   fh.get('resets_at'))
+            # The toast says "Session: 75%". On an Antigravity account the
+            # first bar may be a week, and a week is not announced as one.
+            first = ((d.get('slots') or {}).get('first') or {}).get('hours')
+            if d.get('provider') != PROVIDER_AGY or (first and first <= 12):
+                self._check_thresholds(int(fh['utilization']),
+                                       fh.get('resets_at'))
             self._last_session_pct = fh['utilization']
             self._push_taskbar_state()
+        # Kept by account too: when this one leaves the bars it is drawn at
+        # once in a block of its own, from this answer.
+        on_show = self.cfg.get('active_account')
+        if on_show:
+            self._others.setdefault(on_show, {}).update(
+                data=d, error=None, tried=time.time())
+        self._refresh_others()
         self._start_countdown()
         self._update_minsize()
         # Again, now that the countdown has written the clock into the strip's
@@ -7106,6 +8935,7 @@ class Widget:
         now = f'{datetime.now():%H:%M}'
         self.lbl_time.config(text=now)
         self.ess_time.config(text=now)
+        self.rings_time.config(text=now)
 
     def _start_countdown(self):
         """Start countdown timer to next refresh."""
@@ -7120,7 +8950,15 @@ class Widget:
         """Selected bars in fixed display order. Any bar (including session)
         may be hidden, but at least one is always shown, so an empty selection
         falls back to the session bar."""
-        ids = self.cfg.get('essential_bars', ['session'])
+        return self._bar_ids_of(active_account(self.cfg))
+
+    def _bar_ids_of(self, acc):
+        """The bars chosen for one account, in display order: its own choice
+        ('bars' on the account, made in Accounts and bars) or, while it has
+        none, the widget's ('essential_bars'). Never none."""
+        own = (acc or {}).get('bars')
+        ids = own if isinstance(own, list) and own else self.cfg.get('essential_bars',
+                                                                      ['session'])
         out = [b for b in ('session', 'weekly', 'sonnet') if b in ids]
         return out or ['session']
 
@@ -7338,8 +9176,8 @@ class Widget:
         """What the error panel adds to the window now: 0 when it is not
         shown, and in the collapsed strip, which keeps its size."""
         try:
-            if self.err_frame.winfo_manager() and not (self._essential
-                                                       and not self._expanded):
+            if self.err_frame.winfo_manager() and not self._ring_strip() and not (
+                    self._essential and not self._expanded):
                 return self.err_frame.winfo_height() + 4    # its pady above
         except (tk.TclError, AttributeError):
             pass
@@ -7359,7 +9197,7 @@ class Widget:
         grew when the panel appeared holds until the panel goes, so it
         shrinks back the same way, and _save_geometry takes the panel off the
         right edge."""
-        if self._essential and not self._expanded:
+        if (self._essential and not self._expanded) or self._ring_strip():
             return
         try:
             self.root.update_idletasks()
@@ -7372,7 +9210,17 @@ class Widget:
                 down = (y + h - new_h) < self._widget_monitor_area()[1]
                 self._panel_down = down
             new_y = y if down else y + h - new_h
+            if not down and new_h > h:
+                # Rows of accounts, not the panel: upward as far as the top
+                # of its monitor, and downward for the rest.
+                top = self._widget_monitor_area()[1]
+                if new_y < top <= y:
+                    new_y = top
             self.root.geometry(f'{w}x{new_h}+{x}+{new_y}')
+            # Now: left to Tk's next idle moment, the topmost re-assert can
+            # land first and drop the move, and the window took the new
+            # height from its old top, downward (see _update_minsize).
+            self.root.update_idletasks()
             if not showing:
                 self._panel_down = None
         except tk.TclError:
@@ -7388,6 +9236,10 @@ class Widget:
         # Kept for the bars' hover text: in the strip the panel is not on
         # show, and the bars said "error" with no way to learn why.
         self._last_error = msg
+        # What was kept of the account on the bars is no longer known to be
+        # true: moved to a block under them, it would show numbers that the
+        # bars themselves have stopped vouching for.
+        getattr(self, '_others', {}).pop(self.cfg.get('active_account'), None)
         self.lbl_err.config(text=msg)
         self.err_btn.pack_forget()
         if self._err_action is not None:
@@ -7412,6 +9264,8 @@ class Widget:
         for tgt in self._countdown_targets():
             tgt.set_countdown('')
         self.btn_r.config(fg=DIM)
+        if self._rings:
+            self._refresh_rings()
         self._update_minsize()
 
     def _schedule(self):
@@ -8545,7 +10399,8 @@ class Widget:
         self._prepare(m)
         wlog('MENU   toplevel created')
 
-        mode_label = t('menu_mode_normal') if self._essential else t('menu_mode_essential')
+        mode_label = (t('menu_mode_normal') if self._essential or self._ring_strip()
+                      else t('menu_mode_essential'))
 
         # Quick actions at the top, then one row per category. Each category
         # opens a side flyout with its settings (Adobe-style cascading menu),
@@ -8554,6 +10409,9 @@ class Widget:
                        icon=ICON_REFRESH, icon_ft=FT_MDL2_MENU)
         self._menu_row(m, mode_label, lambda: self._menu_do(self._toggle_essential),
                        icon='\u21F5\uFE0E', icon_ft=FT_EMOJI_11)
+        self._menu_row(m, t('menu_layout_bars' if self._rings else 'menu_layout_rings'),
+                       lambda: self._menu_do(self._toggle_rings),
+                       icon='\u25CB' if not self._rings else '\u2630', icon_ft=FT_EMOJI_11)
         self._menu_sep(m)
         def category(key, icon, icon_ft, label):
             row = self._menu_row(m, label, None, icon=icon, icon_ft=icon_ft,
@@ -8562,6 +10420,10 @@ class Widget:
                                lambda e, k=key, rr=row: self._open_flyout(k, rr))
 
         category('display', '\uECA5', FT_MDL2_MENU, t('menu_cat_display'))
+        if len([a for a in self.cfg.get('accounts', []) if a.get('id')]) > 1:
+            # With several accounts, which of them and which bars of each is
+            # a page of its own: under Display it ran off the screen.
+            category('show', '\u2611\uFE0E', FT_EMOJI, t('menu_cat_show'))
         category('data', '\U0001F514\uFE0E', FT_EMOJI, t('menu_cat_data'))
         # Accounts is a destination, not a category: its flyout held the
         # accounts dialog and a single link, and the link now sits inside that
@@ -8834,12 +10696,36 @@ class Widget:
             self._menu_row(m, (t('menu_reset_left_on') if r_left else t('menu_reset_left_off')),
                            lambda: self._flyout_set(lambda: self._toggle_reset_part('left', close=False)),
                            icon='\u23F3︎', icon_ft=FT_EMOJI, tip=t('tip_reset_left'))
+            if len([a for a in self.cfg.get('accounts', []) if a.get('id')]) < 2:
+                # One account: its bars are chosen here, as they always were.
+                # With several, in Accounts and bars.
+                self._menu_sep(m)
+                self._menu_section(m, t('menu_essential_bars'))
+                for code, name in self._bar_labels().items():
+                    self._ess_bar_row(m, code, name, locked=False)
+        elif cat == 'show':
+            accounts = [a for a in self.cfg.get('accounts', []) if a.get('id')]
+            on_show = active_account(self.cfg)
+            self._menu_section(m, t('menu_accounts_shown'))
+            for a in accounts:
+                self._menu_row(
+                    m, self._account_label(a, 28),
+                    lambda i=a['id']: self._flyout_set(
+                        lambda: self._toggle_account_shown(i)),
+                    marker=('' if a.get('hidden') else '\u2713'))
             self._menu_sep(m)
             self._menu_section(m, t('menu_essential_bars'))
-            for code, name in (('session', t('current_session')),
-                               ('weekly', t('all_models')),
-                               ('sonnet', self._sonnet_label())):
-                self._ess_bar_row(m, code, name, locked=False)
+            for a in accounts:
+                if a.get('hidden'):
+                    continue
+                # Under each account's name, the limits it has, by the names
+                # they go by on the widget.
+                tk.Label(m, text=self._account_label(a, 30), font=FT_MENU, fg=DIM,
+                         bg=MENU_BG, anchor='w', padx=14, pady=2).pack(fill='x', pady=(4, 0))
+                labels = (self._bar_labels() if a is on_show else self._labels_of(
+                    a, (self._others.get(a['id']) or {}).get('data')))
+                for code, name in labels.items():
+                    self._ess_bar_row(m, code, name, locked=False, acc=a)
         elif cat == 'data':
             cur = self.cfg.get('refresh_ms', REFRESH) // 1000
             self._menu_row(m, f"{t('menu_refresh_interval')} ({cur}s)",
@@ -8853,7 +10739,8 @@ class Widget:
         elif cat == 'general':
             self._menu_section(m, t('menu_language'))
             for code, name, ft in (('en', 'English', None), ('it', 'Italiano', None),
-                                   ('ja', '日本語', FT_MENU_JP)):
+                                   ('ja', '日本語', FT_MENU_JP),
+                                   ('pt-BR', 'Português (Brasil)', None)):
                 self._menu_row(m, name,
                                lambda c=code: self._menu_do(lambda: self._set_language(c)),
                                marker=('●' if code == _current_lang else '○'),
@@ -9016,17 +10903,13 @@ class Widget:
         save_cfg(self.cfg)
         self._close_menu()
         # Retranslate section labels
-        self.s_session.lbl.config(text=t('current_session'))
-        self.s_weekly.lbl.config(text=t('all_models'))
-        self.s_sonnet.lbl.config(text=self._sonnet_label())
-        self.ess_bars['session'].lbl.config(text=t('current_session'))
-        self.ess_bars['weekly'].lbl.config(text=t('all_models'))
-        self.ess_bars['sonnet'].lbl.config(text=self._sonnet_label())
+        self._relabel_bars()
+        self._refresh_others()
         # And the line under each bar, which carries a weekday and the word for
         # 'reset'. Waiting for the refresh below was enough only when it
         # succeeds: on an expired key or offline it never lands, and the old
         # language stayed under a fully translated UI.
-        for sec in self._all_sections():
+        for sec in self._all_sections() + self._other_sections():
             sec.redraw_reset()
         # A translated label is a different width, so the room it needs has to
         # be recomputed with it. Leaving that to the refresh below meant the new
@@ -9417,6 +11300,9 @@ class Widget:
             parts = self.cfg.get('weekly_split', 0)
         for bar in (self.s_weekly, self.ess_bars['weekly']):
             bar.set_split(parts)
+        for made in getattr(self, '_others_rows', {}).values():
+            if 'weekly' in made['rows']:
+                made['rows']['weekly'].set_split(parts)
 
     def _set_split(self, parts, close=True):
         """Choose in how many equal parts the weekly bar is shown."""
@@ -9567,13 +11453,16 @@ class Widget:
         self.cfg['bar_dynamic'] = new
         save_cfg(self.cfg)
         wlog(f'PALETTE bar_dynamic -> {new}')
-        for sec in self._all_sections():
+        for sec in self._all_sections() + self._other_sections():
             sec.set_dynamic(new)
         if close:
             self._close_menu()
 
-    def _ess_bar_row(self, m, code, name, locked):
-        selected = code in self._essential_bar_ids()
+    def _ess_bar_row(self, m, code, name, locked, acc=None):
+        """One bar of "Bars to show": the account on show's, or `acc`'s."""
+        mine = acc is None or acc.get('id') == self.cfg.get('active_account')
+        selected = code in (self._essential_bar_ids() if acc is None
+                            else self._bar_ids_of(acc))
         row = tk.Frame(m, bg=MENU_BG, cursor='arrow' if locked else 'hand2')
         row.pack(fill='x')
         marker = tk.Label(row, text=('✓' if selected else ''),
@@ -9586,23 +11475,30 @@ class Widget:
         txt.pack(side='left', fill='x', expand=True)
         # Colour swatch on the right: opens the picker for this bar. Works even
         # for the locked session bar (its colour is still user-choosable).
-        sw = tk.Canvas(row, width=18, height=18, bg=MENU_BG,
-                       highlightthickness=0, bd=0, cursor='hand2')
-        sw._img = _dot_image(16, self._bar_ft(code)[0])
-        sw.create_image(9, 9, image=sw._img, anchor='center')
-        sw.pack(side='right', padx=(0, 10))
-        sw.bind('<Button-1>', lambda e, c=code: (self._open_bar_color_picker(c), 'break')[1])
-        self._tooltip(sw, t('dlg_bar_color'), delay=500)
-        for w in (row, marker, txt, sw):
-            w.bind('<Enter>', lambda e, r=row, mk=marker, tx=txt, s=sw: (
-                r.config(bg=HOVER_BG), mk.config(bg=HOVER_BG),
-                tx.config(bg=HOVER_BG), s.config(bg=HOVER_BG)))
-            w.bind('<Leave>', lambda e, r=row, mk=marker, tx=txt, s=sw: (
-                r.config(bg=MENU_BG), mk.config(bg=MENU_BG),
-                tx.config(bg=MENU_BG), s.config(bg=MENU_BG)))
+        cells = [row, marker, txt]
+        sw = None
+        if mine:
+            # The colour is the bar's, whichever account is on it: the swatch
+            # goes with the bars of the account on show, once.
+            sw = tk.Canvas(row, width=18, height=18, bg=MENU_BG,
+                           highlightthickness=0, bd=0, cursor='hand2')
+            sw._img = _dot_image(16, self._bar_ft(code)[0])
+            sw.create_image(9, 9, image=sw._img, anchor='center')
+            sw.pack(side='right', padx=(0, 10))
+            sw.bind('<Button-1>',
+                    lambda e, c=code: (self._open_bar_color_picker(c), 'break')[1])
+            self._tooltip(sw, t('dlg_bar_color'), delay=500)
+            cells.append(sw)
+        for w in cells:
+            w.bind('<Enter>', lambda e: [c.config(bg=HOVER_BG) for c in cells])
+            w.bind('<Leave>', lambda e: [c.config(bg=MENU_BG) for c in cells])
             if not locked and w is not sw:
-                w.bind('<Button-1>', lambda e, c=code: self._flyout_set(
-                    lambda: self._toggle_essential_bar(c)))
+                if acc is None:
+                    w.bind('<Button-1>', lambda e, c=code: self._flyout_set(
+                        lambda: self._toggle_essential_bar(c)))
+                else:
+                    w.bind('<Button-1>', lambda e, c=code, i=acc['id']: self._flyout_set(
+                        lambda: self._toggle_bar_of(i, c)))
 
     def _toggle_essential_bar(self, code):
         """Toggle a bar in/out of the shown set; re-apply layout live. Any bar
@@ -9618,9 +11514,43 @@ class Widget:
         else:
             ids.append(code)
         ids = [b for b in ('session', 'weekly', 'sonnet') if b in ids]
-        self.cfg['essential_bars'] = ids
+        acc = active_account(self.cfg)
+        if acc is not None and len(self.cfg.get('accounts', [])) > 1:
+            # Among several accounts the choice is this account's own: a
+            # limit of one service is not the same limit on another's.
+            acc['bars'] = ids
+        else:
+            self.cfg['essential_bars'] = ids
         save_cfg(self.cfg)
         wlog(f'ESSBARS essential_bars -> {ids}')
+        self._apply_bar_selection()
+
+    def _toggle_bar_of(self, acc_id, code):
+        """The same choice for any account on the widget: the one on the bars
+        goes the usual way, another one changes its block or its rings."""
+        if acc_id == self.cfg.get('active_account'):
+            self._toggle_essential_bar(code)
+            return
+        acc = next((a for a in self.cfg.get('accounts', []) if a.get('id') == acc_id), None)
+        if acc is None:
+            return
+        ids = self._bar_ids_of(acc)
+        if code in ids:
+            if len(ids) == 1:
+                return
+            ids = [b for b in ids if b != code]
+        else:
+            ids = [b for b in ('session', 'weekly', 'sonnet') if b in ids + [code]]
+        acc['bars'] = ids
+        save_cfg(self.cfg)
+        self._refresh_others()
+
+    def _apply_bar_selection(self):
+        """Lay the widget out again for the bars now chosen for the account
+        on show: after the choice changed, or the account did."""
+        if self._rings:
+            self._refresh_rings()
+            return
         # Live re-apply to whichever view is showing the bars.
         if self._essential and not self._expanded:
             self._enter_ess_collapsed()
@@ -11814,8 +13744,13 @@ class Widget:
             self._info_row(info, t('info_plan'), plan)
         # The windows that do renew, for the account actually being shown.
         if acc.get('id') == self.cfg.get('active_account') and self._last_data:
-            for key, label in (('five_hour', t('info_session_reset')),
-                               ('seven_day', t('info_week_reset'))):
+            rows = (('five_hour', t('info_session_reset')),
+                    ('seven_day', t('info_week_reset')))
+            if account_provider(acc) == PROVIDER_AGY:
+                # Named as the bars are: the first one is not always a session.
+                names = self._bar_labels()
+                rows = (('five_hour', names['session']), ('seven_day', names['weekly']))
+            for key, label in rows:
                 when = pretty_date((self._last_data.get(key) or {}).get('resets_at'),
                                    with_time=True)
                 if when:
@@ -11849,6 +13784,74 @@ class Widget:
                 self._place_dialog(dlg, dw, dh_floor=dh)
 
         status_lbl.config = status_config
+
+        if acc.get('cc_dir'):
+            # One way in, as an Antigravity account has: the login kept in
+            # its folder. No session key, no saved login, no switch. What
+            # the card says is read from the file alone.
+            login = cc_dir_login(acc['cc_dir'])
+            chip, chip_fg = (
+                (t('acct_agy_none_chip'), RED) if login is None
+                else (t('acct_cc_dir_expired_chip'), ORANGE)
+                if login['expires'] is not None and login['expires'] <= time.time()
+                else (t('acct_cc_dir_ok'), DOT_GREEN))
+            box = tk.Frame(body, bg=BAR_BG)
+            box.pack(fill='x', pady=(0, self.dp(8)))
+            inner = tk.Frame(box, bg=BAR_BG)
+            inner.pack(fill='x', padx=self.dp(14), pady=self.dp(12))
+            top = tk.Frame(inner, bg=BAR_BG)
+            top.pack(fill='x')
+            tk.Label(top, text=t('auth_cc_dir'), font=FT_DLG_BTN_B, fg=FG, bg=BAR_BG,
+                     anchor='w').pack(side='left')
+            tk.Label(top, text=chip, font=FT_DLG_HINT, fg=chip_fg, bg=BAR_BG,
+                     anchor='e').pack(side='right')
+            tk.Label(inner, text=t('acct_cc_dir_reads').format(
+                         folder=cc_dir_show(acc['cc_dir'])),
+                     font=FT_DLG_HINT, fg=DIM, bg=BAR_BG, anchor='w', justify='left',
+                     wraplength=inner_w - self.dp(28)).pack(fill='x', pady=(6, 0))
+            self._place_dialog(dlg, dw, dh_floor=dh)
+            return
+
+        if account_provider(acc) == PROVIDER_AGY:
+            # One way in, and nothing of Claude's: no session key, no saved
+            # login to switch to, no limit reset, no advanced options. What
+            # the card says is read from this computer alone; the CLI is
+            # asked by the refresh, not by opening a page.
+            try:
+                cli_email = agy_accounts.read_login().get('email') or ''
+                mine = (not acc.get('email') or not cli_email
+                        or cli_email.lower() == acc['email'].lower())
+                state = 'here' if mine else 'elsewhere'
+            except agy_accounts.AgyError:
+                cli_email, state = '', 'none'
+            except Exception as e:
+                wlog(f'ACCT   the antigravity login could not be looked at: '
+                     f'{_redact(str(e))}')
+                cli_email, state = '', 'none'
+            chip, chip_fg, words = {
+                'here': (t('acct_agy_here'), DOT_GREEN, t('acct_agy_reads')),
+                'elsewhere': (t('acct_agy_elsewhere_chip'), ORANGE,
+                              t('acct_agy_elsewhere').format(email=cli_email or '?')),
+                'none': (t('acct_agy_none_chip'), RED, t('acct_agy_none')),
+            }[state]
+            box = tk.Frame(body, bg=BAR_BG)
+            box.pack(fill='x', pady=(0, self.dp(8)))
+            inner = tk.Frame(box, bg=BAR_BG)
+            inner.pack(fill='x', padx=self.dp(14), pady=self.dp(12))
+            top = tk.Frame(inner, bg=BAR_BG)
+            top.pack(fill='x')
+            tk.Label(top, text=t('auth_agy'), font=FT_DLG_BTN_B, fg=FG, bg=BAR_BG,
+                     anchor='w').pack(side='left')
+            if state == 'here':
+                tk.Label(top, text=t('acct_source'), font=FT_DLG_HINT, fg=BLUE,
+                         bg=BAR_BG).pack(side='left', padx=(self.dp(8), 0))
+            tk.Label(top, text=chip, font=FT_DLG_HINT, fg=chip_fg, bg=BAR_BG,
+                     anchor='e').pack(side='right')
+            tk.Label(inner, text=words, font=FT_DLG_HINT, fg=DIM, bg=BAR_BG,
+                     anchor='w', justify='left',
+                     wraplength=inner_w - self.dp(28)).pack(fill='x', pady=(6, 0))
+            self._place_dialog(dlg, dw, dh_floor=dh)
+            return
 
         # ── the ways in: one card each, its state in plain words ──
         methods = account_methods(acc)
@@ -12975,7 +14978,12 @@ class Widget:
         # something to move onto, and not on the account already signed in,
         # where it would do nothing.
         st_cc = cc_state or getattr(self, '_cc_saved', None) or {}
-        profile = self._cc_profile_for(acc, st_cc or None)
+        # (Nor has the login of another folder: the main login never moves
+        # onto it, and none of the saved ones is its own.)
+        agy = account_provider(acc) == PROVIDER_AGY or bool(acc.get('cc_dir'))
+        # An Antigravity account has nothing to do with Claude Code's logins:
+        # no saved one is its own, and no switch leads to it.
+        profile = None if agy else self._cc_profile_for(acc, st_cc or None)
         # 🔴 One decision, two things drawn from it: this button and the
         # badge below. The module elects ONE profile as the account in use;
         # when each profile answered for itself, two of them could say yes at
@@ -12995,7 +15003,7 @@ class Widget:
             # login is proof enough. 2.9.1 showed the badge from it, and the
             # account page says "in use here" from the same reading (review of
             # 2026-09-26).
-            signed_in_here = bool(live_cc.get('org_source') == 'server'
+            signed_in_here = bool(not agy and live_cc.get('org_source') == 'server'
                                   and live_cc.get('org') == acc.get('org_id'))
         # And a switch is offered only when it is known whose login is live.
         # When nobody can say, the module refuses the switch anyway, and a
@@ -13061,7 +15069,10 @@ class Widget:
         # second badge beside the name.
 
         methods = account_methods(acc)
-        how = (t('auth_claude_code') if methods and methods[0] == AUTH_CC
+        how = (t('auth_agy') if methods and methods[0] == AUTH_AGY
+               else f"{t('auth_cc_dir')} ({cc_dir_show(acc.get('cc_dir') or '')})"
+               if methods and methods[0] == AUTH_CC_DIR
+               else t('auth_claude_code') if methods and methods[0] == AUTH_CC
                else t('auth_key') if methods else t('dlg_account_no_method'))
         sub_txt = ' \u00b7 '.join([x for x in (acc.get('email'), acc.get('plan'), how) if x])
         shown = elide(sub_txt, FT_DLG_HINT, room)
@@ -13231,6 +15242,9 @@ class Widget:
         list_frame.pack(fill='x')
 
         def rebuild():
+            # The list changed (added, removed, renamed): so do the blocks
+            # under the bars, whether or not this window is still open.
+            self._refresh_others()
             # An account page outlives the list it was opened from when the
             # list is opened again from the menu, and calls back into it on
             # save: by then this list is gone.
@@ -13359,7 +15373,12 @@ class Widget:
         """
         if not force and self.cfg.get('active_account') == acc_id:
             return False
+        bars_before = self._essential_bar_ids()
         self.cfg['active_account'] = acc_id
+        for a in self.cfg.get('accounts', []):
+            if a.get('id') == acc_id:
+                # Put on the bars, it is on show: whatever the list said.
+                a.pop('hidden', None)
         mirror_active(self.cfg)
         save_cfg(self.cfg)
         self._fetch_gen += 1
@@ -13371,6 +15390,19 @@ class Widget:
         self._last_data = None
         self._last_session_pct = None
         self._resets_at = []
+        # The labels are the account's too: another service calls its bars
+        # by other names, and what one account's windows were says nothing
+        # of the next one's.
+        self._agy_seen = {}
+        if self._relabel_bars():
+            self._update_minsize()
+            self._sync_ess_reset_mode()
+        if bars_before != self._essential_bar_ids():
+            # Each account has its own choice of bars: the layout follows.
+            self._apply_bar_selection()
+        # The account that left the bars takes a block under them, and the
+        # one that came up leaves its own.
+        self._refresh_others()
         self._push_taskbar_state()
         # Reset the countdown / dot so they restart for the new account.
         self._set_pulse(False)
@@ -13456,7 +15488,67 @@ class Widget:
             except tk.TclError:
                 pass
 
-        dw, dh = self._dlg_size(460, 250)
+        agy_busy = {'on': False}
+
+        def say(text, colour):
+            # In the window itself, which grows for it: the reading takes a
+            # few seconds, and its outcome belongs where the click was.
+            try:
+                if not dlg.winfo_exists():
+                    return
+                self._hold(dlg)
+                note.config(text=text, fg=colour)
+                if not note.winfo_manager():
+                    note.pack(fill='x', pady=(0, 8), before=buttons)
+                self._place_dialog(dlg, dw, dh_floor=dh)
+            except tk.TclError:
+                pass
+
+        def with_agy():
+            # The login is read where it is and nothing is asked of the
+            # user: the answer says whose it is, and that is the account.
+            if agy_busy['on']:
+                return
+            agy_busy['on'] = True
+            say(t('agy_linking'), DIM)
+
+            def work():
+                try:
+                    got, err = agy_accounts.usage(agy_run, fresh=True,
+                                                  scratch=DATA_DIR), None
+                except agy_accounts.AgyError as e:
+                    got, err = None, agy_say(e)
+                except Exception as e:
+                    got, err = None, _redact(str(e))
+                try:
+                    self.root.after(0, lambda: agy_done(got, err))
+                except (tk.TclError, RuntimeError):
+                    pass
+
+            threading.Thread(target=work, daemon=True).start()
+
+        def agy_done(got, err):
+            agy_busy['on'] = False
+            if err:
+                say(err, RED)
+                return
+            email = got.get('email') or ''
+            existing = find_agy_account(self.cfg, email) if email else next(
+                (a for a in self.cfg.get('accounts', [])
+                 if account_provider(a) == PROVIDER_AGY and not a.get('email')), None)
+            if existing is not None:
+                say(t('agy_already_added').format(name=existing.get('name') or '-'), DIM)
+                return
+            acc = {'id': _new_id(), 'name': t('agy_account_name'),
+                   'provider': PROVIDER_AGY, 'agy_linked': True,
+                   'session_key': '', 'org_id': '',
+                   'email': email, 'plan': ''}
+            self.cfg.setdefault('accounts', []).append(acc)
+            close()
+            self._set_active_account(acc['id'])
+            finish()
+
+        dw, dh = self._dlg_size(460, 330)
         dlg, body = self._build_dialog_frame(t('dlg_add_account'), dw, dh, key='add_account')
         tk.Label(body, text=t('dlg_add_how'), font=FT_DLG_H, fg=FG, bg=BG,
                  anchor='w').pack(fill='x', pady=(0, 12))
@@ -13482,7 +15574,50 @@ class Widget:
                t('dlg_add_cc_detail') if cc_there else t('cc_state_absent'),
                with_login, enabled=cc_there)
         option(t('auth_key'), t('dlg_add_key_detail'), with_key)
+        try:
+            agy_there = agy_accounts.login_present()
+        except Exception:
+            agy_there = False
+        option(t('auth_agy'),
+               t('dlg_add_agy_detail') if agy_there else t('agy_state_absent'),
+               with_agy, enabled=agy_there)
 
+        warned = set()
+
+        def with_dir(folder):
+            # The account is the folder: nothing is asked of the server to
+            # add it, and the first refresh reads it.
+            login, shown = cc_dir_login(folder), cc_dir_show(folder)
+            if login is None:
+                say(t('cc_dir_none').format(folder=shown), RED)
+                return
+            main = cc_dir_login(os.path.dirname(cc_accounts.cred_file()))
+            if (main and login['account'] and main['account'] == login['account']
+                    and folder not in warned):
+                # Said once, and the second click is the answer: the user
+                # may be about to sign in there as the other account.
+                warned.add(folder)
+                say(t('cc_dir_same_account').format(folder=shown), ORANGE)
+                return
+            name = os.path.basename(os.path.normpath(folder))
+            if name.lower().startswith('.claude-'):
+                name = name[len('.claude-'):]
+            acc = {'id': _new_id(), 'name': name or shown, 'cc_dir': folder,
+                   'session_key': '', 'org_id': login['org'], 'email': '', 'plan': ''}
+            self.cfg.setdefault('accounts', []).append(acc)
+            close()
+            finish()
+            self._refresh_others()
+            self.refresh()
+
+        # At most three: a card each, and the window has an end.
+        for folder in cc_dir_candidates(self.cfg)[:3]:
+            option(t('auth_cc_dir'),
+                   t('dlg_add_cc_dir_detail').format(folder=cc_dir_show(folder)),
+                   lambda f=folder: with_dir(f))
+
+        note = tk.Label(body, text='', font=FT_DLG_HINT, fg=DIM, bg=BG, anchor='w',
+                        wraplength=dw - 2 * DLG_PAD_X, justify='left')
         buttons = tk.Frame(body, bg=BG)
         buttons.pack(fill='x', pady=(4, 0))
         self._outline_pill(buttons, t('dlg_cancel'), close).pack(side='right')
@@ -13999,6 +16134,31 @@ if __name__ == '__main__':
         try:
             import cc_cli
             _code = cc_cli.main(sys.argv[2:], sys.modules[__name__])
+        except Exception:
+            import traceback
+            wlog('CLI    failed: ' + _redact(traceback.format_exc()))
+            _code = 1
+        sys.exit(_code)
+    # The Antigravity CLI connector checked from the command line, step by
+    # step: `--agy doctor`, with `--out FILE` for the packaged widget, which
+    # has no console to print to. The report names buckets and windows, and
+    # no whole address (agy_accounts.doctor).
+    if len(sys.argv) > 1 and sys.argv[1] == '--agy':
+        try:
+            _args = sys.argv[2:]
+            if _args[:1] != ['doctor']:
+                _lines, _code = ['usage: --agy doctor [--out FILE]'], 2
+            else:
+                _steps = agy_accounts.doctor(agy_run, scratch=DATA_DIR)
+                _lines = [f'{_state:<5} {_step:<13} {_redact(str(_detail))}'
+                          for _step, _state, _detail in _steps]
+                _code = 1 if any(_s[1] == 'fail' for _s in _steps) else 0
+            _text = '\n'.join(_lines) + '\n'
+            if '--out' in _args and _args.index('--out') + 1 < len(_args):
+                with open(_args[_args.index('--out') + 1], 'w', encoding='utf-8') as _f:
+                    _f.write(_text)
+            elif sys.stdout is not None:
+                sys.stdout.write(_text)
         except Exception:
             import traceback
             wlog('CLI    failed: ' + _redact(traceback.format_exc()))

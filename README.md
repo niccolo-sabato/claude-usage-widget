@@ -1,317 +1,383 @@
-# Claude Usage Widget for Windows
+# Claude Usage Widget para Windows (fork em português)
 
-> **Track your Claude.ai usage limits in real time from a tiny widget that sits in an empty spot of your Windows 11 taskbar.** Free, open source, no telemetry.
+> **Acompanhe em tempo real os limites de uso do Claude.ai, do Claude Code e do Antigravity CLI em um widget minúsculo que fica num espaço livre da barra de tarefas do Windows 11.** Gratuito, código aberto, sem telemetria.
 
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
-[![Windows](https://img.shields.io/badge/Windows-10%2F11-blue.svg)](https://github.com/niccolo-sabato/claude-usage-widget/releases/latest)
-[![Latest release](https://img.shields.io/github/v/release/niccolo-sabato/claude-usage-widget)](https://github.com/niccolo-sabato/claude-usage-widget/releases/latest)
-[![Downloads](https://img.shields.io/github/downloads/niccolo-sabato/claude-usage-widget/total.svg)](https://github.com/niccolo-sabato/claude-usage-widget/releases)
+[![Licença: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
+[![Windows](https://img.shields.io/badge/Windows-10%2F11-blue.svg)](https://github.com/marcosjmfilho/ia-usage-widget/releases/latest)
+[![Última versão](https://img.shields.io/github/v/release/marcosjmfilho/ia-usage-widget)](https://github.com/marcosjmfilho/ia-usage-widget/releases/latest)
+[![Downloads](https://img.shields.io/github/downloads/marcosjmfilho/ia-usage-widget/total.svg)](https://github.com/marcosjmfilho/ia-usage-widget/releases)
 
-![The widget on the Windows 11 taskbar showing a single session bar](docs/images/taskbar-single.png)
+Este repositório é um **fork** do [Claude Usage Widget](https://github.com/niccolo-sabato/claude-usage-widget), de Niccolò Sabato (licença MIT). Tudo o que o original faz continua aqui; o fork acrescenta a tradução para o português do Brasil, contas do Antigravity CLI, todas as contas na tela ao mesmo tempo, um layout em anéis e a leitura de um segundo login do Claude Code.
 
-![The widget on the Windows 11 taskbar showing the session and weekly bars](docs/images/taskbar-double.png)
+![O layout em anéis, com uma conta do Antigravity e uma do Claude](docs/images/rings.png)
 
-*A thin bar that drops into a free spot of your taskbar and shows your Claude usage at a glance, without stealing a single pixel from the windows you actually work in. Show one bar for the smallest footprint, or two or three side by side.*
+![A faixa de anéis, em uma linha, para a barra de tarefas](docs/images/rings-strip.png)
 
-A lightweight desktop tool that shows your **Claude.ai session limit, weekly limit and Sonnet limit** as live progress bars so you never get cut off mid-conversation. It is **designed to sit on a free spot of the Windows 11 taskbar** in its compact **essential mode**: low profile, never overflows the screen, never blocks your work. The position you choose is remembered across restarts, so once you place it you never have to touch it again.
+## O que este fork acrescenta
 
-## Features at a glance
+- **Português (Brasil):** interface, instalador, guia da chave de sessão e extensão do navegador traduzidos
+- **Contas do Antigravity CLI:** a cota do Google é lida pelo próprio `agy` (`agy usage --json`); nada é colado e o widget não guarda nenhuma credencial do Google
+- **Todas as contas de uma vez:** a conta principal nas barras e cada uma das outras num bloco próprio, com o nome e as mesmas barras
+- **Contas e barras:** um submenu para escolher quais contas ficam no widget e, em cada conta, quais indicadores aparecem
+- **Layout em anéis:** um anel por limite, com o ícone do modelo, o percentual e o horário do reset; no modo essencial vira uma faixa de uma linha (cerca de 36 px) para a barra de tarefas
+- **Segundo login do Claude Code:** uma pasta própria (por exemplo `~/.claude-trabalho`, usada por um comando como `claude-trabalho`) entra como conta; o login é só lido, nunca renovado nem alterado
+- **Barras do mesmo tamanho** em todas as contas, e a janela não sai mais do monitor quando chegam mais contas
+- **Atualizações do próprio fork:** o widget procura versões novas nas [releases deste repositório](https://github.com/marcosjmfilho/ia-usage-widget/releases)
 
-- **Lives on the taskbar** in a compact essential mode, or as a full window when you want the detail
-- **Three live usage bars:** session (5h), weekly (7d) and the per-model weekly limit, each with a reset countdown
-- **Pick the bars you want:** show one, two or three at once, side by side or stacked; the same choice applies to both modes
-- **Multiple accounts:** save several Claude logins, switch instantly, each with its own name and colour
-- **Switch Claude Code between your accounts** from the widget, with each saved login renewed and checked before it goes live
-- **Bar colours your way:** a fixed colour per bar (with an in-app picker), or a dynamic palette that tracks the usage level
-- **Refresh countdown** shown as a quiet pulsing dot or as a numeric value, your choice
-- **Threshold toast notifications** when session usage crosses 25 / 50 / 75 / 90 / 95 / 100 %
-- **Start with Windows:** one toggle in the menu (General) to launch the widget at sign-in
-- **Win11 taskbar progress overlay** under the app icon, colour-coded by usage
-- **Always on top, never steals focus,** position remembered across restarts and updates
-- **One-click setup** with the companion browser extension, or a manual fallback
-- **Auto-update** from GitHub, **three languages** (EN / IT / JA), **no telemetry**
-
-## Why this widget
-
-If you use **Claude.ai** for hours every day (developers on Claude Code, writers, researchers, students), you have probably hit the dreaded *"You've reached your usage limit"* message at the worst possible moment. Anthropic does not surface your usage anywhere while you work: you have to dig into a settings page.
-
-This widget keeps that information one glance away:
-
-- **Session bar (5 hours):** how much of the rolling 5-hour window you have burned
-- **Weekly bar (7 days):** how much of your weekly quota you have used across all models
-- **Per-model bar (7 days):** the weekly limit for the model Claude.ai scopes it to; the bar is labelled with that model's name
-- **Reset countdown:** exactly when each bar refreshes (`reset 22:10 (52min)`)
-
-Each bar has its own fixed colour so you can tell them apart at a glance, and you can change any of them from a built-in colour picker. Prefer a colour that tracks urgency instead? Switch on the **dynamic** palette and every bar is coloured by its usage level: blue when low, amber in the middle, red when high.
-
-## Built to live on the Windows 11 taskbar
-
-This is the feature that sets the widget apart. In **essential mode** it collapses to a single thin bar that fits right into the empty stretch of the taskbar, next to the clock or your pinned icons. You see your usage all the time, and it never gets in the way.
-
-- **Sized for an empty spot of the taskbar.** Switch to essential mode (right-click the bar, or double-click the orange corner dot) and the widget shrinks to a low-profile strip that sits above the taskbar without spilling onto the desktop. Drag the orange dot to make it as narrow as the gap you have: a single bar goes down to 150 px, three side by side to 315 px, depending on what you keep on screen.
-- **Stays out of the way of every other window.** The widget is a floating tool, hidden by default from the taskbar button list and from Win+Tab, so it never steals focus and never appears in the alt-tab rotation. It uses Win32 `WS_EX_NOACTIVATE`, so clicking the widget never moves your foreground window.
-- **Always on top, even over the taskbar.** Topmost is re-asserted continuously, plus on focus and visibility events, so it never slips behind another app or the taskbar's own panel.
-- **Position is always saved.** Drag it once to wherever you want it (above the taskbar, on a second monitor, in a corner) and it stays there across restarts, refreshes and updates. Auto-saved on every successful refresh as a backstop against force-kills.
-- **Survives monitor changes.** If you unplug a monitor, dock, or rearrange your displays, the widget stays on screen instead of vanishing, and returns to its spot when the original monitor comes back.
-- **Smooth expand / collapse.** The optional extra bars grow **upward**, never down, so the widget's bottom edge stays anchored exactly where you placed it.
-
-## A compact display, set up your way
-
-Essential mode is flexible. Show just the session bar for the smallest footprint, or put two or three bars **side by side on a single row** so you can watch session, weekly and Sonnet usage at the same time without ever expanding the widget.
-
-![Essential mode with the session and weekly bars side by side](docs/images/essential-multibar.png)
-
-- **Pick the bars you want.** The **Bars to show** menu lets you choose which bars appear (any of session, weekly and the per-model bar; at least one is always shown). Bar widths adapt automatically and the window widens only as much as needed, growing to the left so the menu button stays put.
-- **Hamburger menu** on the multi-bar row: a small button opens the settings menu and keeps the reset labels clear of the bottom-right controls.
-- **The corner dots say what they do.** Hover the orange one and it tells you that dragging resizes the widget and a double-click switches mode; hover the white one and it says whether the click will open the full view or close it again.
-- **Reset labels that shrink with the widget.** A bar reads `reset Sat 11:00 (2d 5h)` when there is room, drops the word to `Sat 11:00 (2d 5h)` as you drag the widget narrower, and shows `11:00 (2d 5h)` under each bar of the side-by-side strip, so you always know when each one refreshes even in the tightest layout.
-- **Or decide what that line carries.** **Display > Under the bars** switches the reset time and the time left independently. Keep both, keep the one you actually read, or turn both off and let the strip come down to what the bars themselves need. Nothing is lost either way: hovering a bar shows the reset in full, along with the account the numbers belong to.
-- **Refresh countdown, your way.** The time to the next data refresh is shown as a quiet pulsing dot on the session bar (default), or as a numeric value if you switch **Countdown** to **Numeric**. A **Sync time** toggle shows or hides the timestamp of the last update.
-
-## How narrow it goes
-
-Every part of the strip is either optional or measured against what it actually
-draws, so the width you end up with is the width of what you chose to see.
-
-| On screen | Minimum width |
-|---|---|
-| One bar, time left only | 150 px |
-| Two bars, time left only | 242 px |
-| Three bars, time left only | 315 px |
-
-![One bar at its minimum width](docs/images/essential-time-left.png)
-
-![Two bars at their minimum width](docs/images/essential-time-left-2bars.png)
-
-![Three bars at their minimum width](docs/images/essential-time-left-3bars.png)
-
-Those are with **Sync time in bar** off and **Under the bars** left with the time
-until reset alone. The defaults show more and need more: 193 px for a single bar
-and 418 px for three.
-
-Up to 2.8.51 much of that width was reserved whether or not anything used it.
-The reset label was always drawn in full, so the widest form set the minimum; the
-word a failed refresh writes was reserved inside every bar even while nothing had
-failed; and each bar was given a fixed amount of room rather than what its own
-contents measure. All three are gone, which is what makes the numbers above
-reachable without anything being clipped.
-
-## A full view when you want the detail
-
-Want a proper window? Double-click the orange corner dot (or pick **Normal mode** from the menu) and the widget becomes a standard window with a title bar, section labels and reset times. It stacks the same bars you selected, so your choice carries across both modes.
-
-![Standard mode with the usage bars stacked](docs/images/normal-expanded.png)
-
-Switch back to essential mode the same way. Whichever mode you choose is remembered, and the window always grows upward so it never jumps away from its taskbar spot.
+Cada item está detalhado mais abaixo, em [Funcionalidades](#funcionalidades).
 
 ## Download
 
-[**Download latest release**](https://github.com/niccolo-sabato/claude-usage-widget/releases/latest) - one-click installer (~15 MB)
+[**Baixar a última versão**](https://github.com/marcosjmfilho/ia-usage-widget/releases/latest) - instalador de um clique (~14 MB)
 
 | | |
 |---|---|
-| **Platform** | Windows 10 (1809+) and Windows 11, x64 |
-| **Install size** | ~50 MB on disk |
-| **Auto-update** | Yes, in-app via GitHub Releases |
-| **Telemetry** | None |
-| **Source** | 100 % open source ([widget.pyw](src/widget.pyw)) |
+| **Plataforma** | Windows 10 (1809+) e Windows 11, x64 |
+| **Espaço em disco** | ~50 MB |
+| **Atualização automática** | Sim, pelo próprio widget, via GitHub Releases deste fork |
+| **Telemetria** | Nenhuma |
+| **Código** | 100 % aberto ([widget.pyw](src/widget.pyw)) |
 
-## Setup in under a minute
+> **O instalador não é assinado.** O Windows SmartScreen pode avisar na primeira execução: use **Mais informações → Executar assim mesmo**. Cada release traz o SHA-256 do instalador para conferência.
 
-1. **Install** `ClaudeUsage-Setup.exe` and launch the widget.
-2. **Install the [Claude Session Key](https://chromewebstore.google.com/detail/claude-session-key/ppofmhjkjfinjpidlidepeonimpjmadj) extension** (Chrome / Edge / Brave / any Chromium browser).
-3. Open Claude.ai and click the extension icon, then **Copy to Clipboard**. On Chrome it opens in the side panel, so it stays put while you paste.
-4. Paste the key into the widget's setup dialog. Done.
+## Visão geral
 
-The widget connects to Claude.ai using the same browser session you are already logged into. No API key, no password, no OAuth.
+Uma ferramenta leve de área de trabalho que mostra o **limite da sessão, o limite semanal e o limite por modelo** como barras (ou anéis) de progresso ao vivo, para você nunca ser cortado no meio de uma conversa. Ela foi **pensada para ficar num espaço livre da barra de tarefas do Windows 11**, no **modo essencial**: perfil baixo, nunca ultrapassa a tela, nunca atrapalha o trabalho. A posição escolhida é lembrada entre reinícios.
 
-> **Don't want to install the extension?** The setup guide built into the widget shows how to grab the session key manually from your browser settings or DevTools. Two extra clicks.
+![O widget na barra de tarefas do Windows 11 com uma barra de sessão](docs/images/taskbar-single.png)
 
-## Features
+![O widget na barra de tarefas do Windows 11 com as barras de sessão e semanal](docs/images/taskbar-double.png)
 
-### Live monitoring
-- Three usage bars with reset times and a live countdown to the next refresh
-- Auto refresh every 3 minutes by default, configurable from 10 seconds to 1 hour
-- Instant refresh when a reset time is reached, no waiting for the next tick
-- **Threshold notifications**: native Windows toast when session usage crosses 25 / 50 / 75 / 90 / 95 / 100 %, so you know you are approaching the limit even when focused on another window. Toggle on/off from the menu.
-- **Optional Win11 taskbar progress overlay** under the app icon: fill width tracks session usage, colour escalates from accent (0-74 %) to yellow (75-89 %) to red (90 % +). The same overlay Edge or Explorer paint during a download.
+*As capturas das barras são do projeto original, com a interface em inglês. O widget abre em inglês na primeira vez: para usar em português, abra o menu e escolha **General > Language > Português (Brasil)**.*
 
-### Display
-- **Essential mode** for the taskbar: compact, no title bar, one or several bars side by side, all controls condensed at the bottom right
-- **Standard mode** for desktop placement: full title bar, the selected bars stacked with labels and section dividers
-- **Bars to show** picker: choose which bars appear; the same choice drives both modes
-- **Bar colours**: a fixed colour per bar chosen from an in-app picker (four presets plus a full colour wheel), or a dynamic palette that colours every bar by its usage level
-- **Dark or light theme**: the light one is a full palette, not an inverted dark one. Tk builds a widget with the colour it is given, so the choice applies when the widget starts and the menu has a restart right under it
-- **Weekly split**: the 7-day bar can be divided into 3 to 7 equal parts, for instance one for each day you work, so you can see how many days' worth of the week you have used. Off by default, under Display > Weekly split
+- **Fica na barra de tarefas** num modo essencial compacto, ou vira uma janela completa quando você quer o detalhe
+- **Três indicadores ao vivo:** sessão (5h), semanal (7d) e o limite semanal por modelo, cada um com a contagem até o reset
+- **Escolha o que aparece:** um, dois ou três indicadores, lado a lado ou empilhados, por conta
+- **Várias contas e vários serviços:** Claude.ai, Claude Code e Antigravity CLI, todas na tela ou só as selecionadas
+- **Troca do Claude Code entre contas** pelo widget, com cada login salvo renovado e conferido antes de entrar em uso
+- **Cores do seu jeito:** uma cor fixa por barra (com seletor embutido) ou uma paleta dinâmica que acompanha o nível de uso
+- **Notificações por faixa** quando o uso da sessão cruza 25 / 50 / 75 / 90 / 95 / 100 %
+- **Iniciar com o Windows:** uma opção no menu (Geral)
+- **Sempre no topo, nunca rouba o foco,** posição lembrada entre reinícios e atualizações
+- **Quatro idiomas** (EN / IT / JA / PT-BR), **sem telemetria**
 
-- **Countdown as a pulsing green dot** (default) or as a numeric value, your choice
-- **Sync time** display toggle for the last-update timestamp
-- Native Windows 11 design language: DWM rounded corners, translucent background, anti-aliased pill buttons rendered with a 4x supersample
-- DPI-aware: tested at 100 %, 125 %, 150 %, 175 % and 200 % scaling; dialogs auto-size so nothing is clipped on high-DPI displays, and an account page taller than the screen scrolls, with its buttons always in view
+## Por que este widget
 
-![The widget in the light theme](docs/images/normal-light.png)
+Se você usa o **Claude.ai** por horas todos os dias (quem programa com o Claude Code, escreve, pesquisa ou estuda), provavelmente já recebeu o temido *"You've reached your usage limit"* no pior momento possível. A Anthropic não mostra o uso em nenhum lugar enquanto você trabalha: é preciso ir até uma página de configurações.
 
-### Accounts
-- **Save multiple Claude logins** and switch between them instantly; the widget refreshes to the selected account right away
-- Each row shows the **name, email, plan and how that account is read**, next to an avatar of your own: its initials, a short text of up to three characters, or one of thirty monochrome icons, over a background and a symbol colour you pick
-- The accounts window also says **which account Claude Code is signed in as on that machine**, which is not necessarily the account the widget is showing
-- **One page per account**: open it with Manage to see the plan, the subscription status, the organisation and the extra-usage state, rename it, pick its colour, and manage both credentials in one place
-- **Limit resets**: when Anthropic grants an account a usage-limit reset, its page shows how many are left and until when, and uses one after a confirmation. A full reset and a 5-hour reset each have their own line and their own button. Resets can only be redeemed from claude.ai, so this needs the account's session key
-- Adding an account that is **already in the list** updates it instead of creating a duplicate: the organisation decides, with the email as a fallback, so the same account is recognised however it was added
-- A login that belongs to **more than one organization**, such as a personal and a team one, can be added once for each: the widget asks which organization to track and marks the ones already in the list
+Este widget deixa essa informação a um olhar de distância:
 
-![The accounts window](docs/images/accounts.png)
+- **Barra da sessão (5 horas):** quanto da janela móvel de 5 horas já foi consumido
+- **Barra semanal (7 dias):** quanto da cota semanal foi usado, somando todos os modelos
+- **Barra por modelo (7 dias):** o limite semanal do modelo que o Claude.ai trata à parte; a barra leva o nome desse modelo
+- **Contagem até o reset:** exatamente quando cada barra zera (`reset 22:10 (52min)`)
 
-The account page, behind **Manage**, and the avatar picker behind the circle:
+Cada barra tem a sua cor fixa, para distinguir de relance, e qualquer uma pode ser trocada no seletor de cores. Prefere uma cor que indique urgência? Ligue a paleta **dinâmica** e cada barra passa a ser colorida pelo nível de uso: azul quando baixo, âmbar no meio, vermelho quando alto.
 
-![The account page](docs/images/account-page.png)
-![Choosing an account avatar](docs/images/account-avatar.png)
+## Feito para a barra de tarefas do Windows 11
 
+É o que diferencia o widget. No **modo essencial** ele se reduz a uma faixa fina que cabe no trecho vazio da barra de tarefas, ao lado do relógio ou dos ícones fixados. O uso fica sempre à vista e nunca atrapalha.
 
-### Signing in with Claude Code
+- **Do tamanho de um espaço livre da barra de tarefas.** Mude para o modo essencial (clique direito na barra, ou duplo clique no ponto laranja do canto) e o widget encolhe para uma faixa baixa, que fica sobre a barra de tarefas sem invadir a área de trabalho. Arraste o ponto laranja para deixá-lo tão estreito quanto o espaço que você tem: uma barra chega a 150 px, três lado a lado a 315 px.
+- **Não disputa espaço com as outras janelas.** O widget é uma ferramenta flutuante, fora da lista de botões da barra de tarefas e do Win+Tab: não rouba o foco e não entra no alt-tab. Usa `WS_EX_NOACTIVATE` do Win32, então clicar nele nunca tira a sua janela do primeiro plano.
+- **Sempre no topo, inclusive sobre a barra de tarefas.** A condição de janela no topo é reafirmada continuamente, para ele nunca ficar atrás de outro aplicativo.
+- **A posição é sempre salva.** Arraste uma vez para onde quiser (sobre a barra de tarefas, num segundo monitor, num canto) e ele fica lá entre reinícios, atualizações de dados e de versão.
+- **Sobrevive a mudanças de monitor.** Se você desconectar um monitor ou reorganizar as telas, o widget continua visível em vez de sumir, e volta ao lugar quando o monitor original retorna.
+- **Cresce para cima.** As barras e as contas extras aparecem **para cima**, nunca para baixo: a borda inferior fica ancorada exatamente onde você a colocou.
 
-- The widget can read your usage through the **OAuth token Claude Code already keeps on your machine**, instead of a pasted session key. Nothing to copy, and it renews itself every time the CLI runs
-- Works with **Claude Code from the terminal and from the VS Code extension**, which share the same login. It does **not** work with the Claude Desktop app, which keeps its credentials elsewhere
-- An account can hold **both credentials at once**. The login is preferred because it maintains itself, and if the token has expired the widget falls back to the session key without saying anything. You can also pin an account to one of the two
-- The token is tied to whoever signed in last. The widget checks that it belongs to the account it is about to display, so switching Claude Code accounts never shows one account's numbers under another account's name
-- Tokens last hours, not weeks. When one expires and there is no key to fall back on, the widget says to run `claude` once
-- **Switch Claude Code between accounts** from the account list or an account's page. The widget keeps a saved login for each account and puts it back when you switch; the switch applies at once, in every Claude Code session already open
-- Before a saved login goes live, the widget renews it with the request Claude Code itself uses, so a login the server no longer accepts is refused with the reason instead of being written, and Claude Code is not left signed out. Each account row shows the state of its saved login, and **Verify** checks it on demand: a saved login is renewed and kept, the login in use is only asked about, never renewed
-- Saved logins live in `%USERPROFILE%\.claude-accounts\`, readable only by your Windows user. Before it writes Claude Code's credentials file (on a switch, or to add the organization a fresh sign-in leaves out) the widget keeps a copy of it, and it never saves a login under an account's name without first making sure the login belongs to that account
-- **From a script**, on the same rules: `"Claude Usage.exe" --cc list | save NAME | switch NAME [--force] | verify NAME | resolve NAME | sync | doctor`. `NAME` is a saved login or the name of an account in the widget; `--quiet` answers in one line (doctor always answers in full), `--out FILE` writes the answer to a file (the widget has no console). Exit codes: 0 done, 2 refused with nothing written, 3 stopped before switching the login, 4 written but not read back as expected, 1 an unexpected error, possibly after a write: check the credentials file (`doctor` says whose the login in use is). `verify` answers 0 when the login works, 2 when the server refused it, 3 when nothing could be learned
+## Uma exibição compacta, do seu jeito
 
-### Authentication and setup
-- Companion **[Claude Session Key](https://chromewebstore.google.com/detail/claude-session-key/ppofmhjkjfinjpidlidepeonimpjmadj) extension** copies your session key with one click; it opens in **Chrome's side panel**, and as a popup on Brave and on any browser without one
-- Built-in setup guide with manual fallback (browser settings or DevTools) if you would rather not install the extension
-- **Multiple accounts**: save more than one Claude login and switch between them in a click; each keeps its own credentials, name, email and plan
-- **Two ways in**: a session key from the browser, or the Claude Code login already on the machine. Adding an account starts by choosing between them
-- **Multi-organization support**: if a login belongs to more than one Claude org (personal + team), the widget asks which one to track, with the one Claude.ai used last preselected. Renewing an account's key keeps its organization
+O modo essencial é flexível. Mostre só a barra da sessão, para ocupar o mínimo, ou ponha duas ou três barras **lado a lado numa única linha**.
 
-### Localization
-- Three languages: **English, Italian (Italiano), Japanese (日本語)**
-- The installer auto-selects the language matching your Windows system language
+![Modo essencial com as barras de sessão e semanal lado a lado](docs/images/essential-multibar.png)
 
-### Updates and maintenance
-- Auto-update from GitHub releases with a single click: the new installer is downloaded, run silently, and the widget relaunches itself
-- Single-instance enforcement: launching the executable twice just brings the running widget to the front
-- Crash-resilient: structured logs in `%LOCALAPPDATA%\Claude Usage\widget.log`, separate `crash.log` capped at 256 KB, geometry auto-saved every refresh
+- **Escolha as barras.** O menu **Barras a exibir** define quais aparecem (pelo menos uma fica sempre). As larguras se ajustam sozinhas e a janela alarga apenas o necessário, crescendo para a esquerda, para o botão do menu não sair do lugar.
+- **Os pontos do canto dizem o que fazem.** Passe o mouse sobre o laranja e ele informa que arrastar redimensiona e que o duplo clique troca de modo; sobre o branco, se o clique abre a visão completa ou a fecha.
+- **Rótulos de reset que encolhem com o widget.** Uma barra mostra `reset sáb 11:00 (2d 5h)` quando há espaço, reduz para `sáb 11:00 (2d 5h)` conforme você estreita, e mostra `11:00 (2d 5h)` sob cada barra da faixa lado a lado.
+- **Ou decida o que essa linha carrega.** **Exibição > Abaixo das barras** liga e desliga, separadamente, o horário do reset e o tempo restante. Nada se perde: passar o mouse sobre uma barra mostra o reset por extenso e a conta a que os números pertencem.
+- **Contagem regressiva, do seu jeito.** O tempo até a próxima leitura aparece como um ponto pulsante discreto (padrão) ou como número, em **Contagem regressiva > Numérica**. **Hora da sincronização na barra** mostra ou esconde o horário da última atualização.
 
-### Privacy
-- Your data goes **only** to Anthropic: `claude.ai/api/organizations/*/usage` with a session key, the exact endpoint Claude.ai itself uses (and `.../reset_rate_limits` when you use a limit reset), `api.anthropic.com` with a Claude Code token, and `platform.claude.com` to renew a saved login before a switch or on Verify. The only other request is the update check to GitHub, which carries no credential and nothing about you (`"update_check_enabled": false` turns it off)
-- No analytics, no telemetry, no third-party services, no phoning home
-- Session key stored locally in `%LOCALAPPDATA%\Claude Usage\config.json`; saved Claude Code logins in `%USERPROFILE%\.claude-accounts\`. The details are in [PRIVACY.md](PRIVACY.md)
-- 100 % open source: every line of code is auditable
+### Até onde ele estreita
 
-## Controls
-
-### Title bar (standard mode)
-| Element | Action |
+| Na tela | Largura mínima |
 |---|---|
-| Claude icon + "Claude Usage" | Drag to move |
-| Current time | System clock (HH:MM) |
-| ↻ | Force immediate refresh |
-| ≡ | Settings menu |
-| ✕ | Quit (saves geometry) |
+| Uma barra, só o tempo restante | 150 px |
+| Duas barras, só o tempo restante | 242 px |
+| Três barras, só o tempo restante | 315 px |
 
-### Corner dots and hamburger
-| Control | Gesture | Action |
+![Uma barra na largura mínima](docs/images/essential-time-left.png)
+
+![Duas barras na largura mínima](docs/images/essential-time-left-2bars.png)
+
+![Três barras na largura mínima](docs/images/essential-time-left-3bars.png)
+
+Essas medidas valem com **Hora da sincronização na barra** desligada e **Abaixo das barras** só com o tempo restante. O padrão mostra mais e pede mais: 193 px para uma barra e 418 px para três.
+
+## Uma visão completa quando você quer o detalhe
+
+Quer uma janela de verdade? Dê um duplo clique no ponto laranja (ou escolha **Modo normal** no menu) e o widget vira uma janela padrão, com barra de título, rótulos e horários de reset. Ela empilha as mesmas barras que você selecionou.
+
+![Modo normal com as barras empilhadas](docs/images/normal-expanded.png)
+
+Volte ao modo essencial do mesmo jeito. O modo escolhido é lembrado.
+
+## Configuração em menos de um minuto
+
+Há três formas de conectar uma conta; a tela **Adicionar conta** começa perguntando qual delas.
+
+**Com o Claude Code já instalado (nada para colar):**
+
+1. **Instale** o `ClaudeUsage-Setup.exe` e abra o widget.
+2. Em **Adicionar conta**, escolha **Login do Claude Code**. O widget lê o login que o Claude Code já mantém na máquina.
+
+**Com a chave de sessão do navegador:**
+
+1. **Instale** o `ClaudeUsage-Setup.exe` e abra o widget.
+2. **Instale a extensão [Claude Session Key](https://chromewebstore.google.com/detail/claude-session-key/ppofmhjkjfinjpidlidepeonimpjmadj)** (Chrome / Edge / Brave / qualquer navegador Chromium). A extensão na loja é a do autor original.
+3. Abra o Claude.ai, clique no ícone da extensão e em **Copiar**. No Chrome ela abre no painel lateral.
+4. Cole a chave na tela de configuração do widget. Pronto.
+
+> **Não quer instalar a extensão?** O guia embutido no widget mostra como pegar a chave de sessão manualmente, pelas configurações do navegador ou pelo DevTools.
+
+**Com o Antigravity CLI:** em **Adicionar conta**, escolha **Login do Antigravity CLI**. Veja [Contas do Antigravity CLI](#contas-do-antigravity-cli).
+
+## Funcionalidades
+
+### Monitoramento ao vivo
+- Três indicadores com horário de reset e contagem regressiva até a próxima leitura
+- Atualização automática a cada 3 minutos por padrão, configurável de 10 segundos a 1 hora
+- Atualização imediata quando um horário de reset é atingido
+- **Notificações por faixa:** notificação nativa do Windows quando o uso da sessão cruza 25 / 50 / 75 / 90 / 95 / 100 %. Liga e desliga pelo menu
+- **Progresso no ícone da barra de tarefas do Win11** (opcional): o preenchimento acompanha o uso da sessão e a cor vai do destaque (0-74 %) ao amarelo (75-89 %) e ao vermelho (90 % ou mais)
+
+### Exibição
+- **Modo essencial** para a barra de tarefas: compacto, sem barra de título, uma ou várias barras lado a lado
+- **Modo normal** para a área de trabalho: barra de título completa e as barras selecionadas empilhadas
+- **Layout em barras ou em anéis**, escolhido no menu
+- **Cores das barras:** uma cor fixa por barra, escolhida num seletor (quatro predefinições e um círculo cromático), ou uma paleta dinâmica pelo nível de uso
+- **Tema escuro ou claro:** o claro é uma paleta completa, não o escuro invertido. A escolha vale a partir do início do widget, e o menu traz um botão de reinício logo abaixo
+- **Divisão semanal:** a barra de 7 dias pode ser dividida em 3 a 7 partes iguais, por exemplo uma para cada dia de trabalho. Desligada por padrão, em Exibição > Divisão semanal
+- Visual nativo do Windows 11: cantos arredondados do DWM, fundo translúcido, botões suavizados
+- Compatível com DPI: testado em 100 %, 125 %, 150 %, 175 % e 200 %
+
+![O widget no tema claro](docs/images/normal-light.png)
+
+### Layout em anéis
+
+![O layout em anéis](docs/images/rings.png)
+
+- **Menu → Layout em anéis** troca as barras por anéis: uma linha por conta, um anel por limite, desenhado em volta do ícone dos modelos que ele conta, com o percentual embaixo e depois a janela e o horário do reset (`5h · 14:04`). **Layout em barras** traz as barras de volta
+- A cor do anel acompanha o uso: azul abaixo de 50 %, âmbar abaixo de 85 %, vermelho daí em diante
+- Não há barra de título neste layout: uma linha fina no topo mantém o relógio, a atualização e o menu, e o widget é arrastado por qualquer ponto dela
+- Cada linha fica sob o nome da sua conta: a principal na linha do topo, as outras acima dos seus anéis, onde um clique torna aquela conta a principal
+- Passar o mouse sobre um anel diz de quem é a conta, qual é o limite e o reset por extenso. Uma conta que não pôde ser lida diz o motivo na sua linha
+- O **modo essencial** (pelo menu, ou duplo clique no ponto do canto) dobra o layout em anéis numa linha só, para a barra de tarefas: todas as contas lado a lado, um anel pequeno por limite com o percentual ao lado e um traço entre as contas. Cerca de 36 px de altura, e da largura exata do conteúdo
+- O modo acompanha a troca de layout: uma faixa de barras vira a faixa de anéis, e vice-versa
+
+![A faixa de anéis](docs/images/rings-strip.png)
+
+### Todas as contas de uma vez
+
+- Com mais de uma conta na lista, o widget mostra todas: a conta principal nas barras, como sempre, e cada uma das outras num bloco abaixo, com o nome e as barras escolhidas para ela, desenhadas do mesmo tamanho, com o reset sob cada uma
+- A barra de título passa a trazer o nome da conta principal (*Trabalho · Claude*), e um clique no nome de um bloco coloca aquela conta nas barras
+- Todas as contas são lidas na mesma atualização, uma depois da outra; uma conta que não está nas barras é lida no máximo uma vez por minuto. A que não puder ser lida diz o motivo no próprio bloco, sem afetar as demais
+- Os blocos aparecem no modo normal e na visão essencial expandida; a faixa essencial recolhida de barras mostra só a conta principal. No layout em anéis, a faixa mostra todas
+
+### Contas e barras: escolher o que aparece
+
+![O submenu Contas e barras](docs/images/accounts-and-bars.png)
+
+Com mais de uma conta, o menu ganha a página **Contas e barras**:
+
+- **Contas a exibir** escolhe quais contas ficam no widget. Uma conta retirada não é desenhada nem lida; a última em exibição sempre fica, e a conta principal, se retirada, passa as barras para a próxima
+- **Barras a exibir** lista cada conta em exibição com os seus limites, pelos nomes que eles têm naquele serviço, e cada conta guarda a própria escolha: uma pode mostrar só a sessão enquanto outra mostra os três. Barras, blocos e anéis seguem essa escolha; pelo menos um indicador por conta sempre fica
+- Uma conta que ainda não fez a própria escolha segue a do widget
+
+Com uma única conta, **Barras a exibir** continua em **Exibição**, como no original.
+
+### Contas
+- **Salve vários logins** e alterne entre eles na hora
+- Cada linha mostra o **nome, o e-mail, o plano e como aquela conta é lida**, ao lado de um avatar seu: iniciais, um texto de até três caracteres ou um de trinta ícones, sobre as cores que você escolher
+- A janela de contas também informa **com qual conta o Claude Code está conectado naquela máquina**, que não é necessariamente a que o widget está mostrando
+- **Uma página por conta:** abra com **Gerenciar** para ver o plano, a situação da assinatura, a organização e o uso extra, renomear, escolher a cor e administrar as credenciais
+- **Resets de limite:** quando a Anthropic concede a uma conta um reset de limite, a página mostra quantos restam e até quando, e usa um depois de uma confirmação. Isso exige a chave de sessão da conta
+- Adicionar uma conta que **já está na lista** atualiza a existente em vez de duplicar
+- Um login que pertence a **mais de uma organização** (pessoal e de equipe, por exemplo) pode ser adicionado uma vez para cada
+
+![A janela de contas](docs/images/accounts.png)
+
+A página da conta, atrás de **Gerenciar**, e o seletor de avatar:
+
+![A página da conta](docs/images/account-page.png)
+![Escolhendo o avatar de uma conta](docs/images/account-avatar.png)
+
+### Entrar com o Claude Code
+
+- O widget pode ler o uso pelo **token OAuth que o Claude Code já mantém na máquina**, em vez de uma chave de sessão colada. Nada para copiar, e ele se renova a cada execução do CLI
+- Funciona com o **Claude Code do terminal e da extensão do VS Code**, que compartilham o mesmo login. **Não** funciona com o aplicativo Claude Desktop, que guarda as credenciais em outro lugar
+- Uma conta pode ter **as duas credenciais ao mesmo tempo**. O login é preferido porque se mantém sozinho; se o token expirou, o widget recorre à chave de sessão sem avisar. Também dá para fixar a conta em uma das duas
+- O token pertence a quem entrou por último. O widget confere se ele é da conta que vai exibir, então trocar de conta no Claude Code nunca mostra os números de uma conta sob o nome de outra
+- Tokens duram horas, não semanas. Quando um expira e não há chave de reserva, o widget pede para rodar `claude` uma vez
+- **Troque o Claude Code de conta** pela lista de contas ou pela página de uma conta. O widget guarda um login salvo por conta e o recoloca na troca, que vale na hora, em todas as sessões abertas do Claude Code
+- Antes de um login salvo entrar em uso, o widget o renova com a mesma requisição que o Claude Code usa: um login que o servidor não aceita mais é recusado com o motivo, em vez de ser gravado. **Verificar** confere sob demanda
+- Os logins salvos ficam em `%USERPROFILE%\.claude-accounts\`, legíveis só pelo seu usuário do Windows. Antes de gravar o arquivo de credenciais do Claude Code, o widget guarda uma cópia dele
+- **Por script**, com as mesmas regras: `"Claude Usage.exe" --cc list | save NOME | switch NOME [--force] | verify NOME | resolve NOME | sync | doctor`. `--quiet` responde em uma linha, `--out ARQUIVO` grava a resposta num arquivo (o widget não tem console). Códigos de saída: 0 feito, 2 recusado sem nada gravado, 3 parou antes de trocar o login, 4 gravado mas não lido de volta como esperado, 1 erro inesperado
+
+### Um segundo login do Claude Code, em outra pasta
+
+Há quem mantenha dois logins do Claude Code no mesmo computador, o segundo numa pasta própria: um comando como `claude-trabalho`, que define `CLAUDE_CONFIG_DIR` como `~/.claude-trabalho`. O widget lê esse login onde ele está.
+
+- **Contas → Adicionar conta** oferece cada pasta `~/.claude-…` que contém um login (*Login do Claude Code em outra pasta*). Um clique a adiciona como conta, com o nome da pasta. Nada é colado e nada é pedido ao servidor para adicioná-la
+- A conta é a pasta: o uso exibido é o de quem estiver conectado no Claude Code ali. Dois assentos de uma mesma equipe compartilham a organização e têm limites próprios; o que os distingue é a pasta
+- O login é **lido, nunca renovado nem alterado**. Renová-lo de fora o invalidaria para o Claude Code que usa a pasta. Por isso ele pode ser lido por algumas horas depois da última execução do Claude Code com aquela pasta; depois disso a conta diz *o login expirou, rode o Claude Code com essa pasta uma vez*, e volta a ler assim que você rodar
+- Se a pasta estiver conectada na mesma conta do login principal, o widget avisa antes de adicionar: mostraria o mesmo uso duas vezes
+
+### Contas do Antigravity CLI
+
+- Uma conta pode ser de um segundo serviço: o **Antigravity CLI do Google** (`agy`). **Contas → Adicionar conta → Login do Antigravity CLI** mostra a cota da conta em que esse CLI está conectado no computador; não há nada para colar
+- O widget **pergunta ao próprio CLI**: roda `agy usage --json`, o comando que o Google oferece para isso, no máximo uma vez a cada cinco minutos, e desenha a resposta. O widget não guarda nenhuma credencial do Google e não envia nada ao Google por conta própria
+- A primeira barra fica com a janela mais apertada da conta (a de **5 horas** quando o plano tem, senão a **semanal**), a segunda com a seguinte e a terceira com o mais usado dos outros limites, como *Claude and GPT models (5h)*. Cada barra leva o nome do que realmente mostra
+- A cota pertence a quem entrou no `agy` por último. O widget lê esse endereço, e só o endereço, na entrada do CLI no Gerenciador de Credenciais do Windows (`gemini:antigravity`, nunca gravada); quando é outra conta do Google que não a da lista, ele avisa em vez de desenhar aqueles números sob o nome desta conta
+- Requer o Antigravity CLI instalado e conectado, numa versão que tenha `agy usage` (conferido com a 1.5.9)
+- `"Claude Usage.exe" --agy doctor [--out ARQUIVO]` confere o conector passo a passo (CLI, login, uso, barras) e não imprime nenhum endereço completo. A partir do código, `python scripts/test-agy-live.py --raw` também mostra a resposta do CLI
+
+### Idiomas
+- Quatro idiomas: **inglês, italiano, japonês e português do Brasil**
+- O instalador escolhe sozinho o idioma do Windows. O widget abre em inglês na primeira vez; o idioma é trocado em **Geral > Idioma** (*General > Language*) e fica gravado
+
+### Atualizações e manutenção
+- Atualização a partir das [releases deste fork](https://github.com/marcosjmfilho/ia-usage-widget/releases) com um clique: o instalador novo é baixado, executado em silêncio, e o widget reabre sozinho
+- Instância única: abrir o executável duas vezes só traz o widget em execução para a frente
+- Resistente a falhas: registros em `%LOCALAPPDATA%\Claude Usage\widget.log`, `crash.log` separado e limitado a 256 KB, posição salva a cada atualização
+
+### Privacidade
+- Para uma conta do Claude, os seus dados vão **somente** à Anthropic: `claude.ai/api/organizations/*/usage` com a chave de sessão, o mesmo endereço que o próprio Claude.ai usa (e `.../reset_rate_limits` quando você usa um reset de limite), `api.anthropic.com` com o token do Claude Code e `platform.claude.com` para renovar um login salvo antes de uma troca ou em Verificar. A única outra requisição é a verificação de atualização no GitHub, que não leva credencial nem nada sobre você (`"update_check_enabled": false` a desliga)
+- Para uma conta do Antigravity, o widget não envia nada por conta própria: ele roda o Antigravity CLI instalado no computador (`agy usage --json`), e esse CLI fala com o Google como faz sempre que você o usa
+- Sem análise de uso, sem telemetria, sem serviços de terceiros
+- A chave de sessão fica guardada localmente em `%LOCALAPPDATA%\Claude Usage\config.json`; os logins salvos do Claude Code, em `%USERPROFILE%\.claude-accounts\`. Os detalhes estão em [PRIVACY.md](PRIVACY.md) (em inglês)
+- 100 % código aberto: cada linha pode ser auditada
+
+## Controles
+
+### Barra de título (modo normal)
+| Elemento | Ação |
+|---|---|
+| Ícone do Claude + "Claude Usage" | Arrastar para mover |
+| Hora atual | Relógio do sistema (HH:MM) |
+| ↻ | Atualizar agora |
+| ≡ | Menu de configurações |
+| ✕ | Sair (salva a posição) |
+
+### Pontos do canto e menu
+| Controle | Gesto | Ação |
 |---|---|---|
-| White dot (left, essential mode) | Click | Expand the compact row into the full stacked view |
-| Orange dot (right) | Drag horizontal | Resize widget width |
-| Orange dot (right) | Double-click | Toggle essential / standard mode |
-| ☰ (essential mode) | Click | Open the settings menu |
-| Either dot | Hover | A tooltip says what the gesture does |
-| The line under a bar | Hover | The reset in full, and which account the numbers are for |
+| Ponto branco (esquerda, modo essencial) | Clique | Expande a linha compacta na visão empilhada completa |
+| Ponto laranja (direita) | Arrastar na horizontal | Redimensiona a largura |
+| Ponto laranja (direita) | Duplo clique | Alterna entre modo essencial e normal |
+| ☰ (modo essencial) | Clique | Abre o menu de configurações |
+| Qualquer ponto | Passar o mouse | Uma dica diz o que o gesto faz |
+| A linha sob uma barra, ou um anel | Passar o mouse | O reset por extenso e a conta a que os números pertencem |
 
-### Settings menu
+### Menu de configurações
 
-Open it with **≡**, the **☰** button, or by right-clicking the bar in essential mode. Quick actions sit at the top, then the categories, which open in a side panel.
+Abra com **≡**, com o botão **☰** ou com o clique direito na barra no modo essencial. As ações rápidas ficam no topo; depois vêm as categorias, que abrem num painel lateral.
 
-![The settings menu](docs/images/menu.png)
+- **Atualizar**, a troca **Modo normal / Modo essencial** e a troca **Layout em anéis / Layout em barras**
+- **Exibição:** contagem regressiva como ponto ou número, a hora da sincronização, cores fixas ou dinâmicas, o tema escuro ou claro com o botão de reinício, o ícone na barra de tarefas, o que a linha **Abaixo das barras** carrega, a divisão semanal e, com uma única conta, as barras a exibir
+- **Contas e barras** (com mais de uma conta): as contas a exibir e as barras de cada uma
+- **Dados e alertas:** intervalo de atualização (10 a 3600 s) e notificações por faixa
+- **Contas…:** abre a janela de contas (adicionar, alternar, renomear, remover, atualizar a chave de sessão)
+- **Geral:** idioma, iniciar com o Windows, verificar atualizações, abrir o repositório no GitHub, abrir o `config.json`, rodar o autoteste de conexão
+- **Sair**
 
-- **Refresh** and the **Normal / Essential** mode toggle (top level)
-- **Display**: countdown as a pulsing dot or a numeric value, the sync-time timestamp on/off, fixed or dynamic bar colours, the dark or light theme with a restart button
-  beside it, the taskbar icon and its Win11 progress overlay, what the line **under the bars** carries (the reset time, the time left, both or neither), the weekly split, and which bars to show (each with a colour swatch). Hover any option for a short explanation.
-- **Data & alerts**: refresh interval (10 to 3600 s) and threshold notifications
-- **Accounts**: opens the accounts window directly (add, switch, rename, remove, update each session key), with a link to the Claude.ai usage page
-- **General**: language (EN / IT / JA), start with Windows, check for updates, open the GitHub repo, open `config.json`, run the connection self-test
-- **Quit** (top level)
+## Configuração avançada
 
-## Configuration
-
-The widget manages its own config at `%LOCALAPPDATA%\Claude Usage\config.json`. Most users never need to edit it. Notable options:
+O widget administra a própria configuração em `%LOCALAPPDATA%\Claude Usage\config.json`. Quase ninguém precisa editá-la. Opções relevantes:
 
 ```jsonc
 {
-  "accounts": [ /* one entry per account: name, credentials, colour and
-                   avatar, managed from the Accounts window */ ],
-  "active_account": "…",                 // id of the selected account
-  "language": "en",                      // "en" | "it" | "ja"
-  "theme": "dark",                       // "dark" | "light", applied at start-up
-  "refresh_ms": 180000,                  // auto-refresh cadence
-  "countdown_display": "dot",            // "dot" (pulsing) | "full" (numeric)
-  "show_sync_time": true,                // show the last-update timestamp
-  "show_reset_time": true,               // the reset clock on the line under the bars
-  "show_reset_left": true,               // the time left on that same line
-  "essential_bars": ["session"],         // bars to show, in both modes
-  "bar_dynamic": false,                  // colour bars by usage level instead of per bar
-  "bar_colors": {},                      // per-bar colour overrides from the picker
-  "weekly_split": 0,                     // 3-7: the weekly bar in that many equal parts; 0 off
-  "update_check_enabled": true,          // false: never ask GitHub for updates
-  "always_check_updates": false,         // skip the 24h update-check throttle
-  "debug_tk_scaling": null               // simulate higher DPI for layout testing
+  "accounts": [ /* uma entrada por conta: nome, credenciais, cor e avatar;
+                   "hidden": true tira a conta do widget, "bars" guarda as
+                   barras escolhidas para ela e "cc_dir" a pasta de um
+                   segundo login do Claude Code */ ],
+  "active_account": "…",                 // id da conta principal
+  "language": "pt-BR",                   // "en" | "it" | "ja" | "pt-BR"
+  "theme": "dark",                       // "dark" | "light", aplicado ao iniciar
+  "layout": "bars",                      // "bars" | "rings"
+  "rings_strip": false,                  // layout em anéis na faixa de uma linha
+  "refresh_ms": 180000,                  // intervalo da atualização automática
+  "countdown_display": "dot",            // "dot" (ponto) | "full" (numérica)
+  "show_sync_time": true,                // mostra a hora da última atualização
+  "show_reset_time": true,               // o horário do reset na linha sob as barras
+  "show_reset_left": true,               // o tempo restante nessa mesma linha
+  "essential_bars": ["session"],         // barras a exibir quando a conta não tem escolha própria
+  "bar_dynamic": false,                  // colorir pelo nível de uso em vez de uma cor por barra
+  "bar_colors": {},                      // cores trocadas no seletor
+  "weekly_split": 0,                     // 3-7: a barra semanal em partes iguais; 0 desliga
+  "update_check_enabled": true,          // false: nunca consulta o GitHub
+  "always_check_updates": false          // ignora o intervalo de 24h entre verificações
 }
 ```
 
-## Build from source
+## Compilar a partir do código
 
-Requirements: Python 3.11+, [PyInstaller](https://pyinstaller.org/), [Inno Setup 6+](https://jrsoftware.org/isdl.php), [Pillow](https://python-pillow.org/). Curl ships with Windows 10/11.
+Requisitos: Python 3.11+, [PyInstaller](https://pyinstaller.org/), [Inno Setup 6+](https://jrsoftware.org/isdl.php), [Pillow](https://python-pillow.org/). O curl já vem com o Windows 10/11.
 
 ```powershell
 .\scripts\build.ps1
 ```
 
-Output: `releases/ClaudeUsage-Setup.exe`. The script handles PyInstaller, copies the guide, runs Inno Setup, and zips the Chrome extension.
+Resultado: `releases/ClaudeUsage-Setup.exe`. O script cuida do PyInstaller, copia o guia, roda o Inno Setup e compacta a extensão do Chrome.
 
-The widget is a single-file Python source (`src/widget.pyw`) using tkinter for the UI, Pillow for the anti-aliased dot and pill rendering, plus Win32 ctypes calls for taskbar integration (`ITaskbarList3` for the progress overlay, `DwmSetWindowAttribute` for rounded corners, `Shell_NotifyIcon` for toast notifications).
+O widget é um único arquivo Python (`src/widget.pyw`) com tkinter na interface, Pillow no desenho suavizado dos pontos, botões e anéis, e chamadas Win32 via ctypes para a integração com a barra de tarefas.
 
-## Known behaviors
+Verificações que acompanham o fork:
 
-- **Windows 10:** square corners (DWM rounded corners require Windows 11)
-- **Session expiry:** Claude.ai session keys typically last about 30 days or until you log out. The widget shows a clear notice when this happens; update the key from **≡ > Accounts**
-- **TLS via curl:** the widget calls the `curl` found on `PATH` instead of Python's `urllib`, because Cloudflare in front of claude.ai fingerprints the TLS handshake (JA3) and blocks Python's OpenSSL stack. Windows ships a schannel build, which uses the Windows certificate store; the connection self-test says so when a different one comes first
+```powershell
+python scripts\check-i18n.py          # os quatro idiomas têm as mesmas chaves
+python scripts\test-agy-accounts.py   # conector do Antigravity, com respostas simuladas
+python scripts\test-agy-widget.py     # o widget inteiro sobre contas simuladas
+```
 
-## Troubleshooting
+## Comportamentos conhecidos
 
-### The widget cannot reach claude.ai
+- **Windows 10:** cantos retos (os cantos arredondados do DWM exigem o Windows 11)
+- **Sessão expirada:** as chaves de sessão do Claude.ai costumam durar cerca de 30 dias, ou até você sair. O widget avisa com clareza quando isso acontece; atualize a chave em **≡ > Contas…**
+- **TLS pelo curl:** o widget chama o `curl` encontrado no `PATH` em vez do `urllib` do Python, porque o Cloudflare à frente do claude.ai identifica o handshake TLS e bloqueia a pilha OpenSSL do Python. O Windows traz uma versão que usa o repositório de certificados do sistema
 
-Open **≡ > General > Connection self-test**. It follows the path a request actually takes: curl and its TLS backend, name resolution, the TLS handshake with and without the certificate revocation check, any proxy in the way, curl's own configuration file, and finally the usage endpoint with your key. The first failing line is the cause. **Copy report** puts the result on the clipboard ready to paste into an issue; it contains no session key, organization id or email address.
+## Solução de problemas
 
-| What the report shows | What it means |
+### O widget não alcança o claude.ai
+
+Abra **≡ > Geral > Autoteste de conexão**. Ele segue o caminho real de uma requisição: o curl e a sua biblioteca de TLS, a resolução de nomes, o handshake TLS com e sem a verificação de revogação do certificado, um proxy no caminho, o arquivo de configuração do curl e, por fim, o endereço de uso com a sua chave. A primeira linha que falha é a causa. **Copiar relatório** põe o resultado na área de transferência, pronto para colar numa issue; ele não contém chave de sessão, id de organização nem e-mail.
+
+| O que o relatório mostra | O que significa |
 |---|---|
-| The handshake fails over a blocked revocation lookup, and succeeds without it | A VPN, firewall or security suite is blocking the certificate authority's revocation endpoint (OCSP/CRL). The certificate itself is valid, and the widget's own requests retry without that lookup whenever they hit it. If the first failure was something else, the self-test says so instead. |
-| The handshake fails both ways, with `SEC_E_UNTRUSTED_ROOT` or `unable to get local issuer certificate` | Something is inspecting HTTPS traffic and re-signing it: a corporate proxy, or an antivirus with HTTPS scanning. Its root certificate has to be trusted by Windows. |
-| A warning on `curl and TLS backend` | A curl that does not use the Windows certificate store comes first in `PATH` (MSYS2, conda, or a tool that ships its own). Those builds validate against their own CA bundle, so they can reject certificates the browser accepts. |
-| The usage API reports the key was rejected | The session key expired. Renew it from **≡ > Accounts**. |
+| O handshake falha por causa da consulta de revogação bloqueada, e funciona sem ela | Uma VPN, um firewall ou um antivírus está bloqueando o endereço de revogação da autoridade certificadora (OCSP/CRL). O certificado é válido, e o widget repete as requisições sem essa consulta quando esbarra nisso. |
+| O handshake falha dos dois jeitos, com `SEC_E_UNTRUSTED_ROOT` ou `unable to get local issuer certificate` | Algo está inspecionando o tráfego HTTPS e assinando de novo: um proxy corporativo ou um antivírus com varredura de HTTPS. O certificado raiz dele precisa ser confiável para o Windows. |
+| Um aviso em `curl and TLS backend` | Um curl que não usa o repositório de certificados do Windows vem primeiro no `PATH` (MSYS2, conda ou uma ferramenta que traz o seu). |
+| A API de uso informa que a chave foi rejeitada | A chave de sessão expirou. Renove em **≡ > Contas…**. |
 
-### Where the logs are
+### Uma conta do Antigravity não aparece ou mostra erro
 
-`%LOCALAPPDATA%\Claude Usage\` holds `widget.log` (rolling activity, including every self-test run) and `crash.log` if the widget ever fails to start. Neither contains your session key.
+Rode `"Claude Usage.exe" --agy doctor --out resultado.txt` e leia o arquivo: ele confere, em ordem, se o `agy` foi encontrado, se há login, se `agy usage` respondeu e quais barras saíram da resposta.
 
-## Contributing
+### Onde ficam os registros
 
-This is a personal project shared because it might be useful to others. Bugs, feature requests and pull requests are welcome via [GitHub Issues](https://github.com/niccolo-sabato/claude-usage-widget/issues).
+`%LOCALAPPDATA%\Claude Usage\` guarda o `widget.log` (atividade recente, incluindo cada autoteste) e o `crash.log`, se o widget alguma vez não conseguir iniciar. Nenhum dos dois contém a sua chave de sessão.
 
-If the widget saves you a frustrating mid-conversation cut-off, a star on the repo is the best thank-you.
+## Contribuições
 
-## Disclaimer
+Problemas, sugestões e pull requests deste fork são bem-vindos nas [Issues do GitHub](https://github.com/marcosjmfilho/ia-usage-widget/issues). O que disser respeito ao widget original pode ir direto ao [projeto de origem](https://github.com/niccolo-sabato/claude-usage-widget).
 
-This widget reads usage data from `claude.ai/api/organizations/{id}/usage`, the same internal endpoint Claude.ai uses to render the usage page in your browser. The endpoint may change without notice. The project is not affiliated with or endorsed by Anthropic.
+## Aviso
 
-## License
+O widget lê dados de uso em `claude.ai/api/organizations/{id}/usage`, o mesmo endereço interno que o Claude.ai usa para montar a página de uso no navegador. Esse endereço pode mudar sem aviso. O projeto não é afiliado à Anthropic nem ao Google, nem endossado por eles.
 
-MIT License © 2026 Niccolò Sabato. See [LICENSE](LICENSE).
+## Licença
+
+Licença MIT © 2026 Niccolò Sabato, autor do [projeto original](https://github.com/niccolo-sabato/claude-usage-widget). As alterações deste fork são distribuídas sob a mesma licença. Veja [LICENSE](LICENSE).
 
 ---
 
-**Keywords:** Claude usage widget Windows, Claude usage bar, Claude usage toolbar, Claude.ai usage tracker Windows, Claude limits monitor, Claude desktop widget, Claude session limit tracker, Claude weekly limit, always-on-top Claude widget, Windows 11 taskbar Claude tool, Claude Code usage monitor, Anthropic Claude usage bar Windows.
+**Palavras-chave:** widget de uso do Claude para Windows, barra de uso do Claude, monitor de limites do Claude.ai, limite de sessão do Claude, limite semanal do Claude, uso do Claude Code, cota do Antigravity CLI, widget para a barra de tarefas do Windows 11, Claude usage widget Windows.

@@ -1,0 +1,26 @@
+{
+  "extName":           { "message": "Claude Session Key" },
+  "extShortName":      { "message": "Claude Session Key" },
+  "extDescription":    { "message": "Copie sua chave de sessão do Claude.ai com um clique. Complemento do Claude Usage Widget. Não oficial, sem vínculo com a Anthropic." },
+  "actionTitle":       { "message": "Copiar a chave de sessão do Claude.ai" },
+  "cmdCopyKey":        { "description": "Keyboard shortcut description", "message": "Copiar a chave de sessão para a área de transferência" },
+
+  "ui_searching":      { "message": "Procurando a chave de sessão" },
+  "ui_found":          { "message": "Chave de sessão encontrada" },
+  "ui_notFound":       { "message": "Chave de sessão não encontrada" },
+  "ui_notLoggedIn":    { "message": "Entre primeiro no claude.ai" },
+  "ui_openClaude":     { "message": "Abrir claude.ai" },
+  "ui_retry":          { "message": "Tentar de novo" },
+  "ui_copy":           { "message": "Copiar para a área de transferência" },
+  "ui_copied":         { "message": "Copiado!" },
+  "ui_copyFailed":     { "message": "Não foi possível copiar. Selecione a chave e pressione Ctrl+C." },
+  "ui_invalidFormat":  { "message": "Formato de cookie inesperado. O prefixo esperado é \"sk-ant-\"." },
+  "ui_genericError":   { "message": "Erro" },
+  "ui_paste_hint":     { "message": "Cole esta chave na configuração do widget Claude Usage" },
+  "ui_getWidgetPrompt":{ "message": "Ainda não tem o widget?" },
+  "ui_getWidgetLink":  { "message": "Baixe aqui" },
+  "ui_expiresIn":      { "message": "A sessão expira em $DAYS$ dias", "placeholders": { "days": { "content": "$1" } } },
+  "ui_expiresSoon":    { "message": "A sessão expira em $HOURS$ horas", "placeholders": { "hours": { "content": "$1" } } },
+  "ui_expired":        { "message": "Sessão expirada" },
+  "ui_shortcutHint":   { "message": "Dica: use o atalho de teclado para copiar sem abrir esta janela." }
+}
