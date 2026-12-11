@@ -452,6 +452,11 @@ def script(root):
         check('whose it is and what it counts are on hover',
               tip[0] == 'Work \u00b7 Claude' and tip[1].endswith(': 7%') and len(tip) == 3, tip)
         other = next(v for k, v in widget._rings_rows.items() if k != 'claude-1')
+        check('every row is under the name of its account',
+              widget.rings_title.cget('text') == 'Work \u00b7 Claude' and mine['head'] is None
+              and other['head'].cget('text') == 'Antigravity',
+              (widget.rings_title.cget('text'),
+               other['head'].cget('text') if other['head'] else None))
         check('an account that cannot be read says why in its row',
               other['cells'] == {} and 'someone.else@example.com' in other['note'].cget('text'),
               other['note'].cget('text') if other['note'] else None)

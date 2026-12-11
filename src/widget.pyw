@@ -6668,10 +6668,14 @@ class Widget:
         self.rings_refresh.bind('<Leave>', lambda e: self.rings_refresh.config(fg=DIM))
         self.rings_time = tk.Label(rings_head, text='', font=FT_S, fg=DIM, bg=BG, pady=0)
         self.rings_time.pack(side='right', padx=(0, 2))
+        self.rings_title = tk.Label(rings_head, text='', font=FT_B, fg=FG, bg=BG,
+                                    anchor='w', pady=0)
+        self.rings_title.pack(side='left')
         self.rings_body = tk.Frame(self.rings_frame, bg=BG)
         self.rings_body.pack(fill='x')
         # With no title bar, the whole of it is the handle to move it by.
-        for handle in (self.rings_frame, rings_head, self.rings_time, self.rings_body):
+        for handle in (self.rings_frame, rings_head, self.rings_time, self.rings_title,
+                       self.rings_body):
             self._bind_drag(handle)
 
         self.ess_row = tk.Frame(self.content, bg=BG)
@@ -7596,13 +7600,14 @@ class Widget:
             if cells:
                 note = ''
             elif error:
-                note = f'{who}: {error}'
+                note = error
             elif mine and self._last_error:
-                note = who          # why is in the panel under the rings
+                note = ''           # why is in the panel under the rings
             else:
-                note = f'{who} \u2026'
+                note = '\u2026'
             view.append({'id': acc['id'], 'cells': cells, 'note': note,
-                         'bad': bool(error) and not cells})
+                         'bad': bool(error) and not cells,
+                         'who': self._title_text() if mine else self._account_label(acc)})
         return view
 
     def _refresh_rings(self, fit=True):
@@ -7627,6 +7632,7 @@ class Widget:
         wrap = max(120, self.root.winfo_width() - 2 * PAD)
         for v in view:
             made = self._rings_rows[v['id']]
+            (made['head'] or self.rings_title).config(text=v['who'])
             for code, kind, pct, sub, tip in v['cells']:
                 pic, number, line, hold = made['cells'][code]
                 img = _ring_image(size, width, pct, dynamic_fill(pct), BAR_BG, BG, kind, DIM)
@@ -7645,11 +7651,20 @@ class Widget:
                 self._fit_panel_height()
 
     def _build_ring_row(self, v, first):
-        """One account's row of the ring layout: three equal columns, so the
-        rings of every account stand in line whatever their number."""
+        """One account's row of the ring layout: its name, then three equal
+        columns, so the rings of every account stand in line whatever their
+        number. The first row is the account on show, named on the line of
+        controls above it (rings_title); a click on another's name puts that
+        account on show, as in the blocks under the bars."""
+        head = None
         if not first:
             tk.Frame(self.rings_body, bg=BAR_BG, height=1).pack(fill='x', padx=PAD,
                                                                  pady=(8, 0))
+            head = tk.Label(self.rings_body, text='', font=FT_B, fg=FG, bg=BG,
+                            anchor='w', cursor='hand2', pady=0)
+            head.pack(fill='x', padx=PAD, pady=(4, 0))
+            head.bind('<Button-1>', lambda e, aid=v['id']: self._switch_account(aid))
+            self._tooltip(head, lambda: t('others_switch_tip'), delay=700)
         row = tk.Frame(self.rings_body, bg=BG)
         row.pack(fill='x', padx=PAD, pady=(6, 0))
         self._bind_drag(row)
@@ -7677,7 +7692,7 @@ class Widget:
                             justify='left')
             note.grid(row=1, column=0, columnspan=3, sticky='w')
             self._bind_drag(note)
-        self._rings_rows[v['id']] = {'cells': cells, 'note': note}
+        self._rings_rows[v['id']] = {'cells': cells, 'note': note, 'head': head}
 
     def _build_other(self, v):
         """One account's block: a rule, its name, and a bar for each limit
@@ -7934,8 +7949,16 @@ class Widget:
                 edge = self._widget_monitor_area()[0]
                 if left < edge <= x:
                     left = edge
-                h = self.root.winfo_height() if keep_height else self.root.winfo_reqheight()
-                self.root.geometry(f'{needed}x{h}+{left}+{self.root.winfo_y()}')
+                # From the bottom edge too, when the height goes with it: the
+                # rows grow this layout upward (_fit_panel_height), and a
+                # height written from the top here moved the widget down by
+                # whatever had arrived since the last fit.
+                y, cur_h = self.root.winfo_y(), self.root.winfo_height()
+                h = cur_h if keep_height else self.root.winfo_reqheight()
+                top = y + cur_h - h
+                if top < y:
+                    top = max(top, min(y, self._widget_monitor_area()[1]))
+                self.root.geometry(f'{needed}x{h}+{left}+{top}')
                 self.root.update_idletasks()
             return
         # Measured on the narrow form over the bars actually on screen, not on
@@ -8033,6 +8056,9 @@ class Widget:
             if lower >= top or y < top:
                 y = lower
         self.root.geometry(f'{w}x{new_h}+{x}+{y}')
+        # Now, not at Tk's next idle moment: the topmost re-assert can land
+        # first and drop the move (see _update_minsize).
+        self.root.update_idletasks()
 
     def _auto_height(self):
         self.root.update_idletasks()
@@ -8833,6 +8859,10 @@ class Widget:
                 if new_y < top <= y:
                     new_y = top
             self.root.geometry(f'{w}x{new_h}+{x}+{new_y}')
+            # Now: left to Tk's next idle moment, the topmost re-assert can
+            # land first and drop the move, and the window took the new
+            # height from its old top, downward (see _update_minsize).
+            self.root.update_idletasks()
             if not showing:
                 self._panel_down = None
         except tk.TclError:

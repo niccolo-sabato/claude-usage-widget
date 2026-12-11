@@ -192,6 +192,7 @@ The account page, behind **Manage**, and the avatar picker behind the circle:
 - **Menu → Ring layout** swaps the bars for rings: one row per account, one ring per limit, drawn around the icon of the models it counts, with the percentage under it and then the window and the time of the reset (`5h · 14:04`). **Bar layout** brings the bars back
 - The ring's colour follows the usage: blue below 50%, amber below 85%, red from there on
 - There is no title bar in this layout: a slim line at the top keeps the clock, refresh and the menu, and the widget is dragged from anywhere on it
+- Each row is under the name of its account: the one on show on the top line, the others above their rings, where a click puts that account on show
 - Hovering a ring says whose account it is, which limit, and the reset in full. An account that cannot be read says why in its row
 - It is a layout of standard mode: switching to the essential strip leaves it, and choosing it from the strip leaves the strip
 
