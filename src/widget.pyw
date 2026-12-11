@@ -746,6 +746,9 @@ AUTH_AUTO, AUTH_KEY, AUTH_CC = 'auto', 'key', 'claude_code'
 # 'provider'; one that says nothing is a Claude account, as every account was
 # before there was a second service.
 AUTH_AGY = 'antigravity'
+# A Claude Code login kept in a folder of its own (CLAUDE_CONFIG_DIR): the
+# account is the folder, read where it is (fetch_usage_cc_dir).
+AUTH_CC_DIR = 'claude_code_dir'
 PROVIDER_CLAUDE, PROVIDER_AGY = 'claude', 'antigravity'
 
 # ─── i18n ───────────────────────────────────────────
@@ -1043,6 +1046,15 @@ LANG = {
         'reset_r_changed': 'Nothing was used: the account changed in the meantime.',
         # Antigravity CLI: an account read through the login `agy` keeps here.
         'auth_agy': 'Antigravity CLI login',
+        'auth_cc_dir': 'Claude Code login in another folder',
+        'dlg_add_cc_dir_detail': 'Show the usage of the account Claude Code is signed in as in {folder} (a second login, kept with CLAUDE_CONFIG_DIR). Nothing to paste: the login is read where it is and never changed.',
+        'cc_dir_none': 'No Claude Code login in {folder}.',
+        'cc_dir_expired': 'The Claude Code login in {folder} has expired. Run Claude Code with that folder once: it renews its own login.',
+        'cc_dir_same_account': '{folder} is signed in as the same account as Claude Code’s main login, so it would show the same usage twice. Sign in there as the other account (/login), or click again to add it anyway.',
+        'acct_cc_dir_ok': 'login valid',
+        'acct_cc_dir_expired_chip': 'login expired',
+        'acct_cc_dir_reads': 'The widget reads the Claude Code login kept in {folder} and asks for the usage of the account signed in there. The login stays Claude Code’s own: it is never renewed or changed from here, so it can be read for some hours after Claude Code last ran with that folder.',
+        'menu_accounts_shown': 'Accounts to show',
         'agy_account_name': 'Antigravity',
         'agy_weekly': 'Weekly (7d)',
         'agy_window': 'Limit ({window})',
@@ -1359,6 +1371,15 @@ LANG = {
         'reset_r_no_answer': 'Nessuna risposta da claude.ai. Controlla Impostazioni > Utilizzo su claude.ai prima di riprovare.',
         'reset_r_changed': 'Non \u00e8 stato usato niente: nel frattempo l\u2019account \u00e8 cambiato.',
         'auth_agy': 'Login di Antigravity CLI',
+        'auth_cc_dir': 'Login di Claude Code in un’altra cartella',
+        'dlg_add_cc_dir_detail': 'Mostra il consumo dell’account con cui Claude Code è autenticato in {folder} (un secondo login, tenuto con CLAUDE_CONFIG_DIR). Niente da incollare: il login viene letto dov’è e non viene mai modificato.',
+        'cc_dir_none': 'Nessun login di Claude Code in {folder}.',
+        'cc_dir_expired': 'Il login di Claude Code in {folder} è scaduto. Avvia una volta Claude Code con quella cartella: rinnova da sé il proprio login.',
+        'cc_dir_same_account': '{folder} è autenticata con lo stesso account del login principale di Claude Code, quindi mostrerebbe due volte lo stesso consumo. Accedi lì con l’altro account (/login), oppure clicca di nuovo per aggiungerla comunque.',
+        'acct_cc_dir_ok': 'login valido',
+        'acct_cc_dir_expired_chip': 'login scaduto',
+        'acct_cc_dir_reads': 'Il widget legge il login di Claude Code tenuto in {folder} e chiede il consumo dell’account autenticato lì. Il login resta quello di Claude Code: da qui non viene mai rinnovato né modificato, quindi è leggibile per alcune ore dopo l’ultimo avvio di Claude Code con quella cartella.',
+        'menu_accounts_shown': 'Account da mostrare',
         'agy_account_name': 'Antigravity',
         'agy_weekly': 'Settimanale (7gg)',
         'agy_window': 'Limite ({window})',
@@ -1676,6 +1697,15 @@ LANG = {
         'reset_r_no_answer': 'claude.ai \u304b\u3089\u5fdc\u7b54\u304c\u3042\u308a\u307e\u305b\u3093\u3002\u3082\u3046\u4e00\u5ea6\u8a66\u3059\u524d\u306b\u3001claude.ai \u306e\u8a2d\u5b9a > \u4f7f\u7528\u72b6\u6cc1\u3092\u78ba\u8a8d\u3057\u3066\u304f\u3060\u3055\u3044\u3002',
         'reset_r_changed': '\u4f7f\u7528\u3055\u308c\u3066\u3044\u307e\u305b\u3093: \u305d\u306e\u9593\u306b\u30a2\u30ab\u30a6\u30f3\u30c8\u304c\u5909\u308f\u308a\u307e\u3057\u305f\u3002',
         'auth_agy': 'Antigravity CLI ログイン',
+        'auth_cc_dir': '別フォルダーの Claude Code ログイン',
+        'dlg_add_cc_dir_detail': '{folder} で Claude Code がサインインしているアカウントの使用量を表示します (CLAUDE_CONFIG_DIR で保持している 2 つ目のログイン)。貼り付けは不要で、ログインはその場で読み取るだけで変更しません。',
+        'cc_dir_none': '{folder} に Claude Code のログインがありません。',
+        'cc_dir_expired': '{folder} の Claude Code ログインは期限切れです。そのフォルダーで Claude Code を一度実行すると、自動的に更新されます。',
+        'cc_dir_same_account': '{folder} は Claude Code のメインのログインと同じアカウントでサインインしているため、同じ使用量が 2 回表示されます。そこで別のアカウントにサインインするか (/login)、もう一度クリックしてこのまま追加してください。',
+        'acct_cc_dir_ok': 'ログイン有効',
+        'acct_cc_dir_expired_chip': 'ログイン期限切れ',
+        'acct_cc_dir_reads': 'ウィジェットは {folder} にある Claude Code のログインを読み取り、そこでサインインしているアカウントの使用量を問い合わせます。ログインは Claude Code のもので、ここから更新や変更は行いません。そのため、そのフォルダーで Claude Code を最後に実行してから数時間のあいだ読み取れます。',
+        'menu_accounts_shown': '表示するアカウント',
         'agy_account_name': 'Antigravity',
         'agy_weekly': '週間 (7日)',
         'agy_window': '制限 ({window})',
@@ -1996,6 +2026,15 @@ LANG = {
         'reset_r_changed': 'Nada foi usado: a conta mudou nesse meio-tempo.',
         # Antigravity CLI: conta lida pelo login que o `agy` guarda aqui.
         'auth_agy': 'Login do Antigravity CLI',
+        'auth_cc_dir': 'Login do Claude Code em outra pasta',
+        'dlg_add_cc_dir_detail': 'Mostra o uso da conta em que o Claude Code está conectado em {folder} (um segundo login, mantido com CLAUDE_CONFIG_DIR). Nada para colar: o login é lido onde está e nunca é alterado.',
+        'cc_dir_none': 'Não há login do Claude Code em {folder}.',
+        'cc_dir_expired': 'O login do Claude Code em {folder} expirou. Execute o Claude Code com essa pasta uma vez: ele renova o próprio login.',
+        'cc_dir_same_account': '{folder} está conectada na mesma conta do login principal do Claude Code, então mostraria o mesmo uso duas vezes. Entre lá com a outra conta (/login), ou clique de novo para adicionar mesmo assim.',
+        'acct_cc_dir_ok': 'login válido',
+        'acct_cc_dir_expired_chip': 'login expirado',
+        'acct_cc_dir_reads': 'O widget lê o login do Claude Code guardado em {folder} e pergunta o uso da conta conectada ali. O login continua sendo o do Claude Code: nunca é renovado nem alterado por aqui, então pode ser lido por algumas horas depois da última vez que o Claude Code rodou com essa pasta.',
+        'menu_accounts_shown': 'Contas a exibir',
         'agy_account_name': 'Antigravity',
         'agy_weekly': 'Semanal (7d)',
         'agy_window': 'Limite ({window})',
@@ -3117,6 +3156,11 @@ def account_methods(acc):
         # CLI keeps on this computer. A session key or a Claude Code login
         # left on such an account by hand reads nothing of it.
         return (AUTH_AGY,) if acc.get('agy_linked') else ()
+    if acc.get('cc_dir'):
+        # One way in here too: the login Claude Code keeps in that folder.
+        # The account is the folder, not an organization: a session key or
+        # the main login left on it would read somebody else's numbers.
+        return (AUTH_CC_DIR,)
     out = []
     if acc.get('cc_linked'):
         out.append(AUTH_CC)
@@ -3163,7 +3207,10 @@ def find_account_by_org(cfg, org_id, skip_id=None):
     if not org_id:
         return None
     for a in cfg.get('accounts', []):
-        if a.get('org_id') == org_id and a.get('id') != skip_id:
+        # Not an account that is a folder (cc_dir): two seats of one team
+        # share the organization, each with limits of its own, and the
+        # folder is what tells that account apart.
+        if a.get('org_id') == org_id and a.get('id') != skip_id and not a.get('cc_dir'):
             return a
     return None
 
@@ -5384,6 +5431,127 @@ def fetch_usage_antigravity(acc, fresh=False):
     return data
 
 
+class CCDirProblem(RuntimeError):
+    """The Claude Code login kept in another folder cannot be read: there is
+    none, or it has expired. Named, as AgyProblem is: such an account has no
+    session key, and "session expired, renew your key" would lead nowhere."""
+
+
+def cc_dir_show(folder):
+    """A folder the way the user wrote it: ~/.claude-work under the home."""
+    try:
+        rel = os.path.relpath(folder, cc_accounts.HOME)
+    except ValueError:
+        return folder
+    if rel.startswith('..') or os.path.isabs(rel):
+        return folder
+    return '~/' + rel.replace(os.sep, '/')
+
+
+def cc_dir_login(folder):
+    """What the Claude Code login kept in `folder` says of itself, or None
+    when there is none. Read and nothing else: the file is Claude Code's."""
+    try:
+        with open(os.path.join(folder, '.credentials.json'), encoding='utf-8') as f:
+            whole = json.load(f)
+        oauth = whole.get('claudeAiOauth') or {}
+        token = oauth.get('accessToken')
+    except (OSError, ValueError, AttributeError):
+        return None
+    if not token:
+        return None
+    try:
+        expires = int(oauth.get('expiresAt')) / 1000
+    except (TypeError, ValueError):
+        expires = None
+    return {'token': token, 'expires': expires,
+            'org': oauth.get('organizationUuid') or whole.get('organizationUuid') or '',
+            'account': oauth.get('accountUuid') or ''}
+
+
+def cc_dir_candidates(cfg, home=None):
+    """The folders beside Claude Code's own that hold a login of their own
+    and are not an account yet: ~/.claude-something, which is where a second
+    login set up with CLAUDE_CONFIG_DIR usually lives. Not the widget's store
+    of saved logins, and nothing at all on a test bench with no home given."""
+    if home is None:
+        home = os.environ.get('CLAUDE_WIDGET_CC_HOME') or (
+            None if cc_accounts.on_bench() else cc_accounts.HOME)
+    if not home:
+        return []
+    same = lambda path: os.path.normcase(os.path.abspath(path))  # noqa: E731
+    skip = {same(a['cc_dir']) for a in cfg.get('accounts', []) if a.get('cc_dir')}
+    skip |= {same(cc_accounts.store()), same(os.path.dirname(cc_accounts.cred_file()))}
+    try:
+        names = sorted(os.listdir(home))
+    except OSError:
+        return []
+    found = []
+    for name in names:
+        path = os.path.join(home, name)
+        if (name.lower().startswith('.claude-') and same(path) not in skip
+                and os.path.isdir(path) and cc_dir_login(path)):
+            found.append(path)
+    return found
+
+
+# folder -> what was read of it last: {'print', 'at', 'data'} and 'pause'
+_CC_DIR_SEEN = {}
+
+
+def fetch_usage_cc_dir(acc):
+    """Usage of the account Claude Code is signed in as in the account's
+    folder, with that login's own short token.
+
+    🔴 Read, never renewed. A renewal rotates the login, and the Claude Code
+    that runs with that folder would be left holding a token the server no
+    longer knows: signed out by a widget. So an expired login is said, with
+    what renews it (running Claude Code there), and nothing is sent.
+
+    The account is the folder: whoever is signed in there is who it shows.
+    Asked at most once every CC_MIN_GAP_S, and left alone for a while after
+    a refusal for asking too often, as the main login is.
+    """
+    folder = acc.get('cc_dir') or ''
+    shown = cc_dir_show(folder)
+    login = cc_dir_login(folder)
+    if login is None:
+        raise CCDirProblem(t('cc_dir_none').format(folder=shown))
+    if login['expires'] is not None and login['expires'] <= time.time():
+        raise CCDirProblem(t('cc_dir_expired').format(folder=shown))
+    key = os.path.normcase(os.path.abspath(folder))
+    seen = _CC_DIR_SEEN.get(key) or {}
+
+    def paused():
+        return RateLimited(t('cc_rate_limited_until').format(
+            when=datetime.fromtimestamp(_CC_DIR_SEEN[key]['pause']).strftime('%H:%M')))
+
+    if time.time() < seen.get('pause', 0.0):
+        raise paused()
+    mark = cc_accounts.fingerprint(login['token'])
+    data = seen.get('data')
+    if not (data is not None and seen.get('print') == mark
+            and time.time() - seen.get('at', 0.0) < CC_MIN_GAP_S
+            and not _windows_passed(data)):
+        # The main login's own reuse is put back as it was: it holds one
+        # answer, and this read is not the one it is there to spare.
+        kept = dict(_CC_USAGE_CACHE)
+        try:
+            data = fetch_usage_claude_code(expect_org=login['org'] or None,
+                                           token=login['token'])
+        except CCLoginExpired:
+            raise CCDirProblem(t('cc_dir_expired').format(folder=shown))
+        except RateLimited:
+            _CC_DIR_SEEN[key] = dict(seen, pause=time.time() + CC_RATE_LIMIT_PAUSE_S)
+            raise paused()
+        finally:
+            _CC_USAGE_CACHE.update(kept)
+        _CC_DIR_SEEN[key] = {'print': mark, 'at': time.time(), 'data': data}
+    if no_active_plan(data):
+        raise NoActivePlan(t('plan_inactive'))
+    return data
+
+
 def _fetch_usage_key(src):
     """The session-key read. `src` is the active account, or the config itself
     for a layout old enough not to have one.
@@ -5461,6 +5629,8 @@ def fetch_usage(cfg):
         try:
             if method == AUTH_AGY:
                 return fetch_usage_antigravity(acc), None
+            if method == AUTH_CC_DIR:
+                return fetch_usage_cc_dir(acc), None
             if method == AUTH_CC:
                 org = acc.get('org_id')
                 if not org:
@@ -7388,10 +7558,33 @@ class Widget:
     OTHERS_GAP_S = 60
 
     def _other_accounts(self):
-        """Every account but the one on the bars, in the list's order."""
+        """Every account but the one on the bars, in the list's order, that
+        the user has not taken off the widget ("Accounts to show"). One taken
+        off is not read either."""
         on_show = self.cfg.get('active_account')
         return [a for a in self.cfg.get('accounts', [])
-                if a.get('id') and a.get('id') != on_show]
+                if a.get('id') and a.get('id') != on_show and not a.get('hidden')]
+
+    def _toggle_account_shown(self, acc_id):
+        """Take an account off the widget, or put it back. The last one on
+        show stays, as the last bar does. The account on the bars, taken off,
+        hands them to the next one that is shown."""
+        accounts = [a for a in self.cfg.get('accounts', []) if a.get('id')]
+        acc = next((a for a in accounts if a['id'] == acc_id), None)
+        if acc is None:
+            return
+        if acc.get('hidden'):
+            acc.pop('hidden', None)
+        else:
+            left = [a for a in accounts if not a.get('hidden') and a['id'] != acc_id]
+            if not left:
+                return
+            acc['hidden'] = True
+            if self.cfg.get('active_account') == acc_id:
+                self._set_active_account(left[0]['id'])
+        save_cfg(self.cfg)
+        self._refresh_others()
+        self.refresh()
 
     def _fetch_others(self):
         """Read the accounts that are not on the bars. On the refresh worker,
@@ -7423,7 +7616,7 @@ class Widget:
             except RateLimited as e:
                 # A wait, not a fault: what is drawn stays (_on_other).
                 err, keep = _redact(e), True
-            except AgyProblem as e:
+            except (AgyProblem, CCDirProblem) as e:
                 # Whole, as on the bars: it may name the address the CLI is
                 # signed in as, which is what the user needs to read.
                 err = str(e)
@@ -8359,6 +8552,11 @@ class Widget:
             # No login at all, which is not a session key to renew: the
             # account may not have one (review of 2026-09-26).
             wlog('FETCH  no claude code login on this computer')
+            self._after_fetch(gen, lambda msg=str(e): self._error(msg))
+        except CCDirProblem as e:
+            # The login of a folder: not a session key to renew, and it says
+            # itself what renews it.
+            wlog(f'FETCH  claude code folder: {_redact(e)}')
             self._after_fetch(gen, lambda msg=str(e): self._error(msg))
         except AgyProblem as e:
             # Said whole on screen and redacted in the log: the sentence may
@@ -10479,6 +10677,16 @@ class Widget:
             self._menu_section(m, t('menu_essential_bars'))
             for code, name in self._bar_labels().items():
                 self._ess_bar_row(m, code, name, locked=False)
+            accounts = [a for a in self.cfg.get('accounts', []) if a.get('id')]
+            if len(accounts) > 1:
+                self._menu_sep(m)
+                self._menu_section(m, t('menu_accounts_shown'))
+                for a in accounts:
+                    self._menu_row(
+                        m, self._account_label(a, 28),
+                        lambda i=a['id']: self._flyout_set(
+                            lambda: self._toggle_account_shown(i)),
+                        marker=('' if a.get('hidden') else '\u2713'))
         elif cat == 'data':
             cur = self.cfg.get('refresh_ms', REFRESH) // 1000
             self._menu_row(m, f"{t('menu_refresh_interval')} ({cur}s)",
@@ -13494,6 +13702,33 @@ class Widget:
 
         status_lbl.config = status_config
 
+        if acc.get('cc_dir'):
+            # One way in, as an Antigravity account has: the login kept in
+            # its folder. No session key, no saved login, no switch. What
+            # the card says is read from the file alone.
+            login = cc_dir_login(acc['cc_dir'])
+            chip, chip_fg = (
+                (t('acct_agy_none_chip'), RED) if login is None
+                else (t('acct_cc_dir_expired_chip'), ORANGE)
+                if login['expires'] is not None and login['expires'] <= time.time()
+                else (t('acct_cc_dir_ok'), DOT_GREEN))
+            box = tk.Frame(body, bg=BAR_BG)
+            box.pack(fill='x', pady=(0, self.dp(8)))
+            inner = tk.Frame(box, bg=BAR_BG)
+            inner.pack(fill='x', padx=self.dp(14), pady=self.dp(12))
+            top = tk.Frame(inner, bg=BAR_BG)
+            top.pack(fill='x')
+            tk.Label(top, text=t('auth_cc_dir'), font=FT_DLG_BTN_B, fg=FG, bg=BAR_BG,
+                     anchor='w').pack(side='left')
+            tk.Label(top, text=chip, font=FT_DLG_HINT, fg=chip_fg, bg=BAR_BG,
+                     anchor='e').pack(side='right')
+            tk.Label(inner, text=t('acct_cc_dir_reads').format(
+                         folder=cc_dir_show(acc['cc_dir'])),
+                     font=FT_DLG_HINT, fg=DIM, bg=BAR_BG, anchor='w', justify='left',
+                     wraplength=inner_w - self.dp(28)).pack(fill='x', pady=(6, 0))
+            self._place_dialog(dlg, dw, dh_floor=dh)
+            return
+
         if account_provider(acc) == PROVIDER_AGY:
             # One way in, and nothing of Claude's: no session key, no saved
             # login to switch to, no limit reset, no advanced options. What
@@ -14660,7 +14895,9 @@ class Widget:
         # something to move onto, and not on the account already signed in,
         # where it would do nothing.
         st_cc = cc_state or getattr(self, '_cc_saved', None) or {}
-        agy = account_provider(acc) == PROVIDER_AGY
+        # (Nor has the login of another folder: the main login never moves
+        # onto it, and none of the saved ones is its own.)
+        agy = account_provider(acc) == PROVIDER_AGY or bool(acc.get('cc_dir'))
         # An Antigravity account has nothing to do with Claude Code's logins:
         # no saved one is its own, and no switch leads to it.
         profile = None if agy else self._cc_profile_for(acc, st_cc or None)
@@ -14750,6 +14987,8 @@ class Widget:
 
         methods = account_methods(acc)
         how = (t('auth_agy') if methods and methods[0] == AUTH_AGY
+               else f"{t('auth_cc_dir')} ({cc_dir_show(acc.get('cc_dir') or '')})"
+               if methods and methods[0] == AUTH_CC_DIR
                else t('auth_claude_code') if methods and methods[0] == AUTH_CC
                else t('auth_key') if methods else t('dlg_account_no_method'))
         sub_txt = ' \u00b7 '.join([x for x in (acc.get('email'), acc.get('plan'), how) if x])
@@ -15052,6 +15291,10 @@ class Widget:
         if not force and self.cfg.get('active_account') == acc_id:
             return False
         self.cfg['active_account'] = acc_id
+        for a in self.cfg.get('accounts', []):
+            if a.get('id') == acc_id:
+                # Put on the bars, it is on show: whatever the list said.
+                a.pop('hidden', None)
         mirror_active(self.cfg)
         save_cfg(self.cfg)
         self._fetch_gen += 1
@@ -15251,6 +15494,40 @@ class Widget:
         option(t('auth_agy'),
                t('dlg_add_agy_detail') if agy_there else t('agy_state_absent'),
                with_agy, enabled=agy_there)
+
+        warned = set()
+
+        def with_dir(folder):
+            # The account is the folder: nothing is asked of the server to
+            # add it, and the first refresh reads it.
+            login, shown = cc_dir_login(folder), cc_dir_show(folder)
+            if login is None:
+                say(t('cc_dir_none').format(folder=shown), RED)
+                return
+            main = cc_dir_login(os.path.dirname(cc_accounts.cred_file()))
+            if (main and login['account'] and main['account'] == login['account']
+                    and folder not in warned):
+                # Said once, and the second click is the answer: the user
+                # may be about to sign in there as the other account.
+                warned.add(folder)
+                say(t('cc_dir_same_account').format(folder=shown), ORANGE)
+                return
+            name = os.path.basename(os.path.normpath(folder))
+            if name.lower().startswith('.claude-'):
+                name = name[len('.claude-'):]
+            acc = {'id': _new_id(), 'name': name or shown, 'cc_dir': folder,
+                   'session_key': '', 'org_id': login['org'], 'email': '', 'plan': ''}
+            self.cfg.setdefault('accounts', []).append(acc)
+            close()
+            finish()
+            self._refresh_others()
+            self.refresh()
+
+        # At most three: a card each, and the window has an end.
+        for folder in cc_dir_candidates(self.cfg)[:3]:
+            option(t('auth_cc_dir'),
+                   t('dlg_add_cc_dir_detail').format(folder=cc_dir_show(folder)),
+                   lambda f=folder: with_dir(f))
 
         note = tk.Label(body, text='', font=FT_DLG_HINT, fg=DIM, bg=BG, anchor='w',
                         wraplength=dw - 2 * DLG_PAD_X, justify='left')

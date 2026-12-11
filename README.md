@@ -186,6 +186,16 @@ The account page, behind **Manage**, and the avatar picker behind the circle:
 - The title bar then names the account on the bars (*Work · Claude*), and a click on a block's name puts that account on the bars instead
 - Every account is read in the same refresh, one after the other; an account that is not on the bars is read at most once a minute, whatever the refresh interval. One that cannot be read says why in its own block, and the others are not affected
 - The blocks show in standard mode and in the expanded essential view; the collapsed essential strip has no room for them and keeps showing the account on the bars alone
+- **Display → Accounts to show** chooses which of them are on the widget. An account taken off is neither drawn nor read; the last one on show stays, and the account on the bars, taken off, hands them to the next one that is shown. Putting an account on the bars (from the accounts list, or by a click on its name) shows it again
+
+### A second Claude Code login, in another folder
+
+Some people keep two Claude Code logins on one computer, the second in a folder of its own: a command such as `claude-work` that sets `CLAUDE_CONFIG_DIR` to `~/.claude-work`. The widget reads such a login where it is.
+
+- **Accounts → Add account** offers every folder `~/.claude-…` that holds a login (*Claude Code login in another folder*). A click adds it as an account, named after the folder. Nothing is pasted and nothing is asked of the server to add it
+- The account is the folder: whoever Claude Code is signed in as there is whose usage it shows. Two seats of one team share an organization and have limits of their own, so the organization does not tell them apart; the folder does
+- The login is **read, never renewed or changed**. Renewing it from outside would rotate it under the Claude Code that uses the folder and sign that one out. So it can be read for some hours after Claude Code last ran with that folder; after that the account says *the login has expired, run Claude Code with that folder once*, and reads again as soon as you do
+- If the folder is signed in as the same account as the main login, the widget says so before adding it: it would show the same usage twice
 
 ### Ring layout
 

@@ -61,6 +61,15 @@ Claude Code keeps one login per computer. To move it from one account to another
 - The same saving, switching and verifying can be run from the command line (`"Claude Usage.exe" --cc ...`). It follows the same rules and writes the same files; it reads the widget's config for the language and the names of the accounts, and never writes it.
 - Deleting the `.claude-accounts` folder removes every saved login. Claude Code's own login is not touched.
 
+### A Claude Code login kept in another folder
+
+An account can also be the login Claude Code keeps in a folder of its own, set with `CLAUDE_CONFIG_DIR` (for instance `%USERPROFILE%\.claude-work`). When it is:
+
+- To offer such folders in *Add account*, the widget looks in `%USERPROFILE%` for folders named `.claude-…` and reads the `.credentials.json` of each, to see whether it holds a login. Nothing is sent anywhere for this.
+- For an account added this way, the widget reads that folder's `.credentials.json` at each refresh and takes the access token, its expiry, and the organisation and account identifiers from it. The identifiers are compared on this computer only, to tell you when the folder holds the same account as the main login.
+- The access token is sent only to `api.anthropic.com`, to read the usage. The refresh token is never sent anywhere, and the file is never written: that login is renewed by Claude Code alone.
+- The widget's config keeps the folder's path, the name you gave the account, and the organisation identifier. No token is copied into it.
+
 ## The Antigravity CLI account
 
 An account can instead belong to Google's Antigravity CLI (`agy`), a separate program the user has installed and signed in to. Nothing in this section happens unless the user adds such an account; opening the "Add account" window only looks, locally, at whether that CLI holds a login. When there is one:

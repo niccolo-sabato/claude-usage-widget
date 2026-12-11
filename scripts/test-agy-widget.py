@@ -322,11 +322,11 @@ def script(root):
         check('adding offers the antigravity login',
               w.t('auth_agy') in texts and w.t('dlg_add_agy_detail') in texts)
 
-        def click_agy(dialog):
+        def click_card(dialog, title):
             def find(node):
                 for child in node.winfo_children():
                     try:
-                        if child.cget('text') == w.t('auth_agy'):
+                        if child.cget('text') == title:
                             return child
                     except Exception:
                         pass
@@ -334,6 +334,9 @@ def script(root):
                     if hit is not None:
                         return hit
             find(dialog).event_generate('<Button-1>', x=2, y=2)
+
+        def click_agy(dialog):
+            click_card(dialog, w.t('auth_agy'))
 
         def said(dialog, what):
             texts.clear()
@@ -529,8 +532,142 @@ def script(root):
         now = (r.winfo_width(), r.winfo_x() + r.winfo_width(), r.winfo_y() + r.winfo_height())
         check('the rings keep the corner the bars stood on, and the bars get their width back',
               ringed[1:] == was[1:] and now == was, (was, ringed, now))
+        # A second Claude Code login, kept in a folder of its own.
+        folder = os.path.join(os.path.dirname(w.CFG), '.claude-second')
+        os.makedirs(folder, exist_ok=True)
+
+        def sign_in(minutes):
+            with open(os.path.join(folder, '.credentials.json'), 'w', encoding='utf-8') as f:
+                json.dump({'claudeAiOauth': {
+                    'accessToken': 'second-' + 'y' * 40,
+                    'expiresAt': int((time.time() + 60 * minutes) * 1000),
+                    'organizationUuid': CLAUDE['org_id'], 'accountUuid': 'seat-2'}}, f)
+
+        asked = []
+
+        def second_answer(retry_transient=True, expect_org=None, token=None):
+            asked.append(token)
+            soon = (w.datetime.now(w.timezone.utc) + w.timedelta(hours=1)).isoformat()
+            return {'five_hour': {'utilization': 61.0, 'resets_at': soon},
+                    'seven_day': {'utilization': 23.0, 'resets_at': soon}}
+
+        sign_in(60)
+        w.fetch_usage_claude_code = second_answer
+        check('a folder with a login of its own is offered, once',
+              w.cc_dir_candidates(widget.cfg, home=os.path.dirname(folder)) == [folder])
+        second = {'id': 'dir-1', 'name': 'second', 'cc_dir': folder, 'session_key': '',
+                  'org_id': CLAUDE['org_id'], 'email': '', 'plan': ''}
+        widget.cfg['accounts'].append(second)
+        check('and not again once it is an account',
+              w.cc_dir_candidates(widget.cfg, home=os.path.dirname(folder)) == []
+              and w.account_methods(second) == (w.AUTH_CC_DIR,))
+        check('the same organization still finds the account that is not a folder',
+              w.find_account_by_org(widget.cfg, CLAUDE['org_id']) is widget.cfg['accounts'][0])
+        widget._refresh_others()
+        widget.refresh()
+        yield 6, lambda: bool(widget._others.get('dir-1', {}).get('data'))
+        yield 0.4, None
+        mine = blocks().get('second \u00b7 Claude')
+        check('its usage is read with the login of its folder, in a block of its own',
+              bool(mine) and mine[0][0][1] == '61%'
+              and asked and all(tok == 'second-' + 'y' * 40 for tok in asked),
+              (mine, len(asked)))
+        widget.refresh()
+        yield 2, None
+        check('and not asked for again within the gap', len(asked) == 1, len(asked))
+        widget._account_details_dialog(second, lambda: None)
+        yield 0.8, None
+        page = widget._dialogs.get('account_details')
+        texts = []
+
+        def walk2(node):
+            for child in node.winfo_children():
+                try:
+                    texts.append(str(child.cget('text')))
+                except Exception:
+                    pass
+                walk2(child)
+        walk2(page)
+        check('its page has the one card of its folder',
+              w.t('auth_cc_dir') in texts and w.t('acct_cc_dir_ok') in texts
+              and w.t('auth_key') not in texts and w.t('auth_claude_code') not in texts,
+              [x for x in texts if x][:10])
+        page.destroy()
+        sign_in(-5)
+        w._CC_DIR_SEEN.clear()
+        widget.refresh()
+        yield 6, lambda: bool(widget._others.get('dir-1', {}).get('error'))
+        yield 0.4, None
+        why = w.t('cc_dir_expired').format(folder=w.cc_dir_show(folder))
+        mine = blocks().get('second \u00b7 Claude') or ([], '')
+        check('an expired login is said, with what renews it, and nothing is sent',
+              mine[1] == why and len(asked) == 1, (mine, len(asked)))
+        os.remove(os.path.join(folder, '.credentials.json'))
+        try:
+            w.fetch_usage_cc_dir(second)
+            gone = None
+        except w.CCDirProblem as e:
+            gone = str(e)
+        check('a folder with no login says so',
+              gone == w.t('cc_dir_none').format(folder=w.cc_dir_show(folder)), gone)
+        w.fetch_usage_claude_code = refuse
+
+        # Added from the folder, by the click alone. The main login of this
+        # bench is nobody's, so the folder is not taken for a second copy.
+        widget.cfg['accounts'] = [a for a in widget.cfg['accounts'] if a['id'] != 'dir-1']
+        sign_in(60)
+        os.environ['CLAUDE_WIDGET_CC_HOME'] = os.path.dirname(folder)
+        try:
+            widget._add_account(lambda: None)
+            yield 0.8, None
+            click_card(widget._dialogs['add_account'], w.t('auth_cc_dir'))
+            yield 1.0, None
+        finally:
+            del os.environ['CLAUDE_WIDGET_CC_HOME']
+        second = next((a for a in widget.cfg['accounts'] if a.get('cc_dir')), None)
+        check('a click on its card adds the folder as an account, under its name',
+              second is not None and second['name'] == 'second'
+              and second['cc_dir'] == folder and not second.get('session_key')
+              and widget.cfg.get('active_account') == 'claude-1'
+              and not widget._dialogs['add_account'].winfo_exists(),
+              (second and second['cc_dir'] == folder, widget.cfg.get('active_account')))
+        second['id'] = 'dir-1'
+
+        # Which accounts are on the widget is chosen.
+        ids = lambda: [a['id'] for a in widget._other_accounts()]  # noqa: E731
+        by_id = lambda i: next(a for a in widget.cfg['accounts'] if a['id'] == i)  # noqa: E731
+        agy_id = next(a['id'] for a in widget.cfg['accounts']
+                      if a.get('provider') == 'antigravity')
+        widget._toggle_account_shown('dir-1')
+        yield 0.5, None
+        check('an account taken off the widget is neither drawn nor read',
+              'dir-1' not in ids() and 'second \u00b7 Claude' not in blocks()
+              and second.get('hidden') is True, (ids(), list(blocks())))
+        widget._toggle_account_shown('dir-1')
+        yield 0.5, None
+        check('and put back, it is again',
+              'dir-1' in ids() and 'second \u00b7 Claude' in blocks()
+              and 'hidden' not in second, (ids(), list(blocks())))
+        widget._toggle_account_shown('claude-1')
+        yield 4, lambda: widget.cfg.get('active_account') != 'claude-1'
+        yield 0.5, None
+        check('the account on the bars, taken off, hands them to the next one shown',
+              widget.cfg.get('active_account') == agy_id
+              and by_id('claude-1').get('hidden') is True
+              and 'claude-1' not in ids(), (widget.cfg.get('active_account'), ids()))
+        widget._toggle_account_shown('dir-1')
+        widget._toggle_account_shown(agy_id)
+        yield 0.5, None
+        check('the last account on show stays',
+              widget.cfg.get('active_account') == agy_id and ids() == []
+              and not by_id(agy_id).get('hidden'), ids())
+        widget._set_active_account('claude-1')
+        yield 15, lambda: widget._has_usage
+        yield 0.5, None
+        check('an account put on the bars is on show again',
+              'hidden' not in by_id('claude-1') and ids() == [agy_id], ids())
         widget.cfg['accounts'] = [a for a in widget.cfg['accounts']
-                                  if a.get('provider') != 'antigravity']
+                                  if a.get('provider') != 'antigravity' and not a.get('cc_dir')]
         widget._refresh_others()
         yield 0.3, None
         check('one account alone is the widget as it always was',
