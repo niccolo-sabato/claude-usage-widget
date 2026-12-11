@@ -799,6 +799,8 @@ LANG = {
         'menu_cat_general': 'General',
         'menu_mode_normal': 'Normal mode',
         'menu_mode_essential': 'Essential mode',
+        'menu_layout_rings': 'Ring layout',
+        'menu_layout_bars': 'Bar layout',
         'menu_open_config': 'Open config.json',
         'menu_open_claude': 'Go to Claude Usage',
         'menu_accounts': 'Accounts\u2026',
@@ -1101,6 +1103,8 @@ LANG = {
         'menu_cat_general': 'Generale',
         'menu_mode_normal': 'Modalit\u00e0 normale',
         'menu_mode_essential': 'Modalit\u00e0 essential',
+        'menu_layout_rings': 'Layout ad anelli',
+        'menu_layout_bars': 'Layout a barre',
         'menu_open_config': 'Apri config.json',
         'menu_open_claude': 'Vai a Claude Usage',
         'menu_accounts': 'Account\u2026',
@@ -1416,6 +1420,8 @@ LANG = {
         'menu_cat_general': '\u4e00\u822c',
         'menu_mode_normal': '\u901a\u5e38\u30e2\u30fc\u30c9',
         'menu_mode_essential': '\u30b7\u30f3\u30d7\u30eb\u30e2\u30fc\u30c9',
+        'menu_layout_rings': 'リング表示',
+        'menu_layout_bars': 'バー表示',
         'menu_open_config': 'config.json\u3092\u958b\u304f',
         'menu_open_claude': 'Claude Usage\u306b\u79fb\u52d5',
         'menu_accounts': '\u30a2\u30ab\u30a6\u30f3\u30c8\u2026',
@@ -1746,6 +1752,8 @@ LANG = {
         'menu_cat_general': 'Geral',
         'menu_mode_normal': 'Modo normal',
         'menu_mode_essential': 'Modo essencial',
+        'menu_layout_rings': 'Layout em anéis',
+        'menu_layout_bars': 'Layout em barras',
         'menu_open_config': 'Abrir config.json',
         'menu_open_claude': 'Ir para o uso no Claude',
         'menu_accounts': 'Contas…',
@@ -3562,6 +3570,90 @@ def _dot_image(diameter, color):
         im = im.resize((diameter, diameter), Image.LANCZOS)
         img = ImageTk.PhotoImage(im)
         _DOT_IMG_CACHE[key] = img
+    return img
+
+
+_RING_IMG_CACHE = {}
+RING_ICON_INK = {'claude': '#DA7756', 'gemini': '#8AB4F8'}
+
+
+def _ring_image(size, width, pct, color, track, bg, kind, ink):
+    """One limit of the ring layout as a PhotoImage: a ring `width` thick,
+    filled clockwise from the top for `pct` percent, around the icon of whose
+    limit it is ('claude', 'gemini', 'third' for the models another service
+    resells, anything else for a limit of no known family).
+
+    Drawn at 4x and scaled down, as the dots are: Tk's own arcs are not
+    anti-aliased, and at this size a jagged circle is all there is to see.
+    On the window's colour rather than on transparency, which Tk composes
+    with a hard edge. The icons are drawn here, shapes of the widget's own,
+    not anybody's logo files. Cached by everything it is made of.
+    """
+    whole = None if pct is None else max(0, min(100, int(round(pct))))
+    key = (size, width, whole, color, track, bg, kind, ink)
+    img = _RING_IMG_CACHE.get(key)
+    if img is not None:
+        return img
+    ss = 4
+    side, thick = size * ss, width * ss
+    im = Image.new('RGB', (side, side), bg)
+    d = ImageDraw.Draw(im)
+    box = (0, 0, side - 1, side - 1)
+    d.arc(box, 0, 360, fill=track, width=thick)
+    c = (side - 1) / 2.0
+    if whole:
+        mid = c - thick / 2.0
+
+        def cap(angle):
+            x = c + mid * math.cos(math.radians(angle))
+            y = c + mid * math.sin(math.radians(angle))
+            d.ellipse((x - thick / 2.0, y - thick / 2.0, x + thick / 2.0, y + thick / 2.0),
+                      fill=color)
+
+        end = -90 + 3.6 * whole
+        if whole >= 100:
+            d.arc(box, 0, 360, fill=color, width=thick)
+        else:
+            d.arc(box, -90, end, fill=color, width=thick)
+            cap(-90)
+            cap(end)
+    # The icon: about two fifths of the ring across.
+    r = side * 0.2
+    pen = max(ss, int(round(side / 26.0)))
+    tint = RING_ICON_INK.get(kind, ink)
+
+    def stroke(x0, y0, x1, y1):
+        d.line((x0, y0, x1, y1), fill=tint, width=pen)
+        for x, y in ((x0, y0), (x1, y1)):
+            d.ellipse((x - pen / 2.0, y - pen / 2.0, x + pen / 2.0, y + pen / 2.0), fill=tint)
+
+    if kind == 'claude':
+        for k in range(8):
+            a = math.radians(45 * k)
+            stroke(c + 0.38 * r * math.cos(a), c + 0.38 * r * math.sin(a),
+                   c + r * math.cos(a), c + r * math.sin(a))
+    elif kind == 'gemini':
+        # A four-pointed spark: four curves from point to point, each pulled
+        # towards the centre.
+        tips = [(0, -1), (1, 0), (0, 1), (-1, 0)]
+        pts = []
+        for k in range(4):
+            (ax, ay), (bx, by) = tips[k], tips[(k + 1) % 4]
+            mx, my = (ax + bx) * 0.09, (ay + by) * 0.09
+            for step in range(12):
+                u = step / 12.0
+                pts.append((c + r * 1.08 * ((1 - u) ** 2 * ax + 2 * u * (1 - u) * mx + u * u * bx),
+                            c + r * 1.08 * ((1 - u) ** 2 * ay + 2 * u * (1 - u) * my + u * u * by)))
+        d.polygon(pts, fill=tint)
+    elif kind == 'third':
+        for dx in (-0.36 * r, 0.36 * r):
+            d.ellipse((c + dx - 0.6 * r, c - 0.6 * r, c + dx + 0.6 * r, c + 0.6 * r),
+                      outline=tint, width=pen)
+    else:
+        d.ellipse((c - 0.62 * r, c - 0.62 * r, c + 0.62 * r, c + 0.62 * r),
+                  outline=tint, width=pen)
+    img = ImageTk.PhotoImage(im.resize((size, size), Image.LANCZOS))
+    _RING_IMG_CACHE[key] = img
     return img
 
 
@@ -6203,6 +6295,13 @@ class Widget:
         self._others = {}
         self._others_shape = None
         self._others_rows = {}
+        # The ring layout (_pack_rings): every account's limits as rings, in
+        # place of the bars. A layout of standard mode: the essential strip
+        # is its own, so a config that says both opens as the strip.
+        self._rings = (self.cfg.get('layout') == 'rings'
+                       and not self.cfg.get('essential', False))
+        self._rings_shape = None
+        self._rings_rows = {}
         # The theme decides the colour of every widget about to be created,
         # so it goes first: Tk has no way to repaint one afterwards.
         apply_theme(self.cfg.get('theme', 'dark'))
@@ -6260,6 +6359,9 @@ class Widget:
         self._last_time = ''
         self._resets_at = []  # ISO reset times - trigger refresh when reached
         self._last_data = None  # last fetched usage dict (for ess-bar re-render)
+        # Here, not at the first error: a widget that opens in the ring layout
+        # draws its rows, which read it, before any fetch has said anything.
+        self._last_error = None
         # Which account the fetches are for: bumped at every change of the
         # account on show, so an answer still on its way is recognised as
         # describing the previous one and dropped (see _set_active_account).
@@ -6405,7 +6507,7 @@ class Widget:
         else:
             self._pack_stacked()
             self._update_expand_visibility()
-            self._auto_height()
+            self._launch_height()
 
         if has_credentials(self.cfg):
             self.refresh()
@@ -6546,6 +6648,31 @@ class Widget:
         # The accounts that are not on the bars, one compact block each
         # (_refresh_others). Packed under the stacked bars, never in the strip.
         self.others_frame = tk.Frame(self.content, bg=BG)
+
+        # The ring layout: a slim line of controls (the title bar is hidden
+        # there), then a row of rings per account (_refresh_rings).
+        self.rings_frame = tk.Frame(self.content, bg=BG)
+        rings_head = tk.Frame(self.rings_frame, bg=BG)
+        rings_head.pack(fill='x', padx=(PAD, 2), pady=(2, 0))
+        self.rings_menu = tk.Label(rings_head, text=' \u2261 ', font=('Segoe UI', 12),
+                                   fg=DIM, bg=BG, cursor='hand2', pady=0)
+        self.rings_menu.pack(side='right')
+        self.rings_menu.bind('<Button-1>', self._show_menu)
+        self.rings_menu.bind('<Enter>', lambda e: self.rings_menu.config(fg=FG))
+        self.rings_menu.bind('<Leave>', lambda e: self.rings_menu.config(fg=DIM))
+        self.rings_refresh = tk.Label(rings_head, text=f' {ICON_REFRESH} ', font=FT_MDL2_TB,
+                                      fg=DIM, bg=BG, cursor='hand2', pady=0)
+        self.rings_refresh.pack(side='right')
+        self.rings_refresh.bind('<Button-1>', lambda e: self.refresh())
+        self.rings_refresh.bind('<Enter>', lambda e: self.rings_refresh.config(fg=BLUE))
+        self.rings_refresh.bind('<Leave>', lambda e: self.rings_refresh.config(fg=DIM))
+        self.rings_time = tk.Label(rings_head, text='', font=FT_S, fg=DIM, bg=BG, pady=0)
+        self.rings_time.pack(side='right', padx=(0, 2))
+        self.rings_body = tk.Frame(self.rings_frame, bg=BG)
+        self.rings_body.pack(fill='x')
+        # With no title bar, the whole of it is the handle to move it by.
+        for handle in (self.rings_frame, rings_head, self.rings_time, self.rings_body):
+            self._bind_drag(handle)
 
         self.ess_row = tk.Frame(self.content, bg=BG)
         self.ess_bars = {
@@ -6784,6 +6911,14 @@ class Widget:
 
     def _flip_essential(self):
         """Switch between the essential strip and standard mode (_reshape)."""
+        if self._rings:
+            # The strip is a layout of its own: the rings go first, and
+            # standard mode comes back with the bars.
+            self._rings = False
+            self.cfg['layout'] = 'bars'
+            save_cfg(self.cfg)
+            self._bars_width_back()
+            self.rings_frame.pack_forget()
         self._essential = not self._essential
         if self._essential:
             self.tb.pack_forget()
@@ -7354,6 +7489,11 @@ class Widget:
         known = {a.get('id') for a in self.cfg.get('accounts', [])}
         for gone in [k for k in self._others if k not in known]:
             del self._others[gone]
+        if self._rings:
+            # The same accounts, drawn as rings: the blocks have no place there.
+            self.others_frame.pack_forget()
+            self._refresh_rings(fit)
+            return
         view = self._others_view()
         shape = tuple((v['id'], tuple(r[0] for r in v['rows']), bool(v['note']))
                       for v in view)
@@ -7396,6 +7536,148 @@ class Widget:
             after = frame.winfo_reqheight() if frame.winfo_manager() else 0
             if after != before:
                 self._fit_panel_height()
+
+    # ── The ring layout ─────────────────────────────
+
+    RING_D = 52
+    RING_W = 5
+
+    def _ring_kind(self, acc, group):
+        """Whose icon goes inside a ring: the service's own models, or, on
+        an Antigravity account, the family its group of models names."""
+        if account_provider(acc) != PROVIDER_AGY:
+            return 'claude'
+        low = (group or '').lower()
+        if 'gemini' in low:
+            return 'gemini'
+        if 'claude' in low or 'gpt' in low:
+            return 'third'
+        return 'other'
+
+    def _rings_view(self):
+        """What the ring layout should say now: per account, the one on show
+        first, a ring for every limit it has a number for, or a note."""
+        on_show = active_account(self.cfg)
+        view = []
+        for acc in ([on_show] if on_show is not None else []) + self._other_accounts():
+            mine = acc is on_show
+            state = ({'data': self._last_data} if mine
+                     else self._others.get(acc['id']) or {})
+            d, error, cells = state.get('data'), state.get('error') or '', []
+            who = self._account_label(acc, 40)
+            if d:
+                labels = self._labels_of(acc, d)
+                agy = account_provider(acc) == PROVIDER_AGY
+                fh, sd = d.get('five_hour') or {}, d.get('seven_day') or {}
+                sp, sr, model = scoped_model(d)
+                seen = self._agy_seen_of(d) if agy else {}
+                slots = seen.get('slots') or {}
+                first, second = slots.get('first') or {}, slots.get('second') or {}
+                third = seen.get('third') or (None, None)
+                limits = (
+                    ('session', fh.get('utilization'), fh.get('resets_at'),
+                     first.get('name'), first.get('hours') if agy else 5),
+                    ('weekly', sd.get('utilization'), sd.get('resets_at'),
+                     second.get('name'), second.get('hours') if agy else 168),
+                    # Claude's own third limit is a week like the second: it
+                    # is told apart by the model it is of, not by its length.
+                    ('sonnet', sp, sr, third[0] if agy else model,
+                     third[1] if agy else None))
+                for code, pct, resets_at, group, hours in limits:
+                    if pct is None:
+                        continue
+                    short = self._window_text(hours) if hours else (group or '')
+                    when = (format_reset(resets_at, RESET_NO_PREFIX, parts=(True, False))
+                            or ('' if pct else t('not_used')))
+                    full = format_reset(resets_at, RESET_FULL, parts=(True, True)) or ''
+                    tip = '\n'.join(x for x in (who, f'{labels[code]}: {int(pct)}%', full) if x)
+                    cells.append((code, self._ring_kind(acc, group), float(pct),
+                                  ' \u00b7 '.join(x for x in (short, when) if x), tip))
+            if cells:
+                note = ''
+            elif error:
+                note = f'{who}: {error}'
+            elif mine and self._last_error:
+                note = who          # why is in the panel under the rings
+            else:
+                note = f'{who} \u2026'
+            view.append({'id': acc['id'], 'cells': cells, 'note': note,
+                         'bad': bool(error) and not cells})
+        return view
+
+    def _refresh_rings(self, fit=True):
+        """Draw the ring layout: a row per account, a ring per limit around
+        the icon of its models, the percentage under it, then the window and
+        the reset. Whose row and which limit are on hover. As the blocks are
+        (_refresh_others): built again only when the shape of what there is
+        to show changes."""
+        view = self._rings_view()
+        shape = tuple((v['id'], tuple(c[0] for c in v['cells']), bool(v['note']))
+                      for v in view)
+        body = self.rings_body
+        before = self.rings_frame.winfo_reqheight()
+        if shape != self._rings_shape:
+            for child in body.winfo_children():
+                child.destroy()
+            self._rings_rows = {}
+            for n, v in enumerate(view):
+                self._build_ring_row(v, first=(n == 0))
+            self._rings_shape = shape
+        size, width = self.dp(self.RING_D), self.dp(self.RING_W)
+        wrap = max(120, self.root.winfo_width() - 2 * PAD)
+        for v in view:
+            made = self._rings_rows[v['id']]
+            for code, kind, pct, sub, tip in v['cells']:
+                pic, number, line, hold = made['cells'][code]
+                img = _ring_image(size, width, pct, dynamic_fill(pct), BAR_BG, BG, kind, DIM)
+                pic.config(image=img)
+                pic._img = img          # Tk keeps no reference of its own
+                number.config(text=f'{int(pct)}%')
+                line.config(text=sub)
+                hold['text'] = tip
+            if made['note'] is not None:
+                made['note'].config(text=v['note'], wraplength=wrap,
+                                    fg=RED if v['bad'] else DIM)
+        if fit:
+            self.root.update_idletasks()
+            if self.rings_frame.winfo_reqheight() != before:
+                self._update_minsize(keep_height=True)
+                self._fit_panel_height()
+
+    def _build_ring_row(self, v, first):
+        """One account's row of the ring layout: three equal columns, so the
+        rings of every account stand in line whatever their number."""
+        if not first:
+            tk.Frame(self.rings_body, bg=BAR_BG, height=1).pack(fill='x', padx=PAD,
+                                                                 pady=(8, 0))
+        row = tk.Frame(self.rings_body, bg=BG)
+        row.pack(fill='x', padx=PAD, pady=(6, 0))
+        self._bind_drag(row)
+        for n in range(3):
+            row.columnconfigure(n, weight=1, uniform='ring')
+        cells = {}
+        for n, code in enumerate(c[0] for c in v['cells']):
+            cell = tk.Frame(row, bg=BG)
+            cell.grid(row=0, column=n, sticky='n')
+            pic = tk.Label(cell, bg=BG, bd=0, padx=0, pady=0)
+            pic.pack()
+            number = tk.Label(cell, text='', font=FT_B, fg=FG, bg=BG, pady=0)
+            number.pack(pady=(3, 0))
+            line = tk.Label(cell, text='', font=FT_S, fg=DIM, bg=BG, pady=0)
+            line.pack()
+            hold = {'text': ''}
+            for part in (cell, pic, number, line):
+                # The drag first: the tooltip adds its own to it.
+                self._bind_drag(part)
+                self._tooltip(part, lambda h=hold: h['text'], delay=500)
+            cells[code] = (pic, number, line, hold)
+        note = None
+        if v['note']:
+            note = tk.Label(row, text='', font=FT_S, fg=DIM, bg=BG, anchor='w',
+                            justify='left')
+            note.grid(row=1, column=0, columnspan=3, sticky='w')
+            self._bind_drag(note)
+        self._rings_rows[v['id']] = {'cells': cells, 'note': note}
 
     def _build_other(self, v):
         """One account's block: a rule, its name, and a bar for each limit
@@ -7457,6 +7739,7 @@ class Widget:
         self.s_session.frame.pack_forget()
         self.extra_frame.pack_forget()
         self.others_frame.pack_forget()
+        self.rings_frame.pack_forget()
         self.bottom_pad.pack_forget()
         self.ess_menu.pack_forget()
         for sec in self.ess_bars.values():
@@ -7504,6 +7787,9 @@ class Widget:
         essential-expanded (all_bars=True) shows every bar, since expanding is
         the 'see everything' action. The caller owns drag binding and the
         bottom_pad height."""
+        if self._rings:
+            self._pack_rings()
+            return
         sel = ['session', 'weekly', 'sonnet'] if all_bars else self._essential_bar_ids()
         self._set_pulse(False)
         self._apply_dot_phase('off')
@@ -7511,6 +7797,7 @@ class Widget:
         self.ess_row.pack_forget()
         self.bottom_pad.pack_forget()
         self.others_frame.pack_forget()
+        self.rings_frame.pack_forget()
         self.s_session.frame.pack_forget()
         self.extra_frame.pack_forget()
         self.s_weekly.frame.pack_forget()
@@ -7530,6 +7817,69 @@ class Widget:
         # Under the bars, above the pad: the caller fits the height.
         self._refresh_others(fit=False)
         self._reassert_error_order()
+
+    def _pack_rings(self):
+        """Lay out the ring layout: no title bar, no bars; the slim line of
+        controls and a row of rings per account. The caller fits the size."""
+        self._set_pulse(False)
+        self._apply_dot_phase('off')
+        for gone in (self.tb, self.sep, self.ess_menu, self.ess_row, self.bottom_pad,
+                     self.others_frame, self.s_session.frame, self.extra_frame,
+                     self.rings_frame):
+            gone.pack_forget()
+        self.rings_frame.pack(fill='x')
+        self.bottom_pad.pack(fill='x')
+        self._refresh_others(fit=False)
+        self._reassert_error_order()
+
+    def _toggle_rings(self):
+        if self._reshaping:
+            return
+        wlog(f'MODE   toggle rings: {self._rings} -> {not self._rings}')
+        self._reshape(self._flip_rings)
+
+    def _flip_rings(self):
+        """Switch between the bars and the rings (_reshape). The rings are a
+        layout of standard mode: from the essential strip, through it."""
+        if not self._rings and self._essential:
+            self._flip_essential()
+        self._rings = not self._rings
+        self.cfg['layout'] = 'rings' if self._rings else 'bars'
+        if self._rings:
+            self.root.update_idletasks()
+            self.cfg['bars_width'] = self.root.winfo_width()
+        save_cfg(self.cfg)
+        if not self._rings:
+            self._bars_width_back()
+            self.rings_frame.pack_forget()
+            self.content.pack_forget()
+            self.tb.pack(fill='x')
+            self.sep.pack(fill='x')
+            self.content.pack(fill='both', expand=True)
+        self._pack_stacked()
+        self.root.update_idletasks()
+        self._update_minsize(keep_height=True)
+        self.root.update_idletasks()
+        self._resize_bottom_anchored()
+        self.root.update_idletasks()
+        self._save_geometry()
+
+    def _bars_width_back(self):
+        """Leaving the ring layout: the width the bars had before it. The
+        rings need their three columns and may have widened the window; the
+        bars would keep that width, stretched. From the right edge, as every
+        change of width is; _update_minsize, which the caller runs next, puts
+        the real floor back."""
+        was = self.cfg.pop('bars_width', None)
+        self.root.update_idletasks()
+        cur = self.root.winfo_width()
+        if not isinstance(was, int) or not 0 < was < cur:
+            return
+        self.root.minsize(1, 0)
+        right = self.root.winfo_x() + cur
+        self.root.geometry(f'{was}x{self.root.winfo_height()}+{right - was}'
+                           f'+{self.root.winfo_y()}')
+        self.root.update_idletasks()
 
     def _resize_bottom_anchored(self):
         """Fit the height to the content, keeping the bottom edge fixed so the
@@ -7572,6 +7922,22 @@ class Widget:
         title bar from clipping either.
         """
         self.root.update_idletasks()
+        if self._rings:
+            # Three rings abreast, each with its line of text: what the rows
+            # ask for, and never less than standard mode's own floor.
+            needed = max(MIN_W, self.rings_frame.winfo_reqwidth())
+            self.root.minsize(needed, 0)
+            cur_w = self.root.winfo_width()
+            if 1 < cur_w < needed:
+                x = self.root.winfo_x()
+                left = x + cur_w - needed
+                edge = self._widget_monitor_area()[0]
+                if left < edge <= x:
+                    left = edge
+                h = self.root.winfo_height() if keep_height else self.root.winfo_reqheight()
+                self.root.geometry(f'{needed}x{h}+{left}+{self.root.winfo_y()}')
+                self.root.update_idletasks()
+            return
         # Measured on the narrow form over the bars actually on screen, not on
         # whatever the label happens to be showing: the floor is how small the
         # user may drag the window, and below the full label the widget
@@ -7648,6 +8014,25 @@ class Widget:
             # would take the new width but keep the old x, growing rightward
             # into whatever the user parked it next to.
             self.root.update_idletasks()
+
+    def _launch_height(self):
+        """At launch: the height the content asks for now, on the bottom edge
+        the widget was saved with. The rows that come with the first answers
+        (the other accounts' blocks, the rings) grow it upward from there
+        (_fit_panel_height), back to where it was. Set from the saved top, it
+        climbed by the height of those rows at every launch, and off the top
+        of its monitor in the end."""
+        self.root.update_idletasks()
+        x, y = self.root.winfo_x(), self.root.winfo_y()
+        w = self.root.winfo_width()
+        new_h = self.root.winfo_reqheight()
+        saved = self.cfg.get('height')
+        if isinstance(saved, int) and saved > 0 and 'y' in self.cfg:
+            top = self._widget_monitor_area()[1]
+            lower = y + saved - new_h
+            if lower >= top or y < top:
+                y = lower
+        self.root.geometry(f'{w}x{new_h}+{x}+{y}')
 
     def _auto_height(self):
         self.root.update_idletasks()
@@ -8174,6 +8559,7 @@ class Widget:
         now = f'{datetime.now():%H:%M}'
         self.lbl_time.config(text=now)
         self.ess_time.config(text=now)
+        self.rings_time.config(text=now)
 
     def _start_countdown(self):
         """Start countdown timer to next refresh."""
@@ -8440,6 +8826,12 @@ class Widget:
                 down = (y + h - new_h) < self._widget_monitor_area()[1]
                 self._panel_down = down
             new_y = y if down else y + h - new_h
+            if not down and new_h > h:
+                # Rows of accounts, not the panel: upward as far as the top
+                # of its monitor, and downward for the rest.
+                top = self._widget_monitor_area()[1]
+                if new_y < top <= y:
+                    new_y = top
             self.root.geometry(f'{w}x{new_h}+{x}+{new_y}')
             if not showing:
                 self._panel_down = None
@@ -9626,6 +10018,9 @@ class Widget:
                        icon=ICON_REFRESH, icon_ft=FT_MDL2_MENU)
         self._menu_row(m, mode_label, lambda: self._menu_do(self._toggle_essential),
                        icon='\u21F5\uFE0E', icon_ft=FT_EMOJI_11)
+        self._menu_row(m, t('menu_layout_bars' if self._rings else 'menu_layout_rings'),
+                       lambda: self._menu_do(self._toggle_rings),
+                       icon='\u25CB' if not self._rings else '\u2630', icon_ft=FT_EMOJI_11)
         self._menu_sep(m)
         def category(key, icon, icon_ft, label):
             row = self._menu_row(m, label, None, icon=icon, icon_ft=icon_ft,

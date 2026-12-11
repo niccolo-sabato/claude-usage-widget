@@ -187,6 +187,14 @@ The account page, behind **Manage**, and the avatar picker behind the circle:
 - Every account is read in the same refresh, one after the other; an account that is not on the bars is read at most once a minute, whatever the refresh interval. One that cannot be read says why in its own block, and the others are not affected
 - The blocks show in standard mode and in the expanded essential view; the collapsed essential strip has no room for them and keeps showing the account on the bars alone
 
+### Ring layout
+
+- **Menu → Ring layout** swaps the bars for rings: one row per account, one ring per limit, drawn around the icon of the models it counts, with the percentage under it and then the window and the time of the reset (`5h · 14:04`). **Bar layout** brings the bars back
+- The ring's colour follows the usage: blue below 50%, amber below 85%, red from there on
+- There is no title bar in this layout: a slim line at the top keeps the clock, refresh and the menu, and the widget is dragged from anywhere on it
+- Hovering a ring says whose account it is, which limit, and the reset in full. An account that cannot be read says why in its row
+- It is a layout of standard mode: switching to the essential strip leaves it, and choosing it from the strip leaves the strip
+
 ### Antigravity CLI accounts
 
 - An account can belong to a second service: **Google's Antigravity CLI** (`agy`). **Accounts → Add account → Antigravity CLI login** shows the quota of the account that CLI is signed in as on the computer; there is nothing to paste

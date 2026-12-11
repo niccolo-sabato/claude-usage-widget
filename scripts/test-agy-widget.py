@@ -431,6 +431,63 @@ def script(root):
         yield 0.4, None
         check('and in standard mode too', not widget._essential and shown() and fits(),
               (widget.root.winfo_height(), widget.root.winfo_reqheight()))
+
+        # The ring layout: the same accounts, as rings.
+        on = lambda x: bool(x.winfo_manager())  # noqa: E731
+        widget._toggle_rings()
+        yield 4, lambda: not widget._reshaping
+        yield 0.4, None
+        check('the ring layout takes the place of the title bar and the bars',
+              widget._rings and on(widget.rings_frame) and not on(widget.tb)
+              and not on(widget.s_session.frame) and not shown() and fits()
+              and widget.cfg.get('layout') == 'rings',
+              (widget.root.winfo_height(), widget.root.winfo_reqheight()))
+        mine = widget._rings_rows['claude-1']
+        said = [(number.cget('text'), line.cget('text').split(' ')[0], bool(pic.cget('image')))
+                for pic, number, line, _tip in mine['cells'].values()]
+        check('a ring for every limit of the account on show',
+              said == [('42%', '5h', True), ('12%', '7d', True), ('7%', 'Fable', True)]
+              and mine['note'] is None, said)
+        tip = mine['cells']['sonnet'][3]['text'].split('\n')
+        check('whose it is and what it counts are on hover',
+              tip[0] == 'Work \u00b7 Claude' and tip[1].endswith(': 7%') and len(tip) == 3, tip)
+        other = next(v for k, v in widget._rings_rows.items() if k != 'claude-1')
+        check('an account that cannot be read says why in its row',
+              other['cells'] == {} and 'someone.else@example.com' in other['note'].cget('text'),
+              other['note'].cget('text') if other['note'] else None)
+        check('the window is wide enough for three rings abreast',
+              widget.root.winfo_width() >= widget.rings_frame.winfo_reqwidth())
+        widget._toggle_essential()
+        yield 4, lambda: not widget._reshaping
+        yield 0.4, None
+        check('the essential strip takes over from the rings',
+              widget._essential and not widget._rings and not on(widget.rings_frame)
+              and widget.cfg.get('layout') == 'bars' and fits())
+        widget._toggle_rings()
+        yield 4, lambda: not widget._reshaping
+        yield 0.4, None
+        check('and the rings from the strip',
+              widget._rings and not widget._essential and on(widget.rings_frame) and fits())
+        widget._toggle_rings()
+        yield 4, lambda: not widget._reshaping
+        yield 0.4, None
+        check('back to the bars, title bar and all',
+              not widget._rings and on(widget.tb) and on(widget.s_session.frame)
+              and not on(widget.rings_frame) and shown() and fits(),
+              (widget.root.winfo_height(), widget.root.winfo_reqheight()))
+        r = widget.root
+        was = (r.winfo_width(), r.winfo_x() + r.winfo_width(), r.winfo_y() + r.winfo_height())
+        widget._toggle_rings()
+        yield 4, lambda: not widget._reshaping
+        yield 0.4, None
+        ringed = (r.winfo_width(), r.winfo_x() + r.winfo_width(),
+                  r.winfo_y() + r.winfo_height())
+        widget._toggle_rings()
+        yield 4, lambda: not widget._reshaping
+        yield 0.4, None
+        now = (r.winfo_width(), r.winfo_x() + r.winfo_width(), r.winfo_y() + r.winfo_height())
+        check('the rings keep the corner the bars stood on, and the bars get their width back',
+              ringed[1:] == was[1:] and now == was, (was, ringed, now))
         widget.cfg['accounts'] = [a for a in widget.cfg['accounts']
                                   if a.get('provider') != 'antigravity']
         widget._refresh_others()
@@ -442,14 +499,57 @@ def script(root):
         pass
 
 
+def rings_launch(root):
+    """A widget whose config says "rings" from the start: the layout is
+    drawn before any fetch has landed, which is a path of its own."""
+    widget = HOLD['widget']
+    on = lambda x: bool(x.winfo_manager())  # noqa: E731
+    check('a widget that opens in the ring layout draws it',
+          widget._rings and on(widget.rings_frame) and not on(widget.tb)
+          and not on(widget.s_session.frame))
+    cells = lambda aid: len(widget._rings_rows.get(aid, {}).get('cells', {}))  # noqa: E731
+    check('its rings come with the answers',
+          (yield 15, lambda: widget._has_usage and cells('agy-1') == 3
+           and cells('claude-1') == 3), dict(widget._rings_rows))
+    yield 0.5, None
+    r = widget.root
+    check('on the corner it was saved on',
+          (r.winfo_x() + r.winfo_width(), r.winfo_y() + r.winfo_height()) == (500, 700),
+          (r.winfo_x(), r.winfo_y(), r.winfo_width(), r.winfo_height()))
+    check('at the size they ask for',
+          widget.root.winfo_height() == widget.root.winfo_reqheight()
+          and widget.root.winfo_width() >= widget.rings_frame.winfo_reqwidth(),
+          (widget.root.winfo_width(), widget.root.winfo_height(),
+           widget.rings_frame.winfo_reqwidth(), widget.root.winfo_reqheight()))
+
+
 def main():
-    model_checks()
+    rings = '--rings' in sys.argv[1:]
+    if rings:
+        globals()['script'] = rings_launch
+    else:
+        model_checks()
     bench.fresh()
     with open(w.CFG, 'w', encoding='utf-8') as f:
         json.dump({'accounts': [CLAUDE, AGY], 'active_account': 'agy-1',
-                   'language': 'pt-BR', 'expanded': True}, f)
+                   'language': 'pt-BR', 'expanded': True,
+                   # A saved place: the rows that come after launch must grow
+                   # it from this bottom-right corner, not away from it.
+                   **({'layout': 'rings', 'x': 290, 'y': 536, 'width': 210,
+                       'height': 164} if rings else {})}, f)
     w.tk.Tk.mainloop = drive
     w.Widget()
+    if not rings:
+        # Once more, from a config that opens in the ring layout: in a
+        # process of its own, as a second window in this one would reuse
+        # pictures made for a Tk that is gone.
+        import subprocess
+        again = subprocess.run([sys.executable, os.path.abspath(__file__), '--rings'],
+                               capture_output=True, timeout=120)
+        lines = again.stdout.decode('utf-8', 'replace').splitlines()
+        print('\n'.join('      ' + line for line in lines if line[:2] in ('ok', 'FA')))
+        check('the widget opens in the ring layout too', again.returncode == 0,
+              '\n'.join(lines[-25:]) + again.stderr.decode('utf-8', 'replace')[-1500:])
     try:
         log = open(w.LOG_FILE, encoding='utf-8').read()
     except OSError:
