@@ -2,8 +2,8 @@
 ; Run from the installer/ folder. All Source paths are relative to this script.
 
 #define MyAppName "Claude Usage"
-#define MyAppVersion "2.11.2"
-#define MyAppPublisher "Niccolo Sabato"
+#define MyAppVersion "2.12.0"
+#define MyAppPublisher "marcosjmfilho (fork of niccolo-sabato/claude-usage-widget)"
 #define MyAppExeName "Claude Usage.exe"
 #define MyAppIcon "claude.ico"
 

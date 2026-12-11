@@ -262,10 +262,14 @@ BAR_DEFAULT_FILL = {'session': BAR_FILL_SESSION,
 BAR_PRESETS = [BAR_FILL_SESSION, BAR_FILL_WEEKLY, BAR_FILL_HIGH, BAR_FILL_PURPLE]
 
 # ─── App ────────────────────────────────────────────
-APP_VERSION = '2.11.2'
+APP_VERSION = '2.12.0'
 
 # ─── Auto-update ────────────────────────────────────
-UPDATE_REPO = 'niccolo-sabato/claude-usage-widget'
+# This fork's own releases: it carries the pt-BR translation, the Antigravity
+# accounts, the ring layout and the second Claude Code folder, none of which
+# the original has. Left on the original's releases, its next version would
+# be offered as an update and installed over all of that.
+UPDATE_REPO = 'marcosjmfilho/ia-usage-widget'
 UPDATE_API_URL = f'https://api.github.com/repos/{UPDATE_REPO}/releases/latest'
 UPDATE_RELEASES_URL = f'https://github.com/{UPDATE_REPO}/releases'
 UPDATE_ASSET_NAME = 'ClaudeUsage-Setup.exe'
