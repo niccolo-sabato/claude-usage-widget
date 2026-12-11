@@ -194,7 +194,8 @@ The account page, behind **Manage**, and the avatar picker behind the circle:
 - There is no title bar in this layout: a slim line at the top keeps the clock, refresh and the menu, and the widget is dragged from anywhere on it
 - Each row is under the name of its account: the one on show on the top line, the others above their rings, where a click puts that account on show
 - Hovering a ring says whose account it is, which limit, and the reset in full. An account that cannot be read says why in its row
-- It is a layout of standard mode: switching to the essential strip leaves it, and choosing it from the strip leaves the strip
+- **Essential mode** (the menu, or a double click on the corner dot) folds the ring layout to one line for the taskbar: every account side by side, a small ring per limit with its percentage beside it, a rule between accounts. About 36 px high, as wide as its line and no wider. Whose ring it is, which limit and when it resets are on hover; an account that cannot be read is named in red, and says why on hover
+- The mode goes along when the layout changes: a strip of bars becomes the strip of rings, and back
 
 ### Antigravity CLI accounts
 

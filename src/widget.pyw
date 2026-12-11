@@ -6302,6 +6302,9 @@ class Widget:
                        and not self.cfg.get('essential', False))
         self._rings_shape = None
         self._rings_rows = {}
+        # The ring layout's essential form: one line of small rings, for the
+        # taskbar (_build_ring_strip). Only read while _rings is on.
+        self._rings_strip = bool(self.cfg.get('rings_strip'))
         # The theme decides the colour of every widget about to be created,
         # so it goes first: Tk has no way to repaint one afterwards.
         apply_theme(self.cfg.get('theme', 'dark'))
@@ -6652,7 +6655,7 @@ class Widget:
         # The ring layout: a slim line of controls (the title bar is hidden
         # there), then a row of rings per account (_refresh_rings).
         self.rings_frame = tk.Frame(self.content, bg=BG)
-        rings_head = tk.Frame(self.rings_frame, bg=BG)
+        rings_head = self.rings_head = tk.Frame(self.rings_frame, bg=BG)
         rings_head.pack(fill='x', padx=(PAD, 2), pady=(2, 0))
         self.rings_menu = tk.Label(rings_head, text=' \u2261 ', font=('Segoe UI', 12),
                                    fg=DIM, bg=BG, cursor='hand2', pady=0)
@@ -6916,13 +6919,15 @@ class Widget:
     def _flip_essential(self):
         """Switch between the essential strip and standard mode (_reshape)."""
         if self._rings:
-            # The strip is a layout of its own: the rings go first, and
-            # standard mode comes back with the bars.
-            self._rings = False
-            self.cfg['layout'] = 'bars'
+            # The ring layout has an essential form of its own: one line of
+            # rings. The bars' strip is not gone through.
+            self._rings_strip = not self._rings_strip
+            self.cfg['rings_strip'] = self._rings_strip
             save_cfg(self.cfg)
-            self._bars_width_back()
-            self.rings_frame.pack_forget()
+            self._pack_rings()
+            self._size_rings()
+            self._save_geometry()
+            return
         self._essential = not self._essential
         if self._essential:
             self.tb.pack_forget()
@@ -7565,7 +7570,9 @@ class Widget:
         view = []
         for acc in ([on_show] if on_show is not None else []) + self._other_accounts():
             mine = acc is on_show
-            state = ({'data': self._last_data} if mine
+            # The account on show after an error: its numbers are no longer
+            # vouched for (the bars say "error" under them), so no rings.
+            state = ({'data': None if self._last_error else self._last_data} if mine
                      else self._others.get(acc['id']) or {})
             d, error, cells = state.get('data'), state.get('error') or '', []
             who = self._account_label(acc, 40)
@@ -7602,7 +7609,9 @@ class Widget:
             elif error:
                 note = error
             elif mine and self._last_error:
-                note = ''           # why is in the panel under the rings
+                # Why is in the panel under the rings; the strip has no panel.
+                note = self._last_error if self._rings_strip else ''
+                error = note
             else:
                 note = '\u2026'
             view.append({'id': acc['id'], 'cells': cells, 'note': note,
@@ -7617,38 +7626,146 @@ class Widget:
         (_refresh_others): built again only when the shape of what there is
         to show changes."""
         view = self._rings_view()
-        shape = tuple((v['id'], tuple(c[0] for c in v['cells']), bool(v['note']))
-                      for v in view)
+        strip = self._rings_strip
+        shape = (strip,) + tuple((v['id'], tuple(c[0] for c in v['cells']), bool(v['note']))
+                                 for v in view)
         body = self.rings_body
         before = self.rings_frame.winfo_reqheight()
         if shape != self._rings_shape:
             for child in body.winfo_children():
                 child.destroy()
             self._rings_rows = {}
-            for n, v in enumerate(view):
-                self._build_ring_row(v, first=(n == 0))
+            if strip:
+                self._build_ring_strip(view)
+            else:
+                for n, v in enumerate(view):
+                    self._build_ring_row(v, first=(n == 0))
             self._rings_shape = shape
-        size, width = self.dp(self.RING_D), self.dp(self.RING_W)
+        size = self.dp(self.RING_STRIP_D if strip else self.RING_D)
+        width = self.dp(self.RING_STRIP_W if strip else self.RING_W)
         wrap = max(120, self.root.winfo_width() - 2 * PAD)
-        for v in view:
+        for n, v in enumerate(view):
             made = self._rings_rows[v['id']]
-            (made['head'] or self.rings_title).config(text=v['who'])
+            if made['head'] is not None:
+                made['head'].config(text=v['who'])
+            elif n == 0:
+                self.rings_title.config(text=v['who'])
             for code, kind, pct, sub, tip in v['cells']:
                 pic, number, line, hold = made['cells'][code]
                 img = _ring_image(size, width, pct, dynamic_fill(pct), BAR_BG, BG, kind, DIM)
                 pic.config(image=img)
                 pic._img = img          # Tk keeps no reference of its own
                 number.config(text=f'{int(pct)}%')
-                line.config(text=sub)
+                if line is not None:
+                    line.config(text=sub)
                 hold['text'] = tip
-            if made['note'] is not None:
+            if made['note'] is None:
+                continue
+            if strip:
+                # No room to say why: who, and a mark; why is on hover.
+                mark = '!' if v['bad'] else '\u2026'
+                made['note'].config(text=f"{v['who']} {mark}", fg=RED if v['bad'] else DIM)
+                made['note_hold']['text'] = '\n'.join(
+                    x for x in (v['who'], v['note'] if v['bad'] else '') if x)
+            else:
                 made['note'].config(text=v['note'], wraplength=wrap,
                                     fg=RED if v['bad'] else DIM)
         if fit:
             self.root.update_idletasks()
-            if self.rings_frame.winfo_reqheight() != before:
+            if strip:
+                self._fit_ring_strip()
+            elif self.rings_frame.winfo_reqheight() != before:
                 self._update_minsize(keep_height=True)
                 self._fit_panel_height()
+
+    RING_STRIP_D = 26
+    RING_STRIP_W = 3
+
+    def _ring_strip(self):
+        """Whether the widget is the ring layout's one line of rings."""
+        return self._rings and self._rings_strip
+
+    def _build_ring_strip(self, view):
+        """The ring layout in essential mode: every account on one line, a
+        small ring per limit with its percentage beside it, a rule between
+        accounts, and the menu at the end. Low enough for the taskbar, which
+        is what essential mode is for. Whose ring and which limit are on
+        hover, as nothing else on the line says it."""
+        row = tk.Frame(self.rings_body, bg=BG)
+        row.pack(fill='x', padx=(8, 0), pady=5)
+        self._bind_drag(row)
+        for n, v in enumerate(view):
+            if n:
+                tk.Frame(row, bg=BAR_BG, width=1).pack(side='left', fill='y',
+                                                       padx=(1, 8), pady=3)
+            cells = {}
+            for code in (c[0] for c in v['cells']):
+                cell = tk.Frame(row, bg=BG)
+                cell.pack(side='left', padx=(0, 8))
+                pic = tk.Label(cell, bg=BG, bd=0, padx=0, pady=0)
+                pic.pack(side='left')
+                # As wide as what it says: the line is refitted when a number
+                # gains or loses a digit (_fit_ring_strip), which is rare, and
+                # a column for "100%" under every "7%" cost a fifth of the line.
+                number = tk.Label(cell, text='', font=FT_B, fg=FG, bg=BG, padx=0, pady=0)
+                number.pack(side='left', padx=(3, 0))
+                hold = {'text': ''}
+                for part in (cell, pic, number):
+                    self._bind_drag(part)
+                    self._tooltip(part, lambda h=hold: h['text'], delay=500)
+                cells[code] = (pic, number, None, hold)
+            note, note_hold = None, {'text': ''}
+            if v['note']:
+                note = tk.Label(row, text='', font=FT_S, fg=DIM, bg=BG, padx=0, pady=0)
+                note.pack(side='left', padx=(0, 6))
+                self._bind_drag(note)
+                self._tooltip(note, lambda h=note_hold: h['text'], delay=500)
+            self._rings_rows[v['id']] = {'cells': cells, 'note': note, 'head': None,
+                                         'note_hold': note_hold}
+        menu = tk.Label(row, text='\u2261', font=('Segoe UI', 11), fg=DIM, bg=BG,
+                        cursor='hand2', padx=0, pady=0)
+        # Clear of the resize dot, which stands in the corner.
+        menu.pack(side='left', padx=(0, 14))
+        menu.bind('<Button-1>', self._show_menu)
+        menu.bind('<Enter>', lambda e: menu.config(fg=FG))
+        menu.bind('<Leave>', lambda e: menu.config(fg=DIM))
+
+    def _put_size(self, w, h):
+        """The window to this size from its bottom-right corner, where the
+        widget stands still, and no further up or left than the edges of its
+        monitor. Applied at once (see _update_minsize)."""
+        x, y = self.root.winfo_x(), self.root.winfo_y()
+        cw, ch = self.root.winfo_width(), self.root.winfo_height()
+        if (cw, ch) == (w, h):
+            return
+        left, top = x + cw - w, y + ch - h
+        area = self._widget_monitor_area()
+        if left < area[0] <= x:
+            left = area[0]
+        if top < area[1] <= y:
+            top = area[1]
+        self.root.geometry(f'{w}x{h}+{left}+{top}')
+        self.root.update_idletasks()
+
+    def _fit_ring_strip(self):
+        """The strip of rings is as wide and as high as its line: there is
+        nothing in it to stretch. The error panel, packed under it, stays out
+        of sight, as it does under the bars' strip."""
+        self.root.update_idletasks()
+        w, h = self.rings_frame.winfo_reqwidth(), self.rings_frame.winfo_reqheight()
+        self.root.minsize(w, 0)
+        self._put_size(w, h)
+
+    def _size_rings(self):
+        """The window to what the ring layout asks for in the form it is in."""
+        self.root.update_idletasks()
+        if self._rings_strip:
+            self._fit_ring_strip()
+            return
+        self.root.minsize(1, 0)
+        self._put_size(max(MIN_W, self.rings_frame.winfo_reqwidth()),
+                       self.root.winfo_reqheight())
+        self._update_minsize(keep_height=True)
 
     def _build_ring_row(self, v, first):
         """One account's row of the ring layout: its name, then three equal
@@ -7692,7 +7809,8 @@ class Widget:
                             justify='left')
             note.grid(row=1, column=0, columnspan=3, sticky='w')
             self._bind_drag(note)
-        self._rings_rows[v['id']] = {'cells': cells, 'note': note, 'head': head}
+        self._rings_rows[v['id']] = {'cells': cells, 'note': note, 'head': head,
+                                     'note_hold': None}
 
     def _build_other(self, v):
         """One account's block: a rule, its name, and a bar for each limit
@@ -7835,17 +7953,26 @@ class Widget:
 
     def _pack_rings(self):
         """Lay out the ring layout: no title bar, no bars; the slim line of
-        controls and a row of rings per account. The caller fits the size."""
+        controls and a row of rings per account, or, in essential mode, the
+        one line of rings and nothing else. The caller fits the size."""
         self._set_pulse(False)
         self._apply_dot_phase('off')
         for gone in (self.tb, self.sep, self.ess_menu, self.ess_row, self.bottom_pad,
                      self.others_frame, self.s_session.frame, self.extra_frame,
-                     self.rings_frame):
+                     self.rings_frame, self.rings_head):
             gone.pack_forget()
+        if not self._rings_strip:
+            self.rings_head.pack(fill='x', padx=(PAD, 2), pady=(2, 0),
+                                 before=self.rings_body)
         self.rings_frame.pack(fill='x')
-        self.bottom_pad.pack(fill='x')
+        if not self._rings_strip:
+            self.bottom_pad.pack(fill='x')
         self._refresh_others(fit=False)
-        self._reassert_error_order()
+        # The error panel under the rings again. Asked of the packer, not of
+        # the screen: under the strip the panel is packed and out of sight.
+        if self.err_frame.winfo_manager():
+            self.err_frame.pack_forget()
+            self.err_frame.pack(fill='x', pady=(4, 0))
 
     def _toggle_rings(self):
         if self._reshaping:
@@ -7854,8 +7981,12 @@ class Widget:
         self._reshape(self._flip_rings)
 
     def _flip_rings(self):
-        """Switch between the bars and the rings (_reshape). The rings are a
-        layout of standard mode: from the essential strip, through it."""
+        """Switch between the bars and the rings (_reshape). The mode goes
+        along: a strip of bars becomes the strip of rings, and back. The
+        bars' own strip is left and entered through standard mode, where the
+        two layouts share the window."""
+        strip = (self._rings_strip if self._rings
+                 else self._essential and not self._expanded)
         if not self._rings and self._essential:
             self._flip_essential()
         self._rings = not self._rings
@@ -7863,6 +7994,8 @@ class Widget:
         if self._rings:
             self.root.update_idletasks()
             self.cfg['bars_width'] = self.root.winfo_width()
+            self._rings_strip = strip
+            self.cfg['rings_strip'] = strip
         save_cfg(self.cfg)
         if not self._rings:
             self._bars_width_back()
@@ -7873,10 +8006,15 @@ class Widget:
             self.content.pack(fill='both', expand=True)
         self._pack_stacked()
         self.root.update_idletasks()
-        self._update_minsize(keep_height=True)
-        self.root.update_idletasks()
-        self._resize_bottom_anchored()
-        self.root.update_idletasks()
+        if self._rings:
+            self._size_rings()
+        else:
+            self._update_minsize(keep_height=True)
+            self.root.update_idletasks()
+            self._resize_bottom_anchored()
+            self.root.update_idletasks()
+            if strip:
+                self._flip_essential()
         self._save_geometry()
 
     def _bars_width_back(self):
@@ -7888,7 +8026,7 @@ class Widget:
         was = self.cfg.pop('bars_width', None)
         self.root.update_idletasks()
         cur = self.root.winfo_width()
-        if not isinstance(was, int) or not 0 < was < cur:
+        if not isinstance(was, int) or was <= 0 or was == cur:
             return
         self.root.minsize(1, 0)
         right = self.root.winfo_x() + cur
@@ -7937,6 +8075,9 @@ class Widget:
         title bar from clipping either.
         """
         self.root.update_idletasks()
+        if self._ring_strip():
+            self._fit_ring_strip()
+            return
         if self._rings:
             # Three rings abreast, each with its line of text: what the rows
             # ask for, and never less than standard mode's own floor.
@@ -8818,8 +8959,8 @@ class Widget:
         """What the error panel adds to the window now: 0 when it is not
         shown, and in the collapsed strip, which keeps its size."""
         try:
-            if self.err_frame.winfo_manager() and not (self._essential
-                                                       and not self._expanded):
+            if self.err_frame.winfo_manager() and not self._ring_strip() and not (
+                    self._essential and not self._expanded):
                 return self.err_frame.winfo_height() + 4    # its pady above
         except (tk.TclError, AttributeError):
             pass
@@ -8839,7 +8980,7 @@ class Widget:
         grew when the panel appeared holds until the panel goes, so it
         shrinks back the same way, and _save_geometry takes the panel off the
         right edge."""
-        if self._essential and not self._expanded:
+        if (self._essential and not self._expanded) or self._ring_strip():
             return
         try:
             self.root.update_idletasks()
@@ -8906,6 +9047,8 @@ class Widget:
         for tgt in self._countdown_targets():
             tgt.set_countdown('')
         self.btn_r.config(fg=DIM)
+        if self._rings:
+            self._refresh_rings()
         self._update_minsize()
 
     def _schedule(self):
@@ -10039,7 +10182,8 @@ class Widget:
         self._prepare(m)
         wlog('MENU   toplevel created')
 
-        mode_label = t('menu_mode_normal') if self._essential else t('menu_mode_essential')
+        mode_label = (t('menu_mode_normal') if self._essential or self._ring_strip()
+                      else t('menu_mode_essential'))
 
         # Quick actions at the top, then one row per category. Each category
         # opens a side flyout with its settings (Adobe-style cascading menu),
