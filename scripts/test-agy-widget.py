@@ -198,8 +198,8 @@ def script(root):
         if not widget.others_frame.winfo_manager():
             return found
         for made in widget._others_rows.values():
-            lines = [(name.cget('text'), value.cget('text').split(' ')[0])
-                     for name, value, _cv in made['rows'].values()]
+            lines = [(sec.lbl.cget('text'), f'{int(sec._pct)}%')
+                     for sec in made['rows'].values()]
             note = made['note'].cget('text') if made['note'] is not None else ''
             found[made['head'].cget('text')] = (lines, note)
         return found
@@ -212,6 +212,15 @@ def script(root):
               blocks())
         yield 0.3, None         # the new height lands at the next idle
         tall = widget.root.winfo_height()
+        widget.root.update_idletasks()      # laid out, whatever the timers allowed
+        other = widget._other_sections()[0]
+        check('its bar is the size of the bars above, with its reset under it',
+              other.cv.winfo_height() == widget.s_session.cv.winfo_height() == w.BAR_H
+              and other.cv.winfo_width() == widget.s_session.cv.winfo_width()
+              and other.lbl.cget('font') == widget.s_session.lbl.cget('font')
+              and other.lbl_sub.cget('text').startswith('reset'),
+              (other.cv.winfo_height(), other.cv.winfo_width(),
+               widget.s_session.cv.winfo_width(), other.lbl_sub.cget('text')))
         check('and the window grew to hold it',
               widget.root.winfo_height() >= widget.root.winfo_reqheight() > 60,
               (tall, widget.root.winfo_reqheight(), widget.others_frame.winfo_reqheight()))

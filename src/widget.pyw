@@ -6967,6 +6967,9 @@ class Widget:
         for sec in bars:
             sec.set_reset_level(ess_level)
         stacked = [s for s in self._all_sections() if s not in bars]
+        # The accounts under the bars follow, so that every bar on the widget
+        # words its reset the same way.
+        stacked += self._other_sections()
         for sec in stacked:
             sec.set_reset_level(self._reset_level_for(stacked, width - 2 * PAD))
 
@@ -7239,7 +7242,6 @@ class Widget:
     # refresh interval (down to 10 s) and however often refresh is pressed:
     # every reading is a request to that account's service.
     OTHERS_GAP_S = 60
-    OTHER_BAR_H = 5
 
     def _other_accounts(self):
         """Every account but the one on the bars, in the list's order."""
@@ -7334,8 +7336,11 @@ class Widget:
 
     def _refresh_others(self, fit=True):
         """Draw the accounts that are not on the bars, each in a block of its
-        own under them: name, then a line and a thin bar per limit, or the
-        reason it could not be read. A click on the name puts that account
+        own under them: name, then a bar per limit, or the reason it could
+        not be read. The bars are the very ones of the account on show (a
+        Section each): same height, same number inside, same line under them
+        for the reset. They were thin lines once, and a widget with two sizes
+        of bar read as two widgets. A click on the name puts that account
         on the bars. Built again only when what there is to show changes its
         shape; otherwise the texts are written into what is there. The title
         goes with it, since it names the account on the bars when there are
@@ -7366,14 +7371,16 @@ class Widget:
             made = self._others_rows[v['id']]
             made['head'].config(text=v['title'])
             for code, label, pct, resets_at in v['rows']:
-                name, value, cv = made['rows'][code]
-                name.config(text=label)
-                when = format_reset(resets_at, RESET_NO_PREFIX, parts=(True, False))
-                value.config(text=f'{int(pct)}%' + (f' \u00b7 {when}' if when else ''))
-                cv._pct = max(0.0, min(100.0, float(pct)))
-                cv._fill = (dynamic_fill(pct) if self.cfg.get('bar_dynamic', False)
-                            else self._bar_ft(code)[0])
-                self._draw_other_bar(cv)
+                sec = made['rows'][code]
+                sec.lbl.config(text=label)
+                # As the bars above are, whatever was chosen since this one
+                # was made: colour, palette, the weekly bar's parts.
+                sec.set_colors(*self._bar_ft(code))
+                sec.set_dynamic(bool(self.cfg.get('bar_dynamic', False)))
+                if code == 'weekly':
+                    sec.set_split(self.cfg.get('weekly_split', 0))
+                sec.set_reset_level(self.s_session._reset_level)
+                sec.update(pct, resets_at)
             if made['note'] is not None:
                 made['note'].config(text=v['note'], wraplength=wrap,
                                     fg=RED if len(v['note']) > 1 else DIM)
@@ -7391,47 +7398,34 @@ class Widget:
                 self._fit_panel_height()
 
     def _build_other(self, v):
-        """One account's block: a rule, its name, and a line with a thin bar
-        for each limit, or the line that says why there is none."""
+        """One account's block: a rule, its name, and a bar for each limit
+        (a Section, as on the account on show), or the line that says why
+        there is none."""
         block = tk.Frame(self.others_frame, bg=BG)
-        block.pack(fill='x', padx=PAD, pady=(6, 0))
-        tk.Frame(block, bg=BAR_BG, height=1).pack(fill='x', pady=(0, 3))
+        block.pack(fill='x', pady=(8, 0))
+        tk.Frame(block, bg=BAR_BG, height=1).pack(fill='x', padx=PAD, pady=(0, 4))
         head = tk.Label(block, text='', font=FT_B, fg=FG, bg=BG, anchor='w',
                         cursor='hand2')
-        head.pack(fill='x')
+        head.pack(fill='x', padx=PAD)
         head.bind('<Button-1>', lambda e, aid=v['id']: self._switch_account(aid))
         self._tooltip(head, lambda: t('others_switch_tip'), delay=700)
         rows = {}
         for code in (r[0] for r in v['rows']):
-            line = tk.Frame(block, bg=BG)
-            line.pack(fill='x')
-            name = tk.Label(line, text='', font=FT_S, fg=FG, bg=BG, anchor='w')
-            name.pack(side='left')
-            value = tk.Label(line, text='', font=FT_S, fg=DIM, bg=BG, anchor='e')
-            value.pack(side='right')
-            cv = tk.Canvas(block, width=1, height=self.OTHER_BAR_H, bg=BG,
-                           highlightthickness=0, bd=0)
-            cv.pack(fill='x', pady=(1, 3))
-            cv._pct, cv._fill = 0.0, BAR_BG
-            cv.bind('<Configure>', lambda e, c=cv: self._draw_other_bar(c))
-            rows[code] = (name, value, cv)
+            # A Section packs itself, with the margins of the bars above.
+            sec = Section(block, '', *self._bar_ft(code))
+            sec.cv.config(width=1)      # its width is the window's (fill='x')
+            rows[code] = sec
         note = None
         if v['note']:
             note = tk.Label(block, text='', font=FT_S, fg=DIM, bg=BG, anchor='w',
                             justify='left')
-            note.pack(fill='x')
+            note.pack(fill='x', padx=PAD)
         self._others_rows[v['id']] = {'head': head, 'rows': rows, 'note': note}
 
-    def _draw_other_bar(self, cv):
-        try:
-            w, h = cv.winfo_width(), self.OTHER_BAR_H
-            cv.delete('all')
-            cv.create_rectangle(0, 0, w, h, fill=BAR_BG, width=0)
-            if cv._pct > 0:
-                cv.create_rectangle(0, 0, max(2, w * cv._pct / 100.0), h,
-                                    fill=cv._fill, width=0)
-        except tk.TclError:
-            pass
+    def _other_sections(self):
+        """The bars of the accounts that are not on show."""
+        return [sec for made in self._others_rows.values()
+                for sec in made['rows'].values()]
 
     def _update_ess_bars(self, d):
         """Push fetched usage onto the essential-row bars with the right
@@ -10099,7 +10093,7 @@ class Widget:
         # 'reset'. Waiting for the refresh below was enough only when it
         # succeeds: on an expired key or offline it never lands, and the old
         # language stayed under a fully translated UI.
-        for sec in self._all_sections():
+        for sec in self._all_sections() + self._other_sections():
             sec.redraw_reset()
         # A translated label is a different width, so the room it needs has to
         # be recomputed with it. Leaving that to the refresh below meant the new
@@ -10490,6 +10484,9 @@ class Widget:
             parts = self.cfg.get('weekly_split', 0)
         for bar in (self.s_weekly, self.ess_bars['weekly']):
             bar.set_split(parts)
+        for made in getattr(self, '_others_rows', {}).values():
+            if 'weekly' in made['rows']:
+                made['rows']['weekly'].set_split(parts)
 
     def _set_split(self, parts, close=True):
         """Choose in how many equal parts the weekly bar is shown."""
@@ -10640,7 +10637,7 @@ class Widget:
         self.cfg['bar_dynamic'] = new
         save_cfg(self.cfg)
         wlog(f'PALETTE bar_dynamic -> {new}')
-        for sec in self._all_sections():
+        for sec in self._all_sections() + self._other_sections():
             sec.set_dynamic(new)
         if close:
             self._close_menu()

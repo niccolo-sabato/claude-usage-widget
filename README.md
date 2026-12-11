@@ -182,7 +182,7 @@ The account page, behind **Manage**, and the avatar picker behind the circle:
 
 ### Every account at once
 
-- With more than one account in the list, the widget shows them all: the account on the bars as always, and each of the others in a compact block under them, with its name, the same bars as above (those chosen in **Bars to show**) as a line and a thin bar each, and the time of the reset
+- With more than one account in the list, the widget shows them all: the account on the bars as always, and each of the others in a block under them, with its name and the same bars as above (those chosen in **Bars to show**), drawn the same size, with the reset under each
 - The title bar then names the account on the bars (*Work · Claude*), and a click on a block's name puts that account on the bars instead
 - Every account is read in the same refresh, one after the other; an account that is not on the bars is read at most once a minute, whatever the refresh interval. One that cannot be read says why in its own block, and the others are not affected
 - The blocks show in standard mode and in the expanded essential view; the collapsed essential strip has no room for them and keeps showing the account on the bars alone
