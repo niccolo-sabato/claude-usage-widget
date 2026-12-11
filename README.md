@@ -186,7 +186,8 @@ The account page, behind **Manage**, and the avatar picker behind the circle:
 - The title bar then names the account on the bars (*Work · Claude*), and a click on a block's name puts that account on the bars instead
 - Every account is read in the same refresh, one after the other; an account that is not on the bars is read at most once a minute, whatever the refresh interval. One that cannot be read says why in its own block, and the others are not affected
 - The blocks show in standard mode and in the expanded essential view; the collapsed essential strip has no room for them and keeps showing the account on the bars alone
-- **Display → Accounts to show** chooses which of them are on the widget. An account taken off is neither drawn nor read; the last one on show stays, and the account on the bars, taken off, hands them to the next one that is shown. Putting an account on the bars (from the accounts list, or by a click on its name) shows it again
+- With more than one account the menu has a page of its own, **Accounts and bars**. Under **Bars to show** it lists every account on the widget with its limits, by the names they go by, and each account has its own choice: one may show its session alone while another shows all three. The blocks under the bars and the rings follow it; an account that has made no choice of its own keeps the widget's
+- **Accounts and bars → Accounts to show** chooses which of them are on the widget. An account taken off is neither drawn nor read; the last one on show stays, and the account on the bars, taken off, hands them to the next one that is shown. Putting an account on the bars (from the accounts list, or by a click on its name) shows it again
 
 ### A second Claude Code login, in another folder
 

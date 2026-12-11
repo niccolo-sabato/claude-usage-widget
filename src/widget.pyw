@@ -1055,6 +1055,7 @@ LANG = {
         'acct_cc_dir_expired_chip': 'login expired',
         'acct_cc_dir_reads': 'The widget reads the Claude Code login kept in {folder} and asks for the usage of the account signed in there. The login stays Claude Code’s own: it is never renewed or changed from here, so it can be read for some hours after Claude Code last ran with that folder.',
         'menu_accounts_shown': 'Accounts to show',
+        'menu_cat_show': 'Accounts and bars',
         'agy_account_name': 'Antigravity',
         'agy_weekly': 'Weekly (7d)',
         'agy_window': 'Limit ({window})',
@@ -1380,6 +1381,7 @@ LANG = {
         'acct_cc_dir_expired_chip': 'login scaduto',
         'acct_cc_dir_reads': 'Il widget legge il login di Claude Code tenuto in {folder} e chiede il consumo dell’account autenticato lì. Il login resta quello di Claude Code: da qui non viene mai rinnovato né modificato, quindi è leggibile per alcune ore dopo l’ultimo avvio di Claude Code con quella cartella.',
         'menu_accounts_shown': 'Account da mostrare',
+        'menu_cat_show': 'Account e barre',
         'agy_account_name': 'Antigravity',
         'agy_weekly': 'Settimanale (7gg)',
         'agy_window': 'Limite ({window})',
@@ -1706,6 +1708,7 @@ LANG = {
         'acct_cc_dir_expired_chip': 'ログイン期限切れ',
         'acct_cc_dir_reads': 'ウィジェットは {folder} にある Claude Code のログインを読み取り、そこでサインインしているアカウントの使用量を問い合わせます。ログインは Claude Code のもので、ここから更新や変更は行いません。そのため、そのフォルダーで Claude Code を最後に実行してから数時間のあいだ読み取れます。',
         'menu_accounts_shown': '表示するアカウント',
+        'menu_cat_show': 'アカウントとバー',
         'agy_account_name': 'Antigravity',
         'agy_weekly': '週間 (7日)',
         'agy_window': '制限 ({window})',
@@ -2035,6 +2038,7 @@ LANG = {
         'acct_cc_dir_expired_chip': 'login expirado',
         'acct_cc_dir_reads': 'O widget lê o login do Claude Code guardado em {folder} e pergunta o uso da conta conectada ali. O login continua sendo o do Claude Code: nunca é renovado nem alterado por aqui, então pode ser lido por algumas horas depois da última vez que o Claude Code rodou com essa pasta.',
         'menu_accounts_shown': 'Contas a exibir',
+        'menu_cat_show': 'Contas e barras',
         'agy_account_name': 'Antigravity',
         'agy_weekly': 'Semanal (7d)',
         'agy_window': 'Limite ({window})',
@@ -7645,10 +7649,10 @@ class Widget:
         """What the blocks under the bars should say now: per account, its
         name, the bars it has among the ones chosen to be shown, or a note."""
         codes = ('session', 'weekly', 'sonnet')
-        sel = (codes if (self._essential and self._expanded)
-               else tuple(self._essential_bar_ids()))
         view = []
         for acc in self._other_accounts():
+            sel = (codes if (self._essential and self._expanded)
+                   else tuple(self._bar_ids_of(acc)))
             state = self._others.get(acc['id']) or {}
             d, note, rows = state.get('data'), state.get('error') or '', []
             if d:
@@ -7787,9 +7791,12 @@ class Widget:
                     # is told apart by the model it is of, not by its length.
                     ('sonnet', sp, sr, third[0] if agy else model,
                      third[1] if agy else None))
-                for code, pct, resets_at, group, hours in limits:
-                    if pct is None:
-                        continue
+                # The limits chosen for this account ("Bars to show"), and
+                # never none when it has a number at all, as in the blocks.
+                sel = self._bar_ids_of(acc)
+                have = [x for x in limits if x[1] is not None]
+                for code, pct, resets_at, group, hours in (
+                        [x for x in have if x[0] in sel] or have[:1]):
                     short = self._window_text(hours) if hours else (group or '')
                     when = (format_reset(resets_at, RESET_NO_PREFIX, parts=(True, False))
                             or ('' if pct else t('not_used')))
@@ -8939,7 +8946,15 @@ class Widget:
         """Selected bars in fixed display order. Any bar (including session)
         may be hidden, but at least one is always shown, so an empty selection
         falls back to the session bar."""
-        ids = self.cfg.get('essential_bars', ['session'])
+        return self._bar_ids_of(active_account(self.cfg))
+
+    def _bar_ids_of(self, acc):
+        """The bars chosen for one account, in display order: its own choice
+        ('bars' on the account, made in Accounts and bars) or, while it has
+        none, the widget's ('essential_bars'). Never none."""
+        own = (acc or {}).get('bars')
+        ids = own if isinstance(own, list) and own else self.cfg.get('essential_bars',
+                                                                      ['session'])
         out = [b for b in ('session', 'weekly', 'sonnet') if b in ids]
         return out or ['session']
 
@@ -10401,6 +10416,10 @@ class Widget:
                                lambda e, k=key, rr=row: self._open_flyout(k, rr))
 
         category('display', '\uECA5', FT_MDL2_MENU, t('menu_cat_display'))
+        if len([a for a in self.cfg.get('accounts', []) if a.get('id')]) > 1:
+            # With several accounts, which of them and which bars of each is
+            # a page of its own: under Display it ran off the screen.
+            category('show', '\u2611\uFE0E', FT_EMOJI, t('menu_cat_show'))
         category('data', '\U0001F514\uFE0E', FT_EMOJI, t('menu_cat_data'))
         # Accounts is a destination, not a category: its flyout held the
         # accounts dialog and a single link, and the link now sits inside that
@@ -10673,20 +10692,36 @@ class Widget:
             self._menu_row(m, (t('menu_reset_left_on') if r_left else t('menu_reset_left_off')),
                            lambda: self._flyout_set(lambda: self._toggle_reset_part('left', close=False)),
                            icon='\u23F3︎', icon_ft=FT_EMOJI, tip=t('tip_reset_left'))
+            if len([a for a in self.cfg.get('accounts', []) if a.get('id')]) < 2:
+                # One account: its bars are chosen here, as they always were.
+                # With several, in Accounts and bars.
+                self._menu_sep(m)
+                self._menu_section(m, t('menu_essential_bars'))
+                for code, name in self._bar_labels().items():
+                    self._ess_bar_row(m, code, name, locked=False)
+        elif cat == 'show':
+            accounts = [a for a in self.cfg.get('accounts', []) if a.get('id')]
+            on_show = active_account(self.cfg)
+            self._menu_section(m, t('menu_accounts_shown'))
+            for a in accounts:
+                self._menu_row(
+                    m, self._account_label(a, 28),
+                    lambda i=a['id']: self._flyout_set(
+                        lambda: self._toggle_account_shown(i)),
+                    marker=('' if a.get('hidden') else '\u2713'))
             self._menu_sep(m)
             self._menu_section(m, t('menu_essential_bars'))
-            for code, name in self._bar_labels().items():
-                self._ess_bar_row(m, code, name, locked=False)
-            accounts = [a for a in self.cfg.get('accounts', []) if a.get('id')]
-            if len(accounts) > 1:
-                self._menu_sep(m)
-                self._menu_section(m, t('menu_accounts_shown'))
-                for a in accounts:
-                    self._menu_row(
-                        m, self._account_label(a, 28),
-                        lambda i=a['id']: self._flyout_set(
-                            lambda: self._toggle_account_shown(i)),
-                        marker=('' if a.get('hidden') else '\u2713'))
+            for a in accounts:
+                if a.get('hidden'):
+                    continue
+                # Under each account's name, the limits it has, by the names
+                # they go by on the widget.
+                tk.Label(m, text=self._account_label(a, 30), font=FT_MENU, fg=DIM,
+                         bg=MENU_BG, anchor='w', padx=14, pady=2).pack(fill='x', pady=(4, 0))
+                labels = (self._bar_labels() if a is on_show else self._labels_of(
+                    a, (self._others.get(a['id']) or {}).get('data')))
+                for code, name in labels.items():
+                    self._ess_bar_row(m, code, name, locked=False, acc=a)
         elif cat == 'data':
             cur = self.cfg.get('refresh_ms', REFRESH) // 1000
             self._menu_row(m, f"{t('menu_refresh_interval')} ({cur}s)",
@@ -11419,8 +11454,11 @@ class Widget:
         if close:
             self._close_menu()
 
-    def _ess_bar_row(self, m, code, name, locked):
-        selected = code in self._essential_bar_ids()
+    def _ess_bar_row(self, m, code, name, locked, acc=None):
+        """One bar of "Bars to show": the account on show's, or `acc`'s."""
+        mine = acc is None or acc.get('id') == self.cfg.get('active_account')
+        selected = code in (self._essential_bar_ids() if acc is None
+                            else self._bar_ids_of(acc))
         row = tk.Frame(m, bg=MENU_BG, cursor='arrow' if locked else 'hand2')
         row.pack(fill='x')
         marker = tk.Label(row, text=('✓' if selected else ''),
@@ -11433,23 +11471,30 @@ class Widget:
         txt.pack(side='left', fill='x', expand=True)
         # Colour swatch on the right: opens the picker for this bar. Works even
         # for the locked session bar (its colour is still user-choosable).
-        sw = tk.Canvas(row, width=18, height=18, bg=MENU_BG,
-                       highlightthickness=0, bd=0, cursor='hand2')
-        sw._img = _dot_image(16, self._bar_ft(code)[0])
-        sw.create_image(9, 9, image=sw._img, anchor='center')
-        sw.pack(side='right', padx=(0, 10))
-        sw.bind('<Button-1>', lambda e, c=code: (self._open_bar_color_picker(c), 'break')[1])
-        self._tooltip(sw, t('dlg_bar_color'), delay=500)
-        for w in (row, marker, txt, sw):
-            w.bind('<Enter>', lambda e, r=row, mk=marker, tx=txt, s=sw: (
-                r.config(bg=HOVER_BG), mk.config(bg=HOVER_BG),
-                tx.config(bg=HOVER_BG), s.config(bg=HOVER_BG)))
-            w.bind('<Leave>', lambda e, r=row, mk=marker, tx=txt, s=sw: (
-                r.config(bg=MENU_BG), mk.config(bg=MENU_BG),
-                tx.config(bg=MENU_BG), s.config(bg=MENU_BG)))
+        cells = [row, marker, txt]
+        sw = None
+        if mine:
+            # The colour is the bar's, whichever account is on it: the swatch
+            # goes with the bars of the account on show, once.
+            sw = tk.Canvas(row, width=18, height=18, bg=MENU_BG,
+                           highlightthickness=0, bd=0, cursor='hand2')
+            sw._img = _dot_image(16, self._bar_ft(code)[0])
+            sw.create_image(9, 9, image=sw._img, anchor='center')
+            sw.pack(side='right', padx=(0, 10))
+            sw.bind('<Button-1>',
+                    lambda e, c=code: (self._open_bar_color_picker(c), 'break')[1])
+            self._tooltip(sw, t('dlg_bar_color'), delay=500)
+            cells.append(sw)
+        for w in cells:
+            w.bind('<Enter>', lambda e: [c.config(bg=HOVER_BG) for c in cells])
+            w.bind('<Leave>', lambda e: [c.config(bg=MENU_BG) for c in cells])
             if not locked and w is not sw:
-                w.bind('<Button-1>', lambda e, c=code: self._flyout_set(
-                    lambda: self._toggle_essential_bar(c)))
+                if acc is None:
+                    w.bind('<Button-1>', lambda e, c=code: self._flyout_set(
+                        lambda: self._toggle_essential_bar(c)))
+                else:
+                    w.bind('<Button-1>', lambda e, c=code, i=acc['id']: self._flyout_set(
+                        lambda: self._toggle_bar_of(i, c)))
 
     def _toggle_essential_bar(self, code):
         """Toggle a bar in/out of the shown set; re-apply layout live. Any bar
@@ -11465,9 +11510,43 @@ class Widget:
         else:
             ids.append(code)
         ids = [b for b in ('session', 'weekly', 'sonnet') if b in ids]
-        self.cfg['essential_bars'] = ids
+        acc = active_account(self.cfg)
+        if acc is not None and len(self.cfg.get('accounts', [])) > 1:
+            # Among several accounts the choice is this account's own: a
+            # limit of one service is not the same limit on another's.
+            acc['bars'] = ids
+        else:
+            self.cfg['essential_bars'] = ids
         save_cfg(self.cfg)
         wlog(f'ESSBARS essential_bars -> {ids}')
+        self._apply_bar_selection()
+
+    def _toggle_bar_of(self, acc_id, code):
+        """The same choice for any account on the widget: the one on the bars
+        goes the usual way, another one changes its block or its rings."""
+        if acc_id == self.cfg.get('active_account'):
+            self._toggle_essential_bar(code)
+            return
+        acc = next((a for a in self.cfg.get('accounts', []) if a.get('id') == acc_id), None)
+        if acc is None:
+            return
+        ids = self._bar_ids_of(acc)
+        if code in ids:
+            if len(ids) == 1:
+                return
+            ids = [b for b in ids if b != code]
+        else:
+            ids = [b for b in ('session', 'weekly', 'sonnet') if b in ids + [code]]
+        acc['bars'] = ids
+        save_cfg(self.cfg)
+        self._refresh_others()
+
+    def _apply_bar_selection(self):
+        """Lay the widget out again for the bars now chosen for the account
+        on show: after the choice changed, or the account did."""
+        if self._rings:
+            self._refresh_rings()
+            return
         # Live re-apply to whichever view is showing the bars.
         if self._essential and not self._expanded:
             self._enter_ess_collapsed()
@@ -15290,6 +15369,7 @@ class Widget:
         """
         if not force and self.cfg.get('active_account') == acc_id:
             return False
+        bars_before = self._essential_bar_ids()
         self.cfg['active_account'] = acc_id
         for a in self.cfg.get('accounts', []):
             if a.get('id') == acc_id:
@@ -15313,6 +15393,9 @@ class Widget:
         if self._relabel_bars():
             self._update_minsize()
             self._sync_ess_reset_mode()
+        if bars_before != self._essential_bar_ids():
+            # Each account has its own choice of bars: the layout follows.
+            self._apply_bar_selection()
         # The account that left the bars takes a block under them, and the
         # one that came up leaves its own.
         self._refresh_others()

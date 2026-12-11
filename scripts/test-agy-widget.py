@@ -224,12 +224,13 @@ def script(root):
         check('and the window grew to hold it',
               widget.root.winfo_height() >= widget.root.winfo_reqheight() > 60,
               (tall, widget.root.winfo_reqheight(), widget.others_frame.winfo_reqheight()))
-        widget._toggle_essential_bar('weekly')
+        widget._toggle_bar_of('claude-1', 'weekly')
         yield 0.3, None
-        check('it shows the bars chosen for the widget',
+        check('it shows the bars chosen for that account',
               blocks()['Work \u00b7 Claude'][0] == [('Sessão atual', '42%'),
-                                                     (w.t('all_models'), '12%')], blocks())
-        widget._toggle_essential_bar('weekly')
+                                                     (w.t('all_models'), '12%')]
+              and widget._essential_bar_ids() == ['session'], blocks())
+        widget._toggle_bar_of('claude-1', 'weekly')
         yield 0.3, None
         check('and follows the choice back',
               blocks()['Work \u00b7 Claude'][0] == [('Sessão atual', '42%')]
@@ -437,6 +438,11 @@ def script(root):
 
         # The ring layout: the same accounts, as rings.
         on = lambda x: bool(x.winfo_manager())  # noqa: E731
+        # Every limit, for every account: the choices made above were each
+        # account's own, and the rings follow them.
+        for account in widget.cfg['accounts']:
+            account.pop('bars', None)
+        widget.cfg['essential_bars'] = ['session', 'weekly', 'sonnet']
         widget._toggle_rings()
         yield 4, lambda: not widget._reshaping
         yield 0.4, None
@@ -451,6 +457,18 @@ def script(root):
         check('a ring for every limit of the account on show',
               said == [('42%', '5h', True), ('12%', '7d', True), ('7%', 'Fable', True)]
               and mine['note'] is None, said)
+        widget._toggle_bar_of('claude-1', 'weekly')
+        yield 0.4, None
+        check('the rings are the limits chosen for the account',
+              list(widget._rings_rows['claude-1']['cells']) == ['session', 'sonnet']
+              and widget.cfg['accounts'][0].get('bars') == ['session', 'sonnet']
+              and widget.cfg['essential_bars'] == ['session', 'weekly', 'sonnet'] and fits(),
+              list(widget._rings_rows['claude-1']['cells']))
+        widget._toggle_bar_of('claude-1', 'weekly')
+        yield 0.4, None
+        mine = widget._rings_rows['claude-1']
+        check('and all of them again when chosen',
+              list(mine['cells']) == ['session', 'weekly', 'sonnet'] and fits())
         tip = mine['cells']['sonnet'][3]['text'].split('\n')
         check('whose it is and what it counts are on hover',
               tip[0] == 'Work \u00b7 Claude' and tip[1].endswith(': 7%') and len(tip) == 3, tip)
@@ -723,7 +741,9 @@ def main():
                    # A saved place: the rows that come after launch must grow
                    # it from this bottom-right corner, not away from it.
                    **({'layout': 'rings', 'x': 290, 'y': 536, 'width': 210,
-                       'height': 164, 'rings_strip': strip} if rings else {})}, f)
+                       'height': 164, 'rings_strip': strip,
+                       'essential_bars': ['session', 'weekly', 'sonnet']}
+                      if rings else {})}, f)
     w.tk.Tk.mainloop = drive
     w.Widget()
     if not rings:
