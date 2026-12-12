@@ -194,7 +194,7 @@ The account page, behind **Manage**, and the avatar picker behind the circle:
 
 Some people keep two Claude Code logins on one computer, the second in a folder of its own: a command such as `claude-work` that sets `CLAUDE_CONFIG_DIR` to `~/.claude-work`. The widget reads such a login where it is.
 
-- **Accounts → Add account** offers every folder `~/.claude-…` that holds a login (*Claude Code login in another folder*). A click adds it as an account, named after the folder. Nothing is pasted and nothing is asked of the server to add it
+- **Accounts → Add account** offers the folders `~/.claude-…` that hold a login (*Claude Code login in another folder*), up to three, in alphabetical order. A click adds it as an account, named after the folder. Nothing is pasted and nothing is asked of the server to add it
 - The account is the folder: whoever Claude Code is signed in as there is whose usage it shows. Two seats of one team share an organization and have limits of their own, so the organization does not tell them apart; the folder does
 - It is read at the Claude Code login's interval, like the main login. The login is **read, never renewed or changed**. Renewing it from outside would rotate it under the Claude Code that uses the folder and sign that one out. So it can be read for some hours after Claude Code last ran with that folder; after that the account says *the login has expired, run Claude Code with that folder once*, and reads again as soon as you do
 - If the folder is signed in as the same account as the main login, the widget says so before adding it: it would show the same usage twice

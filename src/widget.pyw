@@ -1141,6 +1141,7 @@ LANG = {
         'agy_bad_answer': 'The Antigravity CLI answered in a form the widget does not know. Update the CLI (`agy update`) and the widget.',
         'agy_no_limit': 'No other limit',
         'others_switch_tip': 'Click to put this account on the main bars',
+        'others_switch_tip_rings': 'Click to show this account first',
         'agy_no_quota': 'The Antigravity CLI answered, but with no quota to show for this account.',
         'selftest_api_agy': 'Antigravity quota received',
         # Kept for legacy references - consolidated into dlg_step_* above
@@ -1517,6 +1518,7 @@ LANG = {
         'agy_bad_answer': 'Antigravity CLI ha risposto in una forma che il widget non conosce. Aggiorna la CLI (`agy update`) e il widget.',
         'agy_no_limit': 'Nessun altro limite',
         'others_switch_tip': 'Clicca per mettere questo account sulle barre principali',
+        'others_switch_tip_rings': 'Clicca per mostrare per primo questo account',
         'agy_no_quota': 'Antigravity CLI ha risposto, ma senza una quota da mostrare per questo account.',
         'selftest_api_agy': 'Quota di Antigravity ricevuta',
     },
@@ -1894,6 +1896,7 @@ LANG = {
         'agy_bad_answer': 'Antigravity CLI の応答がウィジェットの知らない形式です。CLI (`agy update`) とウィジェットを更新してください。',
         'agy_no_limit': '他の制限なし',
         'others_switch_tip': 'クリックすると、このアカウントをメインのバーに表示します',
+        'others_switch_tip_rings': 'クリックすると、このアカウントを先頭に表示します',
         'agy_no_quota': 'Antigravity CLI から応答がありましたが、このアカウントに表示できる利用枠がありません。',
         'selftest_api_agy': 'Antigravity の利用枠を取得しました',
     },
@@ -2222,6 +2225,7 @@ LANG = {
         'agy_bad_answer': 'O Antigravity CLI respondeu em um formato que o widget não conhece. Atualize o CLI (`agy update`) e o widget.',
         'agy_no_limit': 'Sem outro limite',
         'others_switch_tip': 'Clique para colocar esta conta nas barras principais',
+        'others_switch_tip_rings': 'Clique para mostrar esta conta primeiro',
         'agy_no_quota': 'O Antigravity CLI respondeu, mas sem cota para mostrar nesta conta.',
         'selftest_api_agy': 'Cota do Antigravity recebida',
         # 2.12 and 2.13: the reading, the intervals, the resets by kind.
@@ -3280,11 +3284,14 @@ def plan_rename(cfg):
     changed = False
     accounts = cfg.get('accounts')
     # Whatever a damaged config holds there: load_cfg must not stop on it.
+    # Nor on a plan that is not a string: a list is no key of a dict
+    # (review of 2.13).
     for acc in accounts if isinstance(accounts, list) else []:
-        if isinstance(acc, dict) and acc.get('plan') in PLAN_RENAMED:
+        if isinstance(acc, dict) and isinstance(acc.get('plan'), str) \
+                and acc['plan'] in PLAN_RENAMED:
             acc['plan'] = PLAN_RENAMED[acc['plan']]
             changed = True
-    if cfg.get('plan') in PLAN_RENAMED:
+    if isinstance(cfg.get('plan'), str) and cfg['plan'] in PLAN_RENAMED:
         cfg['plan'] = PLAN_RENAMED[cfg['plan']]
         changed = True
     return changed
@@ -5482,7 +5489,7 @@ def fetch_claude_code_profile(force=False):
     changes the token too. One login exists at a time, so a new token empties
     the cache rather than adding to it.
     """
-    token, plan = read_claude_code_token()
+    token, _plan = read_claude_code_token()
     tail = token[-12:]
     if not force and tail in _CC_PROFILE_CACHE:
         return _CC_PROFILE_CACHE[tail]
@@ -5516,7 +5523,10 @@ def fetch_claude_code_profile(force=False):
             'billing': org.get('billing_type') or '',
             'sub_status': org.get('subscription_status') or '',
             'extra_usage': bool(org.get('has_extra_usage_enabled')),
-            'plan': plan_label(org.get('rate_limit_tier')) or plan}
+            # By the tier alone: the credentials' subscriptionType is "max"
+            # for Max and Ultra alike, and was stored as the plan (review of
+            # 2.13). An empty one leaves the account's plan as it was.
+            'plan': plan_label(org.get('rate_limit_tier'))}
     _CC_PROFILE_CACHE.clear()
     _CC_PROFILE_CACHE[tail] = prof
     return prof
@@ -6582,6 +6592,15 @@ def _selftest_api(cfg):
         except Exception as e:
             return 'fail', _redact(str(e))
         return 'ok', t('selftest_api_agy')
+    if AUTH_CC_DIR in methods:
+        # A Claude Code login in a folder of its own: read as the widget
+        # reads it. It fell through to the session key it does not have and
+        # said "no account configured" (review of 2.13).
+        try:
+            fetch_usage_cc_dir(account)
+        except Exception as e:
+            return 'fail', _redact(str(e))
+        return 'ok', t('selftest_api_ok')
     # The way the widget reads it: the session key first when there is one,
     # unless the login was chosen (2.12).
     if methods and methods[0] == AUTH_CC:
@@ -8715,10 +8734,21 @@ class Widget:
         laid out again only when the shape changes."""
         if self._update_strip_others() and self.ess_row.winfo_manager():
             # The line holds more bars, or fewer: laid out, floored and given
-            # its width for that many, as a change of the bars chosen is.
+            # its width for that many, as a change of the bars chosen is. At
+            # the strip's own height: the error panel, packed under it and
+            # kept out of sight, came into view (second review of 2.13).
             self._enter_ess_collapsed()
-            self._update_minsize()
-            self._restore_ess_width()
+            self._update_minsize(keep_height=True)
+            self._restore_ess_width(keep_height=True)
+            if self._countdown_job:
+                # Counted again in the form this many bars take, as a change
+                # of the bars chosen does (_apply_bar_selection); none is
+                # started where none ran (an error).
+                self.root.after_cancel(self._countdown_job)
+                self._countdown_job = None
+                self._set_pulse(False)
+                self._apply_dot_phase('off')
+                self._tick_countdown()
 
     def _update_strip_others(self):
         """Write the other accounts' numbers into their bars in the strip,
@@ -8858,7 +8888,7 @@ class Widget:
             self._rings_shape = shape
         size = self.dp(self.RING_STRIP_D if strip else self.RING_D)
         width = self.dp(self.RING_STRIP_W if strip else self.RING_W)
-        wrap = max(120, self.root.winfo_width() - 2 * PAD)
+        notes = []
         for n, v in enumerate(view):
             made = self._rings_rows[v['id']]
             if made['head'] is not None:
@@ -8889,8 +8919,15 @@ class Widget:
                 made['note_hold']['text'] = '\n'.join(
                     x for x in (v['who'], v['note'] if v['bad'] else '') if x)
             else:
-                made['note'].config(text=v['note'], wraplength=wrap,
-                                    fg=RED if v['bad'] else DIM)
+                notes.append((made['note'], v))
+        if notes:
+            # Wrapped at the rings' own width, measured without them: at the
+            # window's, a long note asked for the width it had been wrapped
+            # to, and the window kept any width it had (second review of 2.13).
+            wrap = max(120, self._rings_needed_w() - 2 * PAD)
+            for note, v in notes:
+                note.config(text=v['note'], wraplength=wrap,
+                            fg=RED if v['bad'] else DIM)
         if fit:
             self.root.update_idletasks()
             if strip:
@@ -8898,6 +8935,24 @@ class Widget:
             elif self.rings_frame.winfo_reqheight() != before:
                 self._update_minsize(keep_height=True)
                 self._fit_panel_height()
+
+    def _rings_needed_w(self):
+        """The width the ring rows ask for, from what has a width of its own:
+        the line of controls, the names, three equal columns of rings. Not
+        the notes nor the error panel, which wrap to it (second review of
+        2.13: measured with them, a long note kept whatever width the window
+        had, and the panel was cut at a narrower one)."""
+        self.root.update_idletasks()
+        w = 0
+        if self.rings_head.winfo_manager():
+            w = self.rings_head.winfo_reqwidth() + PAD + 2
+        cell = 0
+        for made in self._rings_rows.values():
+            if made['head'] is not None:
+                w = max(w, made['head'].winfo_reqwidth() + 2 * PAD)
+            for pic, _number, _line, _hold in made['cells'].values():
+                cell = max(cell, pic.master.winfo_reqwidth())
+        return max(MIN_W, w, 3 * cell + 2 * PAD)
 
     RING_STRIP_D = 26
     RING_STRIP_W = 3
@@ -9067,8 +9122,7 @@ class Widget:
             self._fit_ring_strip()
             return
         self.root.minsize(1, 0)
-        self._put_size(max(MIN_W, self.rings_frame.winfo_reqwidth()),
-                       self.root.winfo_reqheight())
+        self._put_size(self._rings_needed_w(), self.root.winfo_reqheight())
         self._update_minsize(keep_height=True)
 
     def _build_ring_row(self, v, first):
@@ -9085,7 +9139,8 @@ class Widget:
                             anchor='w', cursor='hand2', pady=0)
             head.pack(fill='x', padx=PAD, pady=(4, 0))
             head.bind('<Button-1>', lambda e, aid=v['id']: self._switch_account(aid))
-            self._tooltip(head, lambda: t('others_switch_tip'), delay=700)
+            # The ring layout has no bars to put it on (second review of 2.13).
+            self._tooltip(head, lambda: t('others_switch_tip_rings'), delay=700)
         row = tk.Frame(self.rings_body, bg=BG)
         row.pack(fill='x', padx=PAD, pady=(6, 0))
         self._bind_drag(row)
@@ -9342,6 +9397,8 @@ class Widget:
         save_cfg(self.cfg)
         if not self._rings:
             self._bars_width_back()
+            # The error panel's own width again: the rings wrap it to theirs.
+            self.lbl_err.config(wraplength=DEF_W - 30)
             self.rings_frame.pack_forget()
             self.content.pack_forget()
             self.tb.pack(fill='x')
@@ -9445,10 +9502,16 @@ class Widget:
             # ask for, and never less than standard mode's own floor. And
             # never more: the ring layout is not resized (2.13), and a width
             # a test build let the user drag wider stayed for good.
-            needed = max(MIN_W, self.rings_frame.winfo_reqwidth())
+            needed = self._rings_needed_w()
             self.root.minsize(needed, 0)
             cur_w = self.root.winfo_width()
-            if cur_w > 1 and cur_w != needed:
+            # Not narrower while the error panel shows: the account in error
+            # has no rings, and the window went in and out at every passing
+            # error. The panel wraps to the width there is (second review).
+            panel = bool(self.err_frame.winfo_manager())
+            self.lbl_err.config(wraplength=max(120, (cur_w if panel and cur_w > needed
+                                                     else needed) - 2 * PAD))
+            if cur_w > 1 and (cur_w < needed or (cur_w > needed and not panel)):
                 x = self.root.winfo_x()
                 left = x + cur_w - needed
                 edge = self._widget_monitor_area()[0]
@@ -9846,6 +9909,11 @@ class Widget:
         # now, or the next plan's first reading, choosing the same, found
         # nothing to lay out and a chosen bar stayed hidden (review of 2.13).
         self._relayout_if_bars_changed(drawn_before)
+        # The relayout ticks the countdown again; no refresh is counted down
+        # to under a lapsed plan (_error leaves it quiet, second review).
+        if self._countdown_job:
+            self.root.after_cancel(self._countdown_job)
+            self._countdown_job = None
         self._last_session_pct = None
         self._push_taskbar_state()
         self._error(msg + ' ' + t('plan_inactive_next'),
@@ -10423,7 +10491,13 @@ class Widget:
         ess = getattr(self, 'ess_bars', None)
         if ess and self._essential and not self._expanded:
             return [ess[b] for b in self._essential_bar_ids()]
-        return [self.s_session]
+        if self._essential and self._expanded:
+            return [self.s_session]         # every bar is drawn there
+        # The first bar drawn: a plan with no 5-hour limit has no session
+        # bar in standard mode (second review of 2.13).
+        first = (self._essential_bar_ids() or ['session'])[0]
+        return [{'session': self.s_session, 'weekly': self.s_weekly,
+                 'sonnet': self.s_sonnet}.get(first, self.s_session)]
 
     def _apply_dot_phase(self, phase):
         """Set the dot phase on the active targets; clear it everywhere else
@@ -12890,6 +12964,10 @@ class Widget:
         wlog(f'PALETTE bar_dynamic -> {new}')
         for sec in self._every_section():
             sec.set_dynamic(new)
+        # The rings too, drawn from the choice when they are drawn (review of
+        # 2.13: they kept the old palette until the next reading).
+        if self._rings:
+            self._refresh_rings()
         if close:
             self._close_menu()
 
@@ -14215,7 +14293,7 @@ class Widget:
                     same = live.get('org_cache') == live['org']
                     prof = {'org_id': live['org'],
                             'email': (live.get('email') or '') if same else '',
-                            'plan': live.get('plan') or '', 'name': '',
+                            'plan': plan_label(live.get('tier')), 'name': '',
                             '_partial': True}
                 except Exception as e:
                     dlg.after(0, lambda msg=str(e): fail(msg))
@@ -14643,9 +14721,14 @@ class Widget:
 
     @staticmethod
     def _pointer_over(w, x, y):
-        """Whether the point of the screen is over `w` or a child of it."""
+        """Whether the point of the screen is over `w` or a child of it in
+        its own window. Not over its tip: the tip is a window made as a child
+        of the control, and a pointer that jumped onto it counted as still
+        over the control, which then never closed it (review of 2.13)."""
         try:
             under = w.winfo_containing(x, y)
+            if under is None or under.winfo_toplevel() is not w.winfo_toplevel():
+                return False
         except (tk.TclError, KeyError):
             return False
         while under is not None:

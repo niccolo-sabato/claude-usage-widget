@@ -516,6 +516,22 @@ def the_address_the_cli_last_named_is_kept_for_the_account_page():
     assert agy.last_email() == EMAIL, agy.last_email()
 
 
+@check
+def a_refused_answer_is_kept_for_the_account_it_belongs_to():
+    # Second review of 2.13: with two accounts of this CLI, the one not
+    # signed in ran the CLI and threw the answer away, and the one signed in
+    # ran it again a moment later.
+    fresh()
+    with open(CRED, 'w', encoding='utf-8') as f:
+        json.dump({'token': {'access_token': ACCESS, 'refresh_token': REFRESH},
+                   'auth_method': 'consumer'}, f)
+    cli = Cli(weekly_only())
+    raises(agy.OtherAccount, lambda: agy.usage(cli, expect_email='other@example.com',
+                                               now=NOW, scratch=SCRATCH))
+    got = agy.usage(cli, expect_email=EMAIL, now=NOW + 30, scratch=SCRATCH)
+    assert got['email'] == EMAIL and len(cli.calls) == 1, len(cli.calls)
+
+
 def main():
     failed = 0
     for fn in CHECKS:

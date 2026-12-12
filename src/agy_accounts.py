@@ -577,11 +577,14 @@ def usage(run, expect_email=None, now=None, fresh=False, scratch=None, timeout=N
             # Whose the quota is cannot be told: shown, it could be anybody's
             # under this account's name.
             raise AgyError('agy_login_unreadable')
-        if expect_email and email.lower() != expect_email.lower():
-            raise OtherAccount('agy_other_account', email=email)
         result = {'email': email, 'buckets': buckets, 'at': now}
+        # Kept under whose it is, even when refused below: with two accounts
+        # of this CLI, the one signed in reuses it instead of running the CLI
+        # a second time (second review of 2.13).
         _cache.update(key=email.lower(), result=result,
                       at=now if since is None else min(now, since))
+        if expect_email and email.lower() != expect_email.lower():
+            raise OtherAccount('agy_other_account', email=email)
         return result
 
 
