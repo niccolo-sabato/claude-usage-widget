@@ -3905,8 +3905,10 @@ RING_ICON_INK = {'claude': '#DA7756', 'gemini': '#8AB4F8'}
 def _ring_image(size, width, pct, color, track, bg, kind, ink):
     """One limit of the ring layout as a PhotoImage: a ring `width` thick,
     filled clockwise from the top for `pct` percent, around the icon of whose
-    limit it is ('claude', 'gemini', 'third' for the models another service
-    resells, anything else for a limit of no known family).
+    limit it is: 'clock' for a window of hours, 'calendar' for a week (2.13),
+    or the family of models of a limit of its own ('claude', 'gemini',
+    'third' for the models another service resells, anything else for a
+    limit of no known family).
 
     Drawn at 4x and scaled down, as the dots are: Tk's own arcs are not
     anti-aliased, and at this size a jagged circle is all there is to see.
@@ -3952,7 +3954,20 @@ def _ring_image(size, width, pct, color, track, bg, kind, ink):
         for x, y in ((x0, y0), (x1, y1)):
             d.ellipse((x - pen / 2.0, y - pen / 2.0, x + pen / 2.0, y + pen / 2.0), fill=tint)
 
-    if kind == 'claude':
+    if kind == 'clock':
+        # A window of hours: a dial and two hands, at twelve and at three.
+        d.ellipse((c - r, c - r, c + r, c + r), outline=tint, width=pen)
+        stroke(c, c, c, c - 0.62 * r)
+        stroke(c, c, c + 0.45 * r, c)
+    elif kind == 'calendar':
+        # A week: a page with its binding on top and a band for the month.
+        top, bottom = c - 0.72 * r, c + 0.9 * r
+        d.rounded_rectangle((c - r, top, c + r, bottom), radius=0.22 * r,
+                            outline=tint, width=pen)
+        d.rectangle((c - r, top, c + r, top + 0.42 * r), fill=tint)
+        for x in (c - 0.5 * r, c + 0.5 * r):
+            stroke(x, top - 0.32 * r, x, top + 0.12 * r)
+    elif kind == 'claude':
         for k in range(8):
             a = math.radians(45 * k)
             stroke(c + 0.38 * r * math.cos(a), c + 0.38 * r * math.sin(a),
@@ -8557,9 +8572,16 @@ class Widget:
     RING_D = 52
     RING_W = 5
 
-    def _ring_kind(self, acc, group):
-        """Whose icon goes inside a ring: the service's own models, or, on
-        an Antigravity account, the family its group of models names."""
+    def _ring_kind(self, acc, group, code=None, hours=None):
+        """The icon inside a ring: what kind of limit it is. The first two
+        limits by their window, a clock for a few hours and a calendar for a
+        week: every ring of a Claude account had the same mark, and which was
+        the session could only be read on hover (2.13). A limit of one model,
+        or the group of models of an Antigravity account, by its family."""
+        if code in ('session', 'weekly'):
+            if hours:
+                return 'clock' if hours <= 24 else 'calendar'
+            return 'clock' if code == 'session' else 'calendar'
         if account_provider(acc) != PROVIDER_AGY:
             return 'claude'
         low = (group or '').lower()
@@ -8612,7 +8634,7 @@ class Widget:
                     full = format_reset(resets_at, RESET_FULL, parts=(True, True)) or ''
                     tip = '\n'.join(x for x in (who, f'{labels[code]}: {int(pct)}%', full,
                                                  self._soft_note if mine else '') if x)
-                    cells.append((code, self._ring_kind(acc, group), float(pct),
+                    cells.append((code, self._ring_kind(acc, group, code, hours), float(pct),
                                   ' \u00b7 '.join(x for x in (short, when) if x), tip))
             if cells:
                 note = ''
@@ -8668,7 +8690,10 @@ class Widget:
                 if self.cfg.get('bar_dynamic', False):
                     fill = dynamic_fill(pct)
                     track = derive_track(fill)
-                img = _ring_image(size, width, pct, fill, track, BG, kind, DIM)
+                # A clock or a calendar in the ring's own colour; a family's
+                # mark in its own.
+                ink = fill if kind in ('clock', 'calendar') else DIM
+                img = _ring_image(size, width, pct, fill, track, BG, kind, ink)
                 pic.config(image=img)
                 pic._img = img          # Tk keeps no reference of its own
                 number.config(text=f'{int(pct)}%')
