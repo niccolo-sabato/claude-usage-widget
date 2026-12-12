@@ -9614,7 +9614,12 @@ class Widget:
             self._apply_model_label(sname)
         # Mirror the same data onto the essential-row bars (shown only in
         # collapsed essential mode, but kept in sync so the switch is instant).
+        # The bars drawn are the chosen ones that have a number: laid out
+        # again when this reading changes which (2.13).
+        drawn_before = self._essential_bar_ids()
         self._last_data = d
+        if self._essential_bar_ids() != drawn_before:
+            self._apply_bar_selection()
         self._update_ess_bars(d)
         # Collect reset times for instant refresh when they arrive. Only times
         # still to come: one already past would fire a refresh at once, and at
@@ -9905,11 +9910,35 @@ class Widget:
 
     # ── Countdown display helpers ───────────────────
 
-    def _essential_bar_ids(self):
-        """Selected bars in fixed display order. Any bar (including session)
-        may be hidden, but at least one is always shown, so an empty selection
-        falls back to the session bar."""
+    def _chosen_bar_ids(self):
+        """The bars chosen for the account on show, in display order, as the
+        menu shows them: its own choice or the widget's. Any bar may be left
+        out, but one always stays."""
         return self._bar_ids_of(active_account(self.cfg))
+
+    def _essential_bar_ids(self):
+        """The bars drawn for the account on show: the chosen ones that have a
+        number in its last reading. A plan with no 5-hour limit kept an empty
+        session bar here, where the rings and the blocks of the other
+        accounts had none (2.13). Never none: with nothing chosen that has a
+        number, the first bar that has one; before a reading, the choice."""
+        chosen = self._chosen_bar_ids()
+        have = self._bars_with_numbers(getattr(self, '_last_data', None))
+        if not have:
+            return chosen
+        return [b for b in chosen if b in have] or have[:1]
+
+    @staticmethod
+    def _bars_with_numbers(d):
+        """The bars a reading has a number for, in display order; None with
+        no reading."""
+        if not d:
+            return None
+        fh, sd = d.get('five_hour') or {}, d.get('seven_day') or {}
+        sp, _sr, _name = scoped_model(d)
+        values = {'session': fh.get('utilization'), 'weekly': sd.get('utilization'),
+                  'sonnet': sp}
+        return [c for c in ('session', 'weekly', 'sonnet') if values[c] is not None]
 
     def _bar_ids_of(self, acc):
         """The bars chosen for one account, in display order: its own choice
@@ -12457,7 +12486,7 @@ class Widget:
     def _ess_bar_row(self, m, code, name, locked, acc=None):
         """One bar of "Bars to show": the account on show's, or `acc`'s."""
         mine = acc is None or acc.get('id') == self.cfg.get('active_account')
-        selected = code in (self._essential_bar_ids() if acc is None
+        selected = code in (self._chosen_bar_ids() if acc is None
                             else self._bar_ids_of(acc))
         row = tk.Frame(m, bg=MENU_BG, cursor='arrow' if locked else 'hand2')
         row.pack(fill='x')
@@ -12502,7 +12531,9 @@ class Widget:
         Called via _flyout_set, which rebuilds the flyout so its checkmarks
         refresh and it stays open (the layout resize below would otherwise
         drop the menu's focus and close it)."""
-        ids = self._essential_bar_ids()
+        # The choice, not the bars drawn: one with no number now is still
+        # chosen, and stays so (2.13).
+        ids = self._chosen_bar_ids()
         if code in ids:
             if len(ids) == 1:
                 return  # can't hide the only visible bar
