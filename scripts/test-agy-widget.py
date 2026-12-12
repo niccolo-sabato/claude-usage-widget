@@ -3,7 +3,7 @@
     python scripts/test-agy-widget.py
 
 Loads widget.pyw as a module in dev mode and drives a real Widget for a few
-seconds (a small window shows and goes). Nothing real is touched: the config
+seconds (its window is placed off every screen). Nothing real is touched: the config
 and the log are files in a temporary folder, the Antigravity login and CLI
 are the fake ones of test-agy-accounts.py, and the roads to claude.ai are
 closed, so no program is run and no request leaves the computer. Exit code 0
@@ -67,9 +67,13 @@ def claude_answer(src):
 # No road to claude.ai from here, whatever the widget decides to read.
 CLAUDE_GONE = {'on': False}
 w._fetch_usage_key = claude_answer
+REAL_FETCH_CC = w.fetch_usage_claude_code
+REAL_CURL = w._curl_call
 w.fetch_usage_claude_code = refuse
-# An account not on show is read at every round here, not once a minute.
-w.Widget.OTHERS_GAP_S = 0
+# An account not on show is read at every round here, not at its interval.
+w.Widget._other_gap_s = lambda self, acc: 0
+# Off every screen, and kept there: no window of a bench on the desk.
+w._place_on_screen = lambda x, y, ww, hh, min_visible=20: (x, y, False)
 w.Widget._schedule_update_check = lambda self: HOLD.__setitem__('widget', self)
 
 HOLD = {}
@@ -563,14 +567,19 @@ def script(root):
 
         asked = []
 
-        def second_answer(retry_transient=True, expect_org=None, token=None):
-            asked.append(token)
+        def second_curl(url, cookie, timeout=20, retry_transient=True, headers=(), data=None):
+            # The request itself, under the real reading and its reuse (2.13:
+            # the answers are kept per login inside fetch_usage_claude_code).
+            bearer = next((h for h in headers if h.startswith('Authorization: Bearer ')), '')
+            asked.append(bearer[len('Authorization: Bearer '):])
             soon = (w.datetime.now(w.timezone.utc) + w.timedelta(hours=1)).isoformat()
-            return {'five_hour': {'utilization': 61.0, 'resets_at': soon},
-                    'seven_day': {'utilization': 23.0, 'resets_at': soon}}
+            return 'HTTP/1.1 200 OK\r\n', json.dumps(
+                {'five_hour': {'utilization': 61.0, 'resets_at': soon},
+                 'seven_day': {'utilization': 23.0, 'resets_at': soon}})
 
         sign_in(60)
-        w.fetch_usage_claude_code = second_answer
+        w.fetch_usage_claude_code = REAL_FETCH_CC
+        w._curl_call = second_curl
         check('a folder with a login of its own is offered, once',
               w.cc_dir_candidates(widget.cfg, home=os.path.dirname(folder)) == [folder])
         second = {'id': 'dir-1', 'name': 'second', 'cc_dir': folder, 'session_key': '',
@@ -629,6 +638,7 @@ def script(root):
         check('a folder with no login says so',
               gone == w.t('cc_dir_none').format(folder=w.cc_dir_show(folder)), gone)
         w.fetch_usage_claude_code = refuse
+        w._curl_call = REAL_CURL
 
         # Added from the folder, by the click alone. The main login of this
         # bench is nobody's, so the folder is not taken for a second copy.
@@ -712,7 +722,7 @@ def rings_launch(root):
     yield 0.5, None
     r = widget.root
     check('on the corner it was saved on',
-          (r.winfo_x() + r.winfo_width(), r.winfo_y() + r.winfo_height()) == (500, 700),
+          (r.winfo_x() + r.winfo_width(), r.winfo_y() + r.winfo_height()) == (-1790, 700),
           (r.winfo_x(), r.winfo_y(), r.winfo_width(), r.winfo_height()))
     if strip:
         check('one line, low enough for the taskbar',
@@ -737,10 +747,10 @@ def main():
     bench.fresh()
     with open(w.CFG, 'w', encoding='utf-8') as f:
         json.dump({'accounts': [CLAUDE, AGY], 'active_account': 'agy-1',
-                   'language': 'pt-BR', 'expanded': True,
+                   'language': 'pt-BR', 'expanded': True, 'x': -2000, 'y': 536,
                    # A saved place: the rows that come after launch must grow
                    # it from this bottom-right corner, not away from it.
-                   **({'layout': 'rings', 'x': 290, 'y': 536, 'width': 210,
+                   **({'layout': 'rings', 'x': -2000, 'y': 536, 'width': 210,
                        'height': 164, 'rings_strip': strip,
                        'essential_bars': ['session', 'weekly', 'sonnet']}
                       if rings else {})}, f)

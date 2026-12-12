@@ -7311,6 +7311,9 @@ class Widget:
 
         # The reset text follows the clock between fetches (#20).
         self.root.after(LIVE_TICK_MS, self._live_tick)
+        # The accounts not on the bars, each at the interval of its way (2.13).
+        self._others_busy = False
+        self.root.after(self.OTHERS_TICK_MS, self._others_tick)
 
         # Pre-warm the slow paths that the first menu open would trigger on
         # a cold start: a Toplevel creation + Segoe UI Emoji font lookup.
@@ -8168,10 +8171,60 @@ class Widget:
 
     # ── The accounts not on the bars ────────────────
 
-    # An account not on show is not read more often than this, whatever the
-    # refresh interval (down to 10 s) and however often refresh is pressed:
-    # every reading is a request to that account's service.
-    OTHERS_GAP_S = 60
+    # How often the accounts not on the bars are looked at: each is read only
+    # when its own interval has passed (_other_gap_s).
+    OTHERS_TICK_MS = 10 * 1000
+
+    def _other_gap_s(self, acc):
+        """How long an account not on the bars is left between readings: the
+        interval of the way it is read, as the interval window says, less a
+        little slack so that the round at that interval reads it. One gap of
+        60 s for every account read two accounts on their logins twice as
+        often as a login bears (review of pull request #22)."""
+        return max(1.0, self._effective_refresh_ms(acc) / 1000.0 - 2)
+
+    def _others_drawn(self):
+        """Whether the accounts not on the bars are on the widget now: their
+        rings, or their blocks (standard mode, or the strip opened)."""
+        return bool(self._rings) or not (self._essential and not self._expanded)
+
+    def _kick_others(self):
+        """Read the accounts not on the bars that are due, on a thread of
+        their own. Not while a round is running, nor while nothing draws them.
+        They were read inside the round of the bars, which waited for them
+        (review of pull request #22). When each was tried is written here, on
+        the main thread, which is the only one that touches _others."""
+        if getattr(self, '_others_busy', False) or not self._others_drawn():
+            return
+        now = time.time()
+        due = [a for a in self._other_accounts()
+               if now - (self._others.get(a.get('id')) or {}).get('tried', 0.0)
+               >= self._other_gap_s(a)]
+        if not due:
+            return
+        for a in due:
+            self._others.setdefault(a['id'], {})['tried'] = now
+        self._others_busy = True
+
+        def work():
+            try:
+                self._fetch_others(due)
+            finally:
+                self._others_busy = False
+
+        try:
+            threading.Thread(target=work, daemon=True).start()
+        except Exception as e:
+            self._others_busy = False
+            wlog(f'FETCH  could not start the round of the other accounts: {e}')
+
+    def _others_tick(self):
+        try:
+            self._kick_others()
+        except Exception as e:
+            wlog(f'FETCH  the round of the other accounts: {_redact(str(e))}')
+        finally:
+            self.root.after(self.OTHERS_TICK_MS, self._others_tick)
 
     def _other_accounts(self):
         """Every account but the one on the bars, in the list's order, that
@@ -8197,28 +8250,25 @@ class Widget:
                 return
             acc['hidden'] = True
             if self.cfg.get('active_account') == acc_id:
+                # That one reads the bars of its own: a second refresh here
+                # was a second request (review of #22).
                 self._set_active_account(left[0]['id'])
+                save_cfg(self.cfg)
+                self._refresh_others()
+                return
         save_cfg(self.cfg)
         self._refresh_others()
-        self.refresh()
+        self._kick_others()
 
-    def _fetch_others(self):
-        """Read the accounts that are not on the bars. On the refresh worker,
-        after the account on show, one at a time: the widget shows every
-        account's usage at once, and each of them is read the way it would be
-        on the bars (fetch_usage, on a view of the config in which it is the
-        active one). A failure is that account's alone and is said in its own
-        block; nothing here touches the bars."""
-        try:
-            accounts = list(self._other_accounts())
-        except Exception:
-            return
+    def _fetch_others(self, accounts):
+        """Read `accounts`, which are not on the bars (_kick_others, on a
+        thread of their own), one at a time: the widget shows every account's
+        usage at once, and each of them is read the way it would be on the
+        bars (fetch_usage, on a view of the config in which it is the active
+        one). A failure is that account's alone and is said in its own block;
+        nothing here touches the bars, nor _others."""
         for n, acc in enumerate(accounts, 1):
             aid = acc.get('id')
-            state = self._others.setdefault(aid, {})
-            if time.time() - state.get('tried', 0.0) < self.OTHERS_GAP_S:
-                continue
-            state['tried'] = time.time()
             data = err = None
             keep = False
             try:
@@ -8249,12 +8299,24 @@ class Widget:
                 return
 
     def _on_other(self, aid, data, err, keep=False):
-        """An answer about an account that is not on the bars (main thread)."""
+        """An answer about an account that is not on the bars (main thread).
+        The way it was read and the state of its key are kept as for the
+        account on show (_on_data), so that its page, the accounts list and
+        the interval window say it. A wait that keeps the numbers of before
+        is said under them: they were left with no sign of their age."""
         state = self._others.setdefault(aid, {})
         if data is not None:
-            state.update(data=data, error=None)
-        elif not (keep and state.get('data')):
-            state.update(data=None, error=err)
+            state.update(data=data, error=None, note=None)
+            via = data.get('_read_via')
+            if via:
+                self._read_via[aid] = via
+            trouble = data.get('_key_trouble')
+            if trouble or via == AUTH_KEY or via is None:
+                self._key_trouble[aid] = trouble
+        elif keep and state.get('data'):
+            state.update(note=err)
+        else:
+            state.update(data=None, error=err, note=None)
         self._refresh_others()
 
     def _others_view(self):
@@ -8267,6 +8329,7 @@ class Widget:
                    else tuple(self._bar_ids_of(acc)))
             state = self._others.get(acc['id']) or {}
             d, note, rows = state.get('data'), state.get('error') or '', []
+            error = bool(note)
             if d:
                 labels = self._labels_of(acc, d)
                 fh, sd = d.get('five_hour') or {}, d.get('seven_day') or {}
@@ -8280,11 +8343,18 @@ class Widget:
                 # made for another service's bars.
                 rows = [(c, labels[c]) + values[c]
                         for c in ([c for c in have if c in sel] or have[:1])]
-                note = '' if rows else '\u2014'
+                # Said under its numbers: a wait that kept them, or a key
+                # in trouble the login stands in for (2.13).
+                trouble = self._key_trouble.get(acc['id'])
+                note = (state.get('note')
+                        or (t('key_expired_via_login' if trouble == 'expired'
+                              else 'key_failing_via_login')
+                            if trouble and is_login_way(d.get('_read_via')) else '')
+                        or ('' if rows else '-'))
             elif not note:
                 note = '\u2026'       # not read yet
             view.append({'id': acc['id'], 'title': self._account_label(acc, 32),
-                         'rows': rows, 'note': note})
+                         'rows': rows, 'note': note, 'error': error})
         return view
 
     def _refresh_others(self, fit=True):
@@ -8341,7 +8411,7 @@ class Widget:
                 sec.update(pct, resets_at)
             if made['note'] is not None:
                 made['note'].config(text=v['note'], wraplength=wrap,
-                                    fg=RED if len(v['note']) > 1 else DIM)
+                                    fg=RED if v.get('error') else DIM)
         stacked = not (self._essential and not self._expanded)
         if view and stacked and self.bottom_pad.winfo_manager():
             # With room under the last thin bar: the resize dot sits on the
@@ -9130,8 +9200,11 @@ class Widget:
         wlog('FETCH  thread started')
         try:
             self._fetch_once()
-            # And then every other account, for their blocks under the bars.
-            self._fetch_others()
+            # And then the other accounts that are due, in their own round.
+            try:
+                self.root.after(0, self._kick_others)
+            except (tk.TclError, RuntimeError):
+                pass
         finally:
             # Always released, or the widget would never refresh again. Read
             # and cleared under the lock: a refresh queued at this exact
@@ -9898,7 +9971,7 @@ class Widget:
         try:
             if not self._reshaping:
                 changed = False
-                for sec in self._all_sections():
+                for sec in self._all_sections() + self._other_sections():
                     if sec._state == 'ok' and not sec._err and sec._resets_at:
                         before = sec.lbl_sub.cget('text')
                         sec.redraw_reset()
@@ -12277,9 +12350,11 @@ class Widget:
             ids.append(code)
         ids = [b for b in ('session', 'weekly', 'sonnet') if b in ids]
         acc = active_account(self.cfg)
-        if acc is not None and len(self.cfg.get('accounts', [])) > 1:
+        if acc is not None and (len(self.cfg.get('accounts', [])) > 1 or acc.get('bars')):
             # Among several accounts the choice is this account's own: a
-            # limit of one service is not the same limit on another's.
+            # limit of one service is not the same limit on another's. And
+            # one that has a choice of its own keeps it with one account left:
+            # written to the widget's, it changed nothing (review of #22).
             acc['bars'] = ids
         else:
             self.cfg['essential_bars'] = ids
