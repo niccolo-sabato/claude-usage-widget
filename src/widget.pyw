@@ -7989,6 +7989,9 @@ class Widget:
         self.root.attributes('-alpha', 0.94)
         self._update_minsize()
         self._restore_ess_width(on_launch=True)
+        # The first reading started before the strip was laid out: its
+        # marker on the strip's bars (fifth review of 2.13).
+        self._retick_countdown()
 
     # ── Essential-collapsed multi-bar strip ──────────
 
@@ -9355,8 +9358,8 @@ class Widget:
         one line of rings and nothing else. The caller fits the size."""
         self._set_pulse(False)
         self._apply_dot_phase('off')
-        # The time the numbers were read, until the countdown says more.
-        self.rings_time.config(text=self._last_time)
+        # What the line says until the countdown says more (_rings_time_idle).
+        self.rings_time.config(text=self._rings_time_idle())
         for gone in (self.tb, self.sep, self.ess_menu, self.ess_row, self.bottom_pad,
                      self.others_frame, self.s_session.frame, self.extra_frame,
                      self.rings_frame, self.rings_head):
@@ -13101,17 +13104,31 @@ class Widget:
         self._apply_dot_phase('off')
         self._retick_countdown()
 
+    def _rings_time_idle(self):
+        """What the rings' line says when no countdown draws it: the marker of
+        a reading on its way, nothing under an error (_error), else the time
+        the numbers were read, when that is shown. A change of layout wrote
+        the last time back over both (fifth review of 2.13)."""
+        if getattr(self, '_refreshing', False):
+            return '\u2022\u2022\u2022'
+        if self._last_error:
+            return ''
+        return self._last_time if self.cfg.get('show_sync_time', True) else ''
+
     def _retick_countdown(self):
         """Draw a running countdown again now, for a new set of bars, without
         moving it. The seconds kept are those of the next tick: ticking at
         once showed them early, and every redraw put the countdown further
         ahead (third review of 2.13). Nothing when no countdown runs."""
         if not self._countdown_job:
-            if getattr(self, '_fetch_busy', False) and not self._last_error:
-                # A reading on its way: its marker on the bars that carry
-                # the countdown now.
+            if getattr(self, '_refreshing', False):
+                # A reading on its way, an error's retry too: its marker on
+                # the bars that carry the countdown now, or on the rings'
+                # line (fifth review of 2.13).
                 for tgt in self._countdown_targets():
                     tgt.set_countdown('\u2022\u2022\u2022')
+                if self._rings:
+                    self.rings_time.config(text='\u2022\u2022\u2022')
             return
         self.root.after_cancel(self._countdown_job)
         self._countdown_job = None
