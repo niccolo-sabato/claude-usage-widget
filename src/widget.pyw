@@ -3197,6 +3197,8 @@ def load_cfg():
         changed = True
     if _restore_keys_from_backup(cfg):
         changed = True
+    if plan_rename(cfg):
+        changed = True
     if changed:
         # Never let a heal-write failure turn a recovered-in-memory config into
         # a hard no-start: this function must not raise (see docstring).
@@ -3254,6 +3256,20 @@ def save_cfg(data):
 
 def _new_id():
     return uuid.uuid4().hex
+
+
+def plan_rename(cfg):
+    """Rename the plan labels a config kept from before Anthropic renamed its
+    plans (PLAN_RENAMED). True when something changed."""
+    changed = False
+    for acc in cfg.get('accounts') or []:
+        if isinstance(acc, dict) and acc.get('plan') in PLAN_RENAMED:
+            acc['plan'] = PLAN_RENAMED[acc['plan']]
+            changed = True
+    if cfg.get('plan') in PLAN_RENAMED:
+        cfg['plan'] = PLAN_RENAMED[cfg['plan']]
+        changed = True
+    return changed
 
 
 def account_migrate(cfg):
@@ -4822,8 +4838,8 @@ def _curl_get(url, session_key):
 # and `juniper_tide` (the weekly 5-hour one), and both are null without it.
 # 🔴 The grants are of different kinds, and the same grant is of another kind
 # on another account (measured on 2026-11-19): November's "full limit reset"
-# cleared the 5-hour and weekly limits on a Max 5x account, and only the week
-# on a Max 20x account that has no 5-hour limit; the Fable resets clear
+# cleared the 5-hour and weekly limits on a Max account, and only the week
+# on an Ultra account, which has no 5-hour limit; the Fable resets clear
 # Fable's share of the week (seven_day_overage_included), the 5-hour limit
 # where there is one, and give back to the week what Fable used. Until 2.12
 # every grant was shown and confirmed as a reset of the 5-hour and weekly
@@ -5214,16 +5230,21 @@ def claim_reset(session_key, org_id, program, grant_id=None):
             'next_at': answer.get('next_available_at')}
 
 
+# The names of the plans that used to be Max 20x and Max 5x: Anthropic
+# renamed them on 30 Oct 2026 (claude.com/pricing). Labels kept in a config
+# from before are renamed at load (plan_rename).
+PLAN_RENAMED = {'Max 20x': 'Ultra', 'Max 5x': 'Max'}
+
+
 def plan_label(tier):
-    """Human label for an org's rate_limit_tier ('default_claude_max_5x' ->
-    'Max 5x'). Falls back to a title-cased form of any unknown tier."""
+    """Human label for an org's rate_limit_tier ('default_claude_max_20x' ->
+    'Ultra'), by the names Anthropic gives its plans today. Falls back to a
+    title-cased form of any unknown tier."""
     if not tier:
         return ''
     s = tier.lower()
-    if 'max_20x' in s:
-        return 'Max 20x'
-    if 'max_5x' in s:
-        return 'Max 5x'
+    if 'max_20x' in s or 'ultra' in s:
+        return 'Ultra'
     if 'max' in s:
         return 'Max'
     if 'team' in s:
