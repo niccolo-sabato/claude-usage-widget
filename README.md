@@ -185,7 +185,7 @@ The account page, behind **Manage**, and the avatar picker behind the circle:
 
 - With more than one account in the list, the widget shows them all: the account on the bars as always, and each of the others in a block under them, with its name and the same bars as above (those chosen in **Bars to show**), drawn the same size, with the reset under each
 - The title bar then names the account on the bars (*Work · Claude*), and a click on a block's name puts that account on the bars instead
-- Every account is read in the same refresh, one after the other; an account that is not on the bars is read at most once a minute, whatever the refresh interval. One that cannot be read says why in its own block, and the others are not affected
+- The accounts that are not on the bars are read in a round of their own, each at the interval of the way it is read (the refresh interval window lists them), and only while they are on the widget. One that cannot be read says why in its own block, and the others are not affected
 - The blocks show in standard mode and in the expanded essential view; the collapsed essential strip has no room for them and keeps showing the account on the bars alone
 - With more than one account the menu has a page of its own, **Accounts and bars**. Under **Bars to show** it lists every account on the widget with its limits, by the names they go by, and each account has its own choice: one may show its session alone while another shows all three. The blocks under the bars and the rings follow it; an account that has made no choice of its own keeps the widget's
 - **Accounts and bars → Accounts to show** chooses which of them are on the widget. An account taken off is neither drawn nor read; the last one on show stays, and the account on the bars, taken off, hands them to the next one that is shown. Putting an account on the bars (from the accounts list, or by a click on its name) shows it again
@@ -196,26 +196,26 @@ Some people keep two Claude Code logins on one computer, the second in a folder 
 
 - **Accounts → Add account** offers every folder `~/.claude-…` that holds a login (*Claude Code login in another folder*). A click adds it as an account, named after the folder. Nothing is pasted and nothing is asked of the server to add it
 - The account is the folder: whoever Claude Code is signed in as there is whose usage it shows. Two seats of one team share an organization and have limits of their own, so the organization does not tell them apart; the folder does
-- The login is **read, never renewed or changed**. Renewing it from outside would rotate it under the Claude Code that uses the folder and sign that one out. So it can be read for some hours after Claude Code last ran with that folder; after that the account says *the login has expired, run Claude Code with that folder once*, and reads again as soon as you do
+- It is read at the Claude Code login's interval, like the main login. The login is **read, never renewed or changed**. Renewing it from outside would rotate it under the Claude Code that uses the folder and sign that one out. So it can be read for some hours after Claude Code last ran with that folder; after that the account says *the login has expired, run Claude Code with that folder once*, and reads again as soon as you do
 - If the folder is signed in as the same account as the main login, the widget says so before adding it: it would show the same usage twice
 
 ### Ring layout
 
 - **Menu → Ring layout** swaps the bars for rings: one row per account, one ring per limit, drawn around the icon of the models it counts, with the percentage under it and then the window and the time of the reset (`5h · 14:04`). **Bar layout** brings the bars back
-- The ring's colour follows the usage: blue below 50%, amber below 85%, red from there on
-- There is no title bar in this layout: a slim line at the top keeps the clock, refresh and the menu, and the widget is dragged from anywhere on it
+- The rings take the colours chosen for the bars, or the usage palette when the bars use it
+- There is no title bar in this layout: a slim line at the top keeps the time the numbers were read (with the countdown, when it is shown), refresh and the menu, and the widget is dragged from anywhere on it
 - Each row is under the name of its account: the one on show on the top line, the others above their rings, where a click puts that account on show
-- Hovering a ring says whose account it is, which limit, and the reset in full. An account that cannot be read says why in its row
-- **Essential mode** (the menu, or a double click on the corner dot) folds the ring layout to one line for the taskbar: every account side by side, a small ring per limit with its percentage beside it, a rule between accounts. About 36 px high, as wide as its line and no wider. Whose ring it is, which limit and when it resets are on hover; an account that cannot be read is named in red, and says why on hover
+- Hovering a ring says whose account it is, which limit, and the reset in full. An account that cannot be read says why in its row, and a click on a ring of the account on show then does what the error's button does
+- **Essential mode** (the menu, or a double click on the corner dot) folds the ring layout to one line for the taskbar: every account side by side, a small ring per limit with its percentage beside it, a rule between accounts. About 36 px high, as wide as its line and no wider. Whose ring it is, which limit and when it resets are on hover; an account that cannot be read is named in red, says why on hover, and a click on its name leads to the error or puts that account on show
 - The mode goes along when the layout changes: a strip of bars becomes the strip of rings, and back
 
 ### Antigravity CLI accounts
 
 - An account can belong to a second service: **Google's Antigravity CLI** (`agy`). **Accounts → Add account → Antigravity CLI login** shows the quota of the account that CLI is signed in as on the computer; there is nothing to paste
-- The widget **asks the CLI itself**: it runs `agy usage --json`, the command Google gives for this, at most once every five minutes, and draws what it answers. The widget holds no Google credential and sends nothing to Google on its own
+- The widget **asks the CLI itself**: it runs `agy usage --json`, the command Google gives for this, at most once every five minutes (and again when you press Refresh), and draws what it answers. The widget holds no Google credential and sends nothing to Google on its own
 - The first bar takes the tightest window the account has (the **5-hour** one when the plan has it, otherwise the **weekly** one), the second the next, and the third the most used of the other limits, such as *Claude and GPT models (5h)*. Each bar is labelled with what it really shows, by group of models when the account counts more than one, and the title bar carries the account's name instead of *Claude Usage*
-- The quota belongs to whoever signed in to `agy` last. The widget reads that address, and only the address, from the CLI's entry in the Windows Credential Manager (`gemini:antigravity`, never written), and when it is another Google account than the one in the list it says so instead of drawing those numbers under this account's name
-- Needs the Antigravity CLI installed and signed in, in a version that has `agy usage` (checked with 1.5.9)
+- The quota belongs to whoever signed in to `agy` last. The widget reads that address, and only the address, from the CLI's entry in the Windows Credential Manager (`gemini:antigravity`, never written), and when it is another Google account than the one in the list, or the login names no account, it says so instead of drawing those numbers under this account's name
+- Needs the Antigravity CLI installed where its installer puts it (`%LOCALAPPDATA%\agy\bin\agy.exe`) and signed in, in a version that has `agy usage` (checked with 1.5.9)
 - `"Claude Usage.exe" --agy doctor [--out FILE]` checks the connector step by step (CLI, login, usage, bars) and prints no whole address. From source, `python scripts/test-agy-live.py --raw` also shows the CLI's answer
 
 ### Authentication and setup
