@@ -1,8 +1,8 @@
 # Claude Usage Widget for Windows
 
-> **Track your Claude.ai usage limits in real time from a tiny widget that sits in an empty spot of your Windows 11 taskbar.** Free, open source, no telemetry.
+> **Track your Claude.ai usage limits in real time from a tiny widget that sits in an empty spot of your Windows 11 taskbar.** Free, source available, no telemetry.
 
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
+[![License: MIT + Commons Clause](https://img.shields.io/badge/License-MIT%20%2B%20Commons%20Clause-yellow.svg)](LICENSE)
 [![Windows](https://img.shields.io/badge/Windows-10%2F11-blue.svg)](https://github.com/niccolo-sabato/claude-usage-widget/releases/latest)
 [![Latest release](https://img.shields.io/github/v/release/niccolo-sabato/claude-usage-widget)](https://github.com/niccolo-sabato/claude-usage-widget/releases/latest)
 [![Downloads](https://img.shields.io/github/downloads/niccolo-sabato/claude-usage-widget/total.svg)](https://github.com/niccolo-sabato/claude-usage-widget/releases)
@@ -114,7 +114,7 @@ Switch back to essential mode the same way. Whichever mode you choose is remembe
 | **Install size** | ~50 MB on disk |
 | **Auto-update** | Yes, in-app via GitHub Releases |
 | **Telemetry** | None |
-| **Source** | 100 % open source ([widget.pyw](src/widget.pyw)) |
+| **Source** | All public ([widget.pyw](src/widget.pyw)) |
 
 ## Setup in under a minute
 
@@ -239,7 +239,7 @@ Some people keep two Claude Code logins on one computer, the second in a folder 
 - For an Antigravity account, if you add one, the widget sends nothing itself: it runs the Antigravity CLI installed on the computer (`agy usage --json`), and that CLI talks to Google as it does whenever you use it
 - No analytics, no telemetry, no third-party services, no phoning home
 - Session key stored locally in `%LOCALAPPDATA%\Claude Usage\config.json`; saved Claude Code logins in `%USERPROFILE%\.claude-accounts\`. The details are in [PRIVACY.md](PRIVACY.md)
-- 100 % open source: every line of code is auditable
+- All the source is public: every line of code can be checked
 
 ## Controls
 
@@ -350,7 +350,7 @@ This widget reads usage data from `claude.ai/api/organizations/{id}/usage`, the 
 
 ## License
 
-MIT License © 2026 Niccolò Sabato. See [LICENSE](LICENSE).
+MIT License with the Commons Clause © 2026 Niccolò Sabato: free to use, change and share, at work too, but not to sell. See [LICENSE](LICENSE). Versions up to 2.12.0 were released under the MIT License alone.
 
 ---
 
