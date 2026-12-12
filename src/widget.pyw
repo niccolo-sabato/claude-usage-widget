@@ -6936,7 +6936,10 @@ class Section:
             self._color = self._fill
             self._trackc = self._track
         self._render_reset()
-        if was_ok and was_pct != self._pct and GLIDE_S > 0 and _animations_on():
+        # Not on a bar out of sight (the rings hide them): it moved unseen,
+        # sixteen times a second (2.13).
+        if (was_ok and was_pct != self._pct and GLIDE_S > 0 and _animations_on()
+                and self.cv.winfo_ismapped()):
             self._glide(was_pct, prev_color if self._dynamic else None)
         else:
             self._draw(self.cv.winfo_width())
@@ -8483,7 +8486,8 @@ class Widget:
                     when = (format_reset(resets_at, RESET_NO_PREFIX, parts=(True, False))
                             or ('' if pct else t('not_used')))
                     full = format_reset(resets_at, RESET_FULL, parts=(True, True)) or ''
-                    tip = '\n'.join(x for x in (who, f'{labels[code]}: {int(pct)}%', full) if x)
+                    tip = '\n'.join(x for x in (who, f'{labels[code]}: {int(pct)}%', full,
+                                                 self._soft_note if mine else '') if x)
                     cells.append((code, self._ring_kind(acc, group), float(pct),
                                   ' \u00b7 '.join(x for x in (short, when) if x), tip))
             if cells:
@@ -8534,7 +8538,13 @@ class Widget:
                 self.rings_title.config(text=v['who'])
             for code, kind, pct, sub, tip in v['cells']:
                 pic, number, line, hold = made['cells'][code]
-                img = _ring_image(size, width, pct, dynamic_fill(pct), BAR_BG, BG, kind, DIM)
+                # The colour of that bar, or the palette when the bars use it,
+                # as on the bars: the rings always used the palette (2.13).
+                fill, track = self._bar_ft(code)
+                if self.cfg.get('bar_dynamic', False):
+                    fill = dynamic_fill(pct)
+                    track = derive_track(fill)
+                img = _ring_image(size, width, pct, fill, track, BG, kind, DIM)
                 pic.config(image=img)
                 pic._img = img          # Tk keeps no reference of its own
                 number.config(text=f'{int(pct)}%')
@@ -8567,6 +8577,25 @@ class Widget:
         """Whether the widget is the ring layout's one line of rings."""
         return self._rings and self._rings_strip
 
+    def _ring_clicked(self, acc_id):
+        """A click on a ring does what a click on a bar does: on the account
+        on show in error, what the error panel's button does (renew the key,
+        open Accounts). The rings had nothing to click (2.13)."""
+        if (acc_id == self.cfg.get('active_account') and self._last_error
+                and self._err_action is not None):
+            self._hide_tooltips()
+            self._err_action()
+
+    def _ring_mark_clicked(self, acc_id):
+        """The strip's mark of an account that could not be read: its error's
+        action on the account on show, that account on show for another, so
+        that what is wrong can be read and acted on. The strip has no panel."""
+        if acc_id == self.cfg.get('active_account'):
+            self._ring_clicked(acc_id)
+        else:
+            self._hide_tooltips()
+            self._switch_account(acc_id)
+
     def _build_ring_strip(self, view):
         """The ring layout in essential mode: every account on one line, a
         small ring per limit with its percentage beside it, a rule between
@@ -8595,13 +8624,18 @@ class Widget:
                 for part in (cell, pic, number):
                     self._bind_drag(part)
                     self._tooltip(part, lambda h=hold: h['text'], delay=500)
+                    part.bind('<Button-1>', lambda e, aid=v['id']: self._ring_clicked(aid),
+                              add='+')
                 cells[code] = (pic, number, None, hold)
             note, note_hold = None, {'text': ''}
             if v['note']:
-                note = tk.Label(row, text='', font=FT_S, fg=DIM, bg=BG, padx=0, pady=0)
+                note = tk.Label(row, text='', font=FT_S, fg=DIM, bg=BG, padx=0, pady=0,
+                                cursor='hand2')
                 note.pack(side='left', padx=(0, 6))
                 self._bind_drag(note)
                 self._tooltip(note, lambda h=note_hold: h['text'], delay=500)
+                note.bind('<Button-1>', lambda e, aid=v['id']: self._ring_mark_clicked(aid),
+                          add='+')
             self._rings_rows[v['id']] = {'cells': cells, 'note': note, 'head': None,
                                          'note_hold': note_hold}
         menu = tk.Label(row, text='\u2261', font=('Segoe UI', 11), fg=DIM, bg=BG,
@@ -8684,6 +8718,8 @@ class Widget:
                 # The drag first: the tooltip adds its own to it.
                 self._bind_drag(part)
                 self._tooltip(part, lambda h=hold: h['text'], delay=500)
+                part.bind('<Button-1>', lambda e, aid=v['id']: self._ring_clicked(aid),
+                          add='+')
             cells[code] = (pic, number, line, hold)
         note = None
         if v['note']:
@@ -8839,6 +8875,8 @@ class Widget:
         one line of rings and nothing else. The caller fits the size."""
         self._set_pulse(False)
         self._apply_dot_phase('off')
+        # The time the numbers were read, until the countdown says more.
+        self.rings_time.config(text=self._last_time)
         for gone in (self.tb, self.sep, self.ess_menu, self.ess_row, self.bottom_pad,
                      self.others_frame, self.s_session.frame, self.extra_frame,
                      self.rings_frame, self.rings_head):
@@ -9185,6 +9223,9 @@ class Widget:
         self._set_pulse(False)
         self._apply_dot_phase('off')
         self.btn_r.config(fg=BLUE)
+        if self._rings:
+            self.rings_refresh.config(fg=BLUE)
+            self.rings_time.config(text='\u2022\u2022\u2022')
         for tgt in self._countdown_targets():
             tgt.set_countdown('\u2022\u2022\u2022')
         try:
@@ -9347,6 +9388,7 @@ class Widget:
             self._clear_error()
         self._soft_note = msg
         self.btn_r.config(fg=DIM)
+        self.rings_refresh.config(fg=DIM)
         self._start_countdown()
 
     def _apply_rotated_key(self, acct_id, new_key, used_key=None):
@@ -9486,6 +9528,7 @@ class Widget:
         now = f'{datetime.fromtimestamp(read_at) if read_at else datetime.now():%H:%M}'
         self._last_time = now
         self.btn_r.config(fg=DIM)
+        self.rings_refresh.config(fg=DIM)
         third = 'third' if d.get('provider') == PROVIDER_AGY else self._model_label
         wlog(f'FETCH  ok: session={fh["utilization"] if fh else "?"} weekly={sd["utilization"] if sd else "?"} {third}={sp if sp is not None else "?"}')
         # Threshold notifications on session usage (5-hour window).
@@ -9650,7 +9693,6 @@ class Widget:
         now = f'{datetime.now():%H:%M}'
         self.lbl_time.config(text=now)
         self.ess_time.config(text=now)
-        self.rings_time.config(text=now)
 
     def _start_countdown(self):
         """Start countdown timer to next refresh."""
@@ -9862,7 +9904,11 @@ class Widget:
         return secs
 
     def _countdown_targets(self):
-        """Sections that currently display the live refresh countdown / dot."""
+        """Sections that currently display the live refresh countdown / dot.
+        None with the rings, whose line of controls says it (rings_time): the
+        hidden session bar kept the countdown, and a dot pulsing unseen."""
+        if self._rings:
+            return []
         ess = getattr(self, 'ess_bars', None)
         if ess and self._essential and not self._expanded:
             return [ess[b] for b in self._essential_bar_ids()]
@@ -9931,10 +9977,15 @@ class Widget:
                 cd_txt = f'{tpref}({s}s)'
             for tgt in self._countdown_targets():
                 tgt.set_countdown(cd_txt)
+            if self._rings:
+                # The time the numbers were read, and the countdown when it is
+                # shown: the rings' line had the clock, which made old numbers
+                # look fresh (2.13).
+                self.rings_time.config(text=cd_txt)
             # Pre-refresh breathing dot (dot mode): appears at <=30s and
             # breathes; _pulse_tick speeds it up under <=10s from the live
             # remaining seconds.
-            if mode == 'dot' and s <= 30:
+            if mode == 'dot' and s <= 30 and self._countdown_targets():
                 self._apply_dot_phase('on')
                 self._set_pulse(True)
             else:
@@ -10096,6 +10147,7 @@ class Widget:
         for tgt in self._countdown_targets():
             tgt.set_countdown('')
         self.btn_r.config(fg=DIM)
+        self.rings_refresh.config(fg=DIM)
         if self._rings:
             self._refresh_rings()
         self._update_minsize()
