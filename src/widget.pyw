@@ -2905,9 +2905,40 @@ for _code, _msgs in CC_LANG.items():
 
 _current_lang = 'en'
 
+# An Italian article before a number said with a vowel loses its own: "fino
+# all'11/12", "l'8/12", "l'80%". The widget wrote "fino al 11/12" in every
+# sentence with a date (2.13). The first of the month is "il primo", so
+# "il 1/12" stays; a percentage of 1 is "l'1%".
+_IT_ELIDE = re.compile(r"\b(il|al|dal|del|nel|sul) (\d{1,3})(?=[%/])")
+_IT_ELIDED = {'il': "l'", 'al': "all'", 'dal': "dall'", 'del': "dell'",
+              'nel': "nell'", 'sul': "sull'"}
+
+
+def it_elide(text):
+    """Italian text with the article elided before such numbers."""
+    def fix(m):
+        art, num = m.group(1), m.group(2)
+        if text[m.end()] == '%':
+            vowel = num in ('1', '8', '11') or (len(num) == 2 and num[0] == '8')
+        else:
+            vowel = num in ('8', '11')
+        return (_IT_ELIDED[art] + num) if vowel else m.group(0)
+    return _IT_ELIDE.sub(fix, text)
+
+
+class _ItText(str):
+    """An Italian sentence that gets its articles right once filled in."""
+
+    def format(self, *args, **kwargs):
+        return it_elide(str.format(self, *args, **kwargs))
+
+
 def t(key):
     """Translate a key using the current language (fallback to English)."""
-    return LANG.get(_current_lang, LANG['en']).get(key, LANG['en'].get(key, key))
+    text = LANG.get(_current_lang, LANG['en']).get(key, LANG['en'].get(key, key))
+    if _current_lang == 'it' and isinstance(text, str):
+        return _ItText(text)
+    return text
 
 def set_lang(code):
     global _current_lang
