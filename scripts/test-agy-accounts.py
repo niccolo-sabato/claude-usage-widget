@@ -24,6 +24,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, '..', 'src'))
 
 BENCH = tempfile.mkdtemp(prefix='agy-bench-')
+# The overrides below are read in dev mode only (2.13).
+os.environ['CLAUDE_USAGE_DEV'] = '1'
 CRED = os.path.join(BENCH, 'login.json')
 BINARY = os.path.join(BENCH, 'agy.exe')
 SCRATCH = os.path.join(BENCH, 'scratch')

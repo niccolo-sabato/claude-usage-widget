@@ -1968,7 +1968,7 @@ LANG = {
         'acct_cc_dead_how': 'Entre no Claude Code com esta conta: o widget atualiza o login salvo sozinho.',
         'acct_switch_here': 'Trocar para esta conta',
         'acct_save_login': 'Salvar este login',
-        'acct_key_why': 'Permite ao widget ler esta conta enquanto o Claude Code está conectado com outra.',
+        'acct_key_why': 'Permite ao widget atualizar esta conta com a frequência que você definir, e lê-la enquanto o Claude Code está conectado com outra.',
         'acct_advanced': 'Opções avançadas',
         'acct_read_with': 'Ler os dados com',
         'acct_saved_login': 'Login salvo válido até {when}',
@@ -2068,8 +2068,6 @@ LANG = {
         'tip_taskbar': 'Mostra um botão na barra de tarefas com o progresso do uso.',
         'menu_refresh_interval': 'Intervalo de atualização…',
         'dlg_interval_title': 'Intervalo de atualização',
-        'dlg_interval_label': 'Intervalo em segundos (mínimo 10):',
-        'dlg_interval_invalid': 'Digite um número entre 10 e 3600',
         'menu_quit': 'Sair',
         'menu_language': 'Idioma',
         'menu_check_updates': 'Verificar atualizações…',
@@ -2154,8 +2152,6 @@ LANG = {
         'reset_title': 'Resets de limite',
         'reset_checking': 'Verificando se há resets…',
         'reset_none': 'Nenhum disponível agora. A Anthropic concede resets de vez em quando, e eles aparecem aqui.',
-        'reset_grant_left': 'restam {left} de {total} · até {when}',
-        'reset_full_what': 'Um reset zera os limites de 5 horas e semanal de uma vez.',
         'reset_use': 'Usar reset',
         'reset_needs_limit': 'Pode ser usado quando você atingir um limite.',
         'reset_unusable': 'Não pode ser usado agora.',
@@ -2164,7 +2160,6 @@ LANG = {
         'reset_session_next': 'O reset de 5 horas pode ser usado de novo a partir de {when}.',
         'reset_session_use': 'Zerar o limite de 5 horas',
         'reset_confirm_title': 'Usar o reset?',
-        'reset_confirm_full': 'O uso de 5 horas e o semanal de {name} voltam a zero agora. Não dá para desfazer, e a semana continua recomeçando no horário de sempre ({week}).',
         'reset_confirm_session': 'O uso de 5 horas de {name} volta a zero agora. O limite semanal continua valendo.',
         'reset_using': 'Usando o reset…',
         'reset_done': 'Pronto: os limites foram zerados.',
@@ -2216,6 +2211,59 @@ LANG = {
         'others_switch_tip': 'Clique para colocar esta conta nas barras principais',
         'agy_no_quota': 'O Antigravity CLI respondeu, mas sem cota para mostrar nesta conta.',
         'selftest_api_agy': 'Cota do Antigravity recebida',
+        # 2.12 and 2.13: the reading, the intervals, the resets by kind.
+        'key_expired_via_login': 'Chave de sessão expirada: os números chegam pelo login do Claude Code, no máximo a cada 2 minutos, até você renová-la.',
+        'key_failing_via_login': 'A chave de sessão não está respondendo: os números chegam pelo login do Claude Code, no máximo a cada 2 minutos.',
+        'key_expired_alone': 'Chave de sessão expirada: renove-a para continuar recebendo os números.',
+        'key_failing_alone': 'A chave de sessão não está respondendo.',
+        'acct_key_freq': 'Assim a conta é atualizada no intervalo da chave de sessão, a partir de 10 segundos: o claude.ai não impõe limite.',
+        'acct_cc_freq': 'Assim a conta é atualizada no intervalo do login, no máximo a cada 2 minutos: um limite do servidor da Anthropic, compartilhado com o Claude Code.',
+        'acct_pref_hint': 'Automático: a chave de sessão quando houver uma; senão, o login do Claude Code.',
+        'key_state_expired': 'Expirada',
+        'key_state_failing': 'Sem resposta',
+        'dlg_interval_accounts': 'Como cada conta é atualizada:',
+        'dlg_interval_row_key': '{name}: a cada {every}, chave de sessão',
+        'dlg_interval_row_cc': '{name}: a cada {every}, login do Claude Code',
+        'dlg_interval_row_none': '{name}: ainda não há como ler esta conta',
+        'dlg_interval_row_agy': '{name}: a cada {every}, Antigravity CLI',
+        'dlg_interval_add_key': 'Adicionar chave de sessão',
+        'every_s': '{n} s',
+        'every_min': '{n} min',
+        'every_min_s': '{m} min {s} s',
+        'dlg_interval_key_label': 'Com a chave de sessão, em segundos (mínimo {n}):',
+        'dlg_interval_login_label': 'Com o login do Claude Code, em segundos (mínimo {n}):',
+        'dlg_interval_which': 'Cada conta usa o intervalo da forma como é lida, como mostrado abaixo.',
+        'dlg_interval_invalid_key': 'Chave de sessão: digite um número entre {lo} e {hi}.',
+        'dlg_interval_invalid_login': 'Login do Claude Code: digite um número entre {lo} e {hi}.',
+        'reset_paused': 'Há um reset concedido, mas ele está pausado por enquanto: ainda não pode ser usado.',
+        'reset_kind_left': 'restam {left} · até {when}',
+        'reset_kind_session': 'Reset de 5 horas',
+        'reset_kind_weekly': 'Reset semanal',
+        'reset_kind_fable': 'Reset do Fable',
+        'reset_kind_full': 'Reset completo',
+        'reset_lim_five_hour': 'de 5 horas',
+        'reset_lim_seven_day': 'semanal',
+        'reset_lim_fable': 'do Fable',
+        'reset_lim_opus': 'semanal do Opus',
+        'reset_lim_sonnet': 'semanal do Sonnet',
+        'reset_refills_0': 'Zera seus limites agora.',
+        'reset_refills_1': 'Zera agora o seu limite {a}.',
+        'reset_refills_2': 'Zera agora os seus limites {a} e {b}.',
+        'reset_refills_3': 'Zera agora os seus limites {a}, {b} e {c}.',
+        'reset_gives_back': 'Também devolve ao seu limite semanal o que o Fable usou nesta semana.',
+        'reset_fable_nothing': 'O Fable não usou nada nesta semana, então por enquanto não há nada para devolver.',
+        'reset_early_hint': 'Ainda resta {pct}% do seu limite {limit}: é melhor guardar este reset para quando estiver perto dele.',
+        'reset_confirm_early': 'Ainda resta {pct}% do seu limite {limit}.',
+        'reset_blocked': 'Não pode ser usado enquanto você estiver no limite {limit}.',
+        'reset_blocked_other': 'Não pode ser usado enquanto você estiver em outro limite que ele não zera.',
+        'reset_cannot_clear': 'Ele não zera o limite em que você está.',
+        'reset_done_1': 'Pronto: o limite {a} foi zerado.',
+        'reset_done_2': 'Pronto: os limites {a} e {b} foram zerados.',
+        'reset_done_3': 'Pronto: os limites {a}, {b} e {c} foram zerados.',
+        'reset_done_gives_back': 'O que o Fable usou voltou para o seu limite semanal.',
+        'reset_confirm_grant': '{kind} para {name}. {what} Não dá para desfazer, e a semana continua recomeçando no horário de sempre ({week}).',
+        'list_sep': ', ',
+        'sentence_sep': ' ',
     },
 }
 
@@ -5902,16 +5950,34 @@ def agy_run(argv, timeout):
         wlog('AGY    not run: this login belongs to a bench')
         return None, '', 'bench'
     try:
-        r = subprocess.run(argv, stdin=subprocess.DEVNULL, capture_output=True,
-                           timeout=timeout, creationflags=subprocess.CREATE_NO_WINDOW)
-    except subprocess.TimeoutExpired:
-        wlog(f'AGY    no answer within {timeout} s')
-        return None, '', 'timeout'
+        proc = subprocess.Popen(argv, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                                stderr=subprocess.PIPE,
+                                creationflags=subprocess.CREATE_NO_WINDOW)
     except OSError as e:
         wlog(f'AGY    could not be run: {_redact(str(e))}')
         return None, '', _redact(str(e))
-    return (r.returncode, r.stdout.decode('utf-8', 'replace'),
-            _redact(_first_line(r.stderr.decode('utf-8', 'replace'))))
+    try:
+        out, err = proc.communicate(timeout=timeout)
+    except subprocess.TimeoutExpired:
+        wlog(f'AGY    no answer within {timeout} s')
+        # With every process it started: stopped alone, a child of the CLI
+        # still holding its output left this reading waiting for ever, and
+        # every refresh behind it (2.13).
+        taskkill = os.path.join(os.environ.get('SystemRoot') or r'C:\Windows',
+                                'System32', 'taskkill.exe')
+        try:
+            subprocess.run([taskkill, '/T', '/F', '/PID', str(proc.pid)],
+                           capture_output=True, timeout=15,
+                           creationflags=subprocess.CREATE_NO_WINDOW)
+        except (OSError, subprocess.SubprocessError):
+            proc.kill()
+        try:
+            proc.communicate(timeout=5)
+        except (OSError, subprocess.SubprocessError, ValueError):
+            pass
+        return None, '', 'timeout'
+    return (proc.returncode, out.decode('utf-8', 'replace'),
+            _redact(_first_line(err.decode('utf-8', 'replace'))))
 
 
 def agy_say(error):
@@ -5923,6 +5989,11 @@ def agy_say(error):
                               for k, v in (error.data or {}).items()})
     except (KeyError, IndexError, ValueError):
         return text
+
+
+# Set by Refresh pressed by hand, taken by the next Antigravity reading: its
+# answer is otherwise reused for USAGE_GAP_S, and the button did nothing (2.13).
+_agy_fresh_next = {'on': False}
 
 
 def fetch_usage_antigravity(acc, fresh=False):
@@ -6173,7 +6244,8 @@ def fetch_usage(cfg):
             # Through read_by like the others: without it the way, the time
             # of the numbers and the key's state were missing (2.13).
             if method == AUTH_AGY:
-                return read_by(AUTH_AGY, fetch_usage_antigravity(acc))
+                fresh, _agy_fresh_next['on'] = _agy_fresh_next['on'], False
+                return read_by(AUTH_AGY, fetch_usage_antigravity(acc, fresh=fresh))
             if method == AUTH_CC_DIR:
                 return read_by(AUTH_CC_DIR, fetch_usage_cc_dir(acc, since=started))
             if method == AUTH_CC:
@@ -7407,7 +7479,7 @@ class Widget:
         self.btn_r = tk.Label(self.tb, text=f' {ICON_REFRESH} ', font=FT_MDL2_TB,
                               fg=DIM, bg=BG_TITLE, cursor='hand2')
         self.btn_r.pack(side='right')
-        self.btn_r.bind('<Button-1>', lambda e: self.refresh())
+        self.btn_r.bind('<Button-1>', lambda e: self._refresh_by_hand())
         self.btn_r.bind('<Enter>', lambda e: self.btn_r.config(fg=BLUE))
         self.btn_r.bind('<Leave>', lambda e: self.btn_r.config(fg=DIM))
 
@@ -7458,7 +7530,7 @@ class Widget:
         self.rings_refresh = tk.Label(rings_head, text=f' {ICON_REFRESH} ', font=FT_MDL2_TB,
                                       fg=DIM, bg=BG, cursor='hand2', pady=0)
         self.rings_refresh.pack(side='right')
-        self.rings_refresh.bind('<Button-1>', lambda e: self.refresh())
+        self.rings_refresh.bind('<Button-1>', lambda e: self._refresh_by_hand())
         self.rings_refresh.bind('<Enter>', lambda e: self.rings_refresh.config(fg=BLUE))
         self.rings_refresh.bind('<Leave>', lambda e: self.rings_refresh.config(fg=DIM))
         self.rings_time = tk.Label(rings_head, text='', font=FT_S, fg=DIM, bg=BG, pady=0)
@@ -9203,6 +9275,12 @@ class Widget:
         self._toggle_essential()
 
     # ── Data ─────────────────────────────────────────
+
+    def _refresh_by_hand(self):
+        """Refresh pressed: as every refresh, and an Antigravity reading asked
+        of the CLI anew rather than its answer of a few minutes before."""
+        _agy_fresh_next['on'] = True
+        self.refresh()
 
     def refresh(self):
         # One fetch at a time. A slow network can now cost a minute per fetch
@@ -16566,9 +16644,12 @@ class Widget:
                 say(err, RED)
                 return
             email = got.get('email') or ''
-            existing = find_agy_account(self.cfg, email) if email else next(
-                (a for a in self.cfg.get('accounts', [])
-                 if account_provider(a) == PROVIDER_AGY and not a.get('email')), None)
+            if not email:
+                # An account is whoever signed in to the CLI: with no address
+                # to tell, the next login would be read under this name (2.13).
+                say(t('agy_login_unreadable'), RED)
+                return
+            existing = find_agy_account(self.cfg, email)
             if existing is not None:
                 say(t('agy_already_added').format(name=existing.get('name') or '-'), DIM)
                 return

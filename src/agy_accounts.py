@@ -30,7 +30,6 @@ import ctypes
 import json
 import os
 import re
-import shutil
 import tempfile
 import threading
 import time
@@ -83,9 +82,17 @@ _lock = threading.Lock()
 _cache = {'key': None, 'at': 0.0, 'result': None}
 
 
+def _bench_env(name):
+    """One of the benches' overrides: read in dev mode only, never by an
+    installed widget, which reads the real login and the real CLI (2.13)."""
+    if os.environ.get('CLAUDE_USAGE_DEV') != '1':
+        return None
+    return os.environ.get(name)
+
+
 def on_bench():
     """Whether the login is a bench's file, so that nothing real is run."""
-    return bool(os.environ.get(ENV_CRED))
+    return bool(_bench_env(ENV_CRED))
 
 
 def forget():
@@ -96,16 +103,16 @@ def forget():
 # ── the CLI ─────────────────────────────────────────────────────────────────
 
 def binary():
-    """The path of the installed CLI, or ''."""
-    forced = os.environ.get(ENV_BIN)
+    """The path of the installed CLI, or ''. Only where its installer puts
+    it: a search of PATH could find a script of the same name first, run
+    through cmd, or one in the folder the widget was started from (2.13)."""
+    forced = _bench_env(ENV_BIN)
     if forced:
         return forced if os.path.isfile(forced) else ''
     local = os.environ.get('LOCALAPPDATA') or os.path.join(os.path.expanduser('~'),
                                                            'AppData', 'Local')
     usual = os.path.join(local, 'agy', 'bin', 'agy.exe')
-    if os.path.isfile(usual):
-        return usual
-    return shutil.which('agy') or ''
+    return usual if os.path.isfile(usual) else ''
 
 
 # ── the login: who is signed in, and nothing else ───────────────────────────
@@ -146,14 +153,14 @@ def _vault_read(target):
 
 
 def _login_bytes():
-    path = os.environ.get(ENV_CRED)
+    path = _bench_env(ENV_CRED)
     if path:
         try:
             with open(path, 'rb') as f:
                 return f.read()
         except OSError:
             return None
-    return _vault_read(os.environ.get(ENV_TARGET) or CRED_TARGET)
+    return _vault_read(_bench_env(ENV_TARGET) or CRED_TARGET)
 
 
 def login_present():
@@ -466,7 +473,11 @@ def usage(run, expect_email=None, now=None, fresh=False, scratch=None):
     """
     now = time.time() if now is None else now
     email = read_login()['email']
-    if expect_email and email and email.lower() != expect_email.lower():
+    if expect_email and not email:
+        # Whose the quota is cannot be told: shown, it could be anybody's
+        # under this account's name (2.13).
+        raise AgyError('agy_login_unreadable')
+    if expect_email and email.lower() != expect_email.lower():
         raise OtherAccount('agy_other_account', email=email)
     key = email.lower()
     with _lock:

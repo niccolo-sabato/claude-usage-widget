@@ -75,7 +75,9 @@ def check(name, table):
             if not isinstance(value, str):
                 problems.append(f'{name}[{code}] {key}: expected text')
                 continue
-            if not value.strip():
+            # A separator (list_sep, sentence_sep) may be a space, or
+            # nothing at all where the language joins sentences so.
+            if not value.strip() and not key.endswith('_sep'):
                 problems.append(f'{name}[{code}] {key}: empty')
             try:
                 theirs = placeholders(value)
