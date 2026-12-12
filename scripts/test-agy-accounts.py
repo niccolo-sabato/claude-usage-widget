@@ -340,10 +340,10 @@ def a_recent_answer_is_reused():
     fresh()
     cli = Cli(weekly_only())
     first = agy.usage(cli, now=NOW)
-    assert agy.usage(cli, now=NOW + agy.USAGE_GAP_S - 1) is first and len(cli.calls) == 1
-    agy.usage(cli, now=NOW + agy.USAGE_GAP_S + 1)
+    assert agy.usage(cli, now=NOW + agy.REUSE_S - 1) is first and len(cli.calls) == 1
+    agy.usage(cli, now=NOW + agy.REUSE_S + 1)
     assert len(cli.calls) == 2
-    agy.usage(cli, now=NOW + agy.USAGE_GAP_S + 2, fresh=True)
+    agy.usage(cli, now=NOW + agy.REUSE_S + 2, fresh=True)
     assert len(cli.calls) == 3, 'unless it is asked anew'
     # Never past a window that has reset: the numbers are of the old one.
     fresh()
@@ -456,6 +456,64 @@ def the_log_of_a_run_stopped_half_way_does_not_stay():
     os.utime(stale, (old, old))
     agy.usage(Cli(), now=NOW, fresh=True, scratch=SCRATCH)
     assert not os.path.exists(stale)
+
+
+@check
+def a_reading_due_at_its_interval_is_never_the_old_one():
+    # Review of 2.13: reused for the whole interval, a reading due at it came
+    # a moment short and reused the answer, and the next real one came at
+    # twice the interval. The reuse counts from the start of the round.
+    fresh()
+    cli = Cli(weekly_only())
+    agy.usage(cli, now=NOW + 3, since=NOW)
+    agy.usage(cli, now=NOW + agy.USAGE_GAP_S - 2, since=NOW + agy.USAGE_GAP_S - 2)
+    assert len(cli.calls) == 2, 'the round at the interval, less its slack, asks anew'
+
+
+@check
+def every_run_has_a_log_of_its_own_and_none_stays():
+    # Review of 2.13: a log named by the process alone was the one a run
+    # stopped half way had left, and the next run read it.
+    fresh()
+    cli = Cli(weekly_only())
+    agy.usage(cli, now=NOW, fresh=True, scratch=SCRATCH)
+    agy.usage(cli, now=NOW + 1, fresh=True, scratch=SCRATCH)
+    assert len(set(cli.logs)) == 2, cli.logs
+    assert not any(os.path.exists(p) for p in cli.logs)
+    left = os.path.join(SCRATCH, 'agy-usage-1-2.log')
+    with open(left, 'w', encoding='utf-8') as f:
+        f.write(f'OAuth: authenticated successfully as {EMAIL}\n')
+    old = time.time() - 600
+    os.utime(left, (old, old))
+    agy.sweep_logs(SCRATCH)
+    assert not os.path.exists(left), 'swept at the start of the widget'
+
+
+@check
+def the_last_address_a_log_names_counts():
+    path = os.path.join(SCRATCH, 'two-names.log')
+    with open(path, 'w', encoding='utf-8') as f:
+        f.write('OAuth: authenticated successfully as first@example.com\n')
+        f.write('OAuth: authenticated successfully as second@example.com\n')
+    try:
+        assert agy._email_in_log(path) == 'second@example.com'
+    finally:
+        os.remove(path)
+
+
+@check
+def the_address_the_cli_last_named_is_kept_for_the_account_page():
+    # Review of 2.13: with no address in the stored login (the CLI of
+    # December 2026), the account page said "in use here" while the CLI was
+    # signed in as another account.
+    fresh()
+    with open(CRED, 'w', encoding='utf-8') as f:
+        json.dump({'token': {'access_token': ACCESS, 'refresh_token': REFRESH},
+                   'auth_method': 'consumer'}, f)
+    assert agy.read_login()['email'] == ''
+    raises(agy.OtherAccount, lambda: agy.usage(Cli(), expect_email='other@example.com',
+                                               now=NOW, fresh=True, scratch=SCRATCH))
+    assert agy.last_email() == EMAIL, agy.last_email()
 
 
 def main():

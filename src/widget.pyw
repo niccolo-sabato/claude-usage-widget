@@ -2928,13 +2928,16 @@ _IT_ELIDED = {'il': "l'", 'al': "all'", 'dal': "dall'", 'del': "dell'",
 
 
 def it_elide(text):
-    """Italian text with the article elided before such numbers."""
+    """Italian text with the article elided before such numbers. A day
+    written with its zero ("08/12") is said as without it (review of 2.13:
+    "fino al 08/01" stayed)."""
     def fix(m):
         art, num = m.group(1), m.group(2)
+        said = num.lstrip('0') or '0'
         if text[m.end()] == '%':
-            vowel = num in ('1', '8', '11') or (len(num) == 2 and num[0] == '8')
+            vowel = said in ('1', '8', '11') or (len(said) == 2 and said[0] == '8')
         else:
-            vowel = num in ('8', '11')
+            vowel = said in ('8', '11')
         return (_IT_ELIDED[art] + num) if vowel else m.group(0)
     return _IT_ELIDE.sub(fix, text)
 
@@ -6063,7 +6066,7 @@ def agy_say(error):
 _agy_fresh_next = {'on': False}
 
 
-def fetch_usage_antigravity(acc, fresh=False):
+def fetch_usage_antigravity(acc, fresh=False, since=None):
     """Usage of an Antigravity account, in the shape of the claude.ai answer:
     five_hour, seven_day and limits, so _on_data reads it like any other.
 
@@ -6075,7 +6078,7 @@ def fetch_usage_antigravity(acc, fresh=False):
     """
     try:
         got = agy_accounts.usage(agy_run, expect_email=(acc or {}).get('email') or None,
-                                 fresh=fresh, scratch=DATA_DIR)
+                                 fresh=fresh, scratch=DATA_DIR, since=since)
     except agy_accounts.AgyError as e:
         raise AgyProblem(agy_say(e))
     data = agy_accounts.bars(got['buckets'])
@@ -6271,7 +6274,12 @@ def fetch_usage(cfg):
         wlog('FETCH  no usable credential stored, asking for one')
         raise PermissionError(t('session_expired_short'))
     errors = {}
-    started = time.time()
+    # When the round this reading belongs to began: the other accounts are
+    # read one after another, and each one's reuse window counted from its
+    # own start made a reading due at its interval come a little early and
+    # reuse the answer of before (review of 2.13). The bars' own refresh
+    # starts here.
+    started = cfg.get('_round_started') or time.time()
 
     def read_by(via, data, rotation=None):
         """The answer with where it came from, when, and whether a session key
@@ -6312,7 +6320,8 @@ def fetch_usage(cfg):
             # of the numbers and the key's state were missing (2.13).
             if method == AUTH_AGY:
                 fresh, _agy_fresh_next['on'] = _agy_fresh_next['on'], False
-                return read_by(AUTH_AGY, fetch_usage_antigravity(acc, fresh=fresh))
+                return read_by(AUTH_AGY, fetch_usage_antigravity(acc, fresh=fresh,
+                                                                 since=started))
             if method == AUTH_CC_DIR:
                 return read_by(AUTH_CC_DIR, fetch_usage_cc_dir(acc, since=started))
             if method == AUTH_CC:
@@ -7909,6 +7918,9 @@ class Widget:
         else:
             restore_width = False
             self._expanded = False
+            # Dim again: the dot comes back with the strip, folded (review of
+            # 2.13; it came back in the opened colour).
+            self.btn_expand.config(fg=DOT_W_D)
             self.ess_bar.place_forget()
             self.content.pack_forget()
             self.tb.pack(fill='x')
@@ -8072,7 +8084,7 @@ class Widget:
         if len(shown) > 1:
             ess_level = RESET_COMPACT
         else:
-            ess_level = self._reset_level_for(shown, width - self._strip_reserved())
+            ess_level = self._reset_level_for(shown, width - self._single_label_reserve())
         for sec in bars:
             sec.set_reset_level(ess_level)
         stacked = [s for s in self._all_sections() if s not in bars]
@@ -8103,6 +8115,15 @@ class Widget:
             # against it) would change under the user a moment later.
             controls += FT_S.measure('00:00')   # the label's own padx is already there
         return PAD + SUB_LABEL_PADX + controls + ESS_CONTROLS_INSET
+
+    def _single_label_reserve(self):
+        """What the reset label of a single bar in the strip cannot use: the
+        placed controls (_strip_reserved), or, when other accounts take room
+        on the line with no bar of their own (their name and a mark, 2.13),
+        what the layout leaves the bar, less the label's inset. The larger:
+        the second used to be smaller by a few pixels, and the names made it
+        the larger one, so the full label was chosen and cut (review of 2.13)."""
+        return max(self._strip_reserved(), self._ess_row_reserve(1) + SUB_LABEL_PADX)
 
     def _ess_row_reserve(self, n):
         """Horizontal space the collapsed strip spends around its `n` bars.
@@ -8394,7 +8415,7 @@ class Widget:
 
         def work():
             try:
-                self._fetch_others(due)
+                self._fetch_others(due, since=now)
             finally:
                 self._others_busy = False
 
@@ -8446,19 +8467,21 @@ class Widget:
         self._refresh_others()
         self._kick_others()
 
-    def _fetch_others(self, accounts):
+    def _fetch_others(self, accounts, since=None):
         """Read `accounts`, which are not on the bars (_kick_others, on a
         thread of their own), one at a time: the widget shows every account's
         usage at once, and each of them is read the way it would be on the
         bars (fetch_usage, on a view of the config in which it is the active
         one). A failure is that account's alone and is said in its own block;
-        nothing here touches the bars, nor _others."""
+        nothing here touches the bars, nor _others. `since`: when the round
+        began, which every reading of it counts its reuse from."""
         for n, acc in enumerate(accounts, 1):
             aid = acc.get('id')
             data = err = None
             keep = False
             try:
-                data, rotation = fetch_usage({'accounts': [acc], 'active_account': aid})
+                data, rotation = fetch_usage({'accounts': [acc], 'active_account': aid,
+                                              '_round_started': since})
                 if rotation:
                     self.root.after(0, self._apply_rotated_key, *rotation)
             except NoActivePlan as e:
@@ -8669,9 +8692,9 @@ class Widget:
                 for part in (sec.cv, sec.lbl_sub):
                     self._tooltip(part, lambda h=hold: h['text'])
                 # A click on another account's bar puts it on the bars, as a
-                # click on its name does in the blocks.
-                sec.cv.bind('<Button-1>', lambda e, aid=v['id']: self._switch_account(aid),
-                            add='+')
+                # click on its name does in the blocks: on the release of a
+                # press that did not move, as on the strips' names.
+                self._bind_click(sec.cv, lambda aid=v['id']: self._switch_account(aid))
                 bars[code], holds[code] = sec, hold
             if not v['rows']:
                 note = tk.Label(self.ess_row, text='', font=FT_S, fg=DIM, bg=BG,
@@ -8679,8 +8702,7 @@ class Widget:
                 self._bind_drag(note)
                 hold = {'text': ''}
                 self._tooltip(note, lambda h=hold: h['text'])
-                note.bind('<Button-1>', lambda e, aid=v['id']: self._switch_account(aid),
-                          add='+')
+                self._bind_click(note, lambda aid=v['id']: self._switch_account(aid))
                 holds['note'] = hold
             self._strip_others[v['id']] = {'rule': rule, 'bars': bars, 'note': note,
                                            'holds': holds}
@@ -8947,8 +8969,9 @@ class Widget:
                 note.pack(side='left', padx=(0, 6))
                 self._bind_drag(note)
                 self._tooltip(note, lambda h=note_hold: h['text'])
-                note.bind('<Button-1>', lambda e, aid=v['id']: self._ring_mark_clicked(aid),
-                          add='+')
+                # On a click, not on the press: the mark is also a handle to
+                # drag the widget by (review of 2.13).
+                self._bind_click(note, lambda aid=v['id']: self._ring_mark_clicked(aid))
             self._rings_rows[v['id']] = {'cells': cells, 'note': note, 'head': None,
                                          'note_hold': note_hold}
         # The menu, and under it a refresh: two small pills like the bars'
@@ -9388,6 +9411,22 @@ class Widget:
         w.unbind('<B1-Motion>')
         w.unbind('<ButtonRelease-1>')
 
+    @staticmethod
+    def _bind_click(w, fn):
+        """Run `fn` on a click of `w`: the release of a press the pointer
+        did not move from. For a control that is also a handle to drag the
+        widget by: acting on the press switched the account under a drag
+        that had only begun (review of 2.13)."""
+        def press(e):
+            w._pressed_at = (e.x_root, e.y_root)
+
+        def release(e):
+            at, w._pressed_at = getattr(w, '_pressed_at', None), None
+            if at and abs(e.x_root - at[0]) <= 3 and abs(e.y_root - at[1]) <= 3:
+                fn()
+        w.bind('<Button-1>', press, add='+')
+        w.bind('<ButtonRelease-1>', release, add='+')
+
     def _update_minsize(self, keep_height=False):
         """Single minimum width for both modes, tuned to essential-mode content.
 
@@ -9403,11 +9442,13 @@ class Widget:
             return
         if self._rings:
             # Three rings abreast, each with its line of text: what the rows
-            # ask for, and never less than standard mode's own floor.
+            # ask for, and never less than standard mode's own floor. And
+            # never more: the ring layout is not resized (2.13), and a width
+            # a test build let the user drag wider stayed for good.
             needed = max(MIN_W, self.rings_frame.winfo_reqwidth())
             self.root.minsize(needed, 0)
             cur_w = self.root.winfo_width()
-            if 1 < cur_w < needed:
+            if cur_w > 1 and cur_w != needed:
                 x = self.root.winfo_x()
                 left = x + cur_w - needed
                 edge = self._widget_monitor_area()[0]
@@ -9480,7 +9521,7 @@ class Widget:
                 # the shorter reset label would let the window shrink until the
                 # percentage and countdown drawn inside the bar are the ones
                 # that clip.
-                needed = max(needed, text_w + self._strip_reserved(),
+                needed = max(needed, text_w + self._single_label_reserve(),
                              self._bar_content_w() + self._ess_row_reserve(1))
         self.root.minsize(needed, 0)
         # Widen to the minimum only when the current width is below it (never
@@ -9776,6 +9817,19 @@ class Widget:
         return t('cc_elsewhere_switch' if saved else 'cc_elsewhere_signin').format(
             email=email or '?')
 
+    def _relayout_if_bars_changed(self, drawn_before):
+        """Lay the bars out again when the ones drawn for the account on
+        show (_essential_bar_ids) are no longer `drawn_before`: a reading, or
+        the lack of one, changed which limits have a number (2.13)."""
+        if self._essential_bar_ids() == drawn_before:
+            return
+        if self._menu_open():
+            # Laid out under an open menu, the widget closed it: done when
+            # the menu closes (_close_menu).
+            self._relayout_after_menu = True
+        else:
+            self._apply_bar_selection()
+
     def _no_plan(self, msg):
         """A lapsed subscription is a state of the account, not a fault.
 
@@ -9786,7 +9840,12 @@ class Widget:
         for bar in self._all_sections():
             bar.clear()
         self._has_usage = False
+        drawn_before = self._essential_bar_ids()
         self._last_data = None
+        # With no reading the bars drawn are the chosen ones again: laid out
+        # now, or the next plan's first reading, choosing the same, found
+        # nothing to lay out and a chosen bar stayed hidden (review of 2.13).
+        self._relayout_if_bars_changed(drawn_before)
         self._last_session_pct = None
         self._push_taskbar_state()
         self._error(msg + ' ' + t('plan_inactive_next'),
@@ -9933,13 +9992,7 @@ class Widget:
         # again when this reading changes which (2.13).
         drawn_before = self._essential_bar_ids()
         self._last_data = d
-        if self._essential_bar_ids() != drawn_before:
-            if self._menu_open():
-                # Laid out under an open menu, the widget closed it: done
-                # when the menu closes (_close_menu).
-                self._relayout_after_menu = True
-            else:
-                self._apply_bar_selection()
+        self._relayout_if_bars_changed(drawn_before)
         self._update_ess_bars(d)
         # Collect reset times for instant refresh when they arrive. Only times
         # still to come: one already past would fire a refresh at once, and at
@@ -9982,8 +10035,9 @@ class Widget:
         # once in a block of its own, from this answer.
         on_show = self.cfg.get('active_account')
         if on_show:
+            # No note either: a wait of before is over (review of 2.13).
             self._others.setdefault(on_show, {}).update(
-                data=d, error=None, tried=time.time())
+                data=d, error=None, note=None, tried=time.time())
         self._refresh_others()
         self._start_countdown()
         self._update_minsize()
@@ -10605,6 +10659,10 @@ class Widget:
             tgt.set_countdown('')
         self._show_refreshing(False)
         if self._rings:
+            # Off the busy marker, cleared as the bars' countdown is: the
+            # account in error has no rings to date (review of 2.13; it kept
+            # the marker for as long as the error lasted).
+            self.rings_time.config(text='')
             self._refresh_rings()
         self._update_minsize()
 
@@ -12338,7 +12396,10 @@ class Widget:
 
     def _set_bar_color(self, code, fill_hex):
         """Persist a per-bar fill colour and apply it live to that bar's normal
-        and essential-strip Sections (track derived)."""
+        and essential-strip Sections (track derived), and to the other
+        accounts' bars and rings, which take their colours from the same
+        choice when they are drawn (review of 2.13: they kept the old colour
+        until their next reading)."""
         self.cfg.setdefault('bar_colors', {})[code] = fill_hex
         save_cfg(self.cfg)
         fill, track = self._bar_ft(code)
@@ -12346,6 +12407,7 @@ class Widget:
                   'sonnet': self.s_sonnet}[code]
         normal.set_colors(fill, track)
         self.ess_bars[code].set_colors(fill, track)
+        self._refresh_others()
 
     def _open_bar_color_picker(self, code):
         self._close_menu()
@@ -12663,7 +12725,9 @@ class Widget:
         self._place_dialog(dlg, dw)
 
     def _apply_split(self, parts=None):
-        """Put the split on both copies of the weekly bar."""
+        """Put the split on every copy of the weekly bar: the account on
+        show's two, and the other accounts' in their blocks and in the strip
+        (review of 2.13: the strip's were left whole until their next reading)."""
         if parts is None:
             parts = self.cfg.get('weekly_split', 0)
         for bar in (self.s_weekly, self.ess_bars['weekly']):
@@ -12671,6 +12735,9 @@ class Widget:
         for made in getattr(self, '_others_rows', {}).values():
             if 'weekly' in made['rows']:
                 made['rows']['weekly'].set_split(parts)
+        for made in getattr(self, '_strip_others', {}).values():
+            if 'weekly' in made['bars']:
+                made['bars']['weekly'].set_split(parts)
 
     def _set_split(self, parts, close=True):
         """Choose in how many equal parts the weekly bar is shown."""
@@ -15335,7 +15402,10 @@ class Widget:
             # the card says is read from this computer alone; the CLI is
             # asked by the refresh, not by opening a page.
             try:
-                cli_email = agy_accounts.read_login().get('email') or ''
+                # The stored login, or the CLI's own word at its last run:
+                # the CLI of December 2026 keeps no address in the first.
+                cli_email = (agy_accounts.read_login().get('email')
+                             or agy_accounts.last_email() or '')
                 mine = (not acc.get('email') or not cli_email
                         or cli_email.lower() == acc['email'].lower())
                 state = 'here' if mine else 'elsewhere'
@@ -17731,6 +17801,12 @@ if __name__ == '__main__':
     sys.excepthook = _excepthook
 
     wlog('INIT   process started')
+    # The Antigravity CLI's run logs carry the account's address: any a run
+    # stopped half way left behind go now (agy_accounts.sweep_logs).
+    try:
+        agy_accounts.sweep_logs(DATA_DIR)
+    except Exception:
+        pass
     try:
         Widget()
     except Exception:

@@ -49,6 +49,11 @@ ADD_TIMEOUT_S = 120
 # couple of hundred megabytes, and the windows it reports are hours and days
 # long: asked at every refresh of the widget it would cost more than it tells.
 USAGE_GAP_S = 5 * 60
+# Reused a little less long than that: a reading due at that interval found
+# the answer a moment short of it, reused it, and the next real one came at
+# twice the interval (review of 2.13). The Claude Code login has the same
+# slack (CC_REUSE_S against CC_MIN_GAP_S).
+REUSE_S = USAGE_GAP_S - 5
 
 # For benches: a file in place of the Credential Manager entry, and a path in
 # place of the installed CLI.
@@ -84,6 +89,10 @@ class CliFailed(AgyError):
 
 _lock = threading.Lock()
 _cache = {'key': None, 'at': 0.0, 'result': None}
+# The address the CLI named at its last run, whoever's it was. The CLI of
+# December 2026 keeps none in its stored login, and the account page said
+# "in use here" with the CLI signed in as another account (review of 2.13).
+_seen = {'email': ''}
 
 
 def _bench_env(name):
@@ -102,6 +111,13 @@ def on_bench():
 def forget():
     """Drop what is remembered between calls."""
     _cache.update(key=None, at=0.0, result=None)
+
+
+def last_email():
+    """The address the CLI said it was signed in as at its last run, or ''
+    before any. What the account page compares the account with when the
+    stored login names nobody."""
+    return _seen['email']
 
 
 # ── the CLI ─────────────────────────────────────────────────────────────────
@@ -436,16 +452,25 @@ _LOG_EMAIL = re.compile(r'authenticated successfully as\s+([^\s@]+@[^\s]+?)[.,;]
 
 def _email_in_log(path):
     """The address the CLI says it signed in with, in the log of this run,
-    or ''. Read and forgotten: the log is deleted right after."""
+    or ''. The last it names: a login renewed during the run is said again.
+    Read and forgotten: the log is deleted right after."""
+    said = ''
     try:
         with open(path, encoding='utf-8', errors='replace') as f:
             for line in f:
                 m = _LOG_EMAIL.search(line)
                 if m:
-                    return (m.group(1) or m.group(2) or '').strip()
+                    said = (m.group(1) or m.group(2) or '').strip()
     except OSError:
         pass
-    return ''
+    return said
+
+
+def sweep_logs(folder):
+    """Delete the logs a run left behind, at the widget's start: one stopped
+    half way stayed until the next run, which may never come once the
+    Antigravity account is removed (review of 2.13)."""
+    _drop_old_logs(folder, None)
 
 
 def _drop_old_logs(folder, keep):
@@ -480,7 +505,10 @@ def _ask(run, scratch, timeout=RUN_TIMEOUT_S):
     if not path:
         raise NoCli('agy_no_cli')
     folder = scratch or tempfile.gettempdir()
-    log = os.path.join(folder, 'agy-usage-%d.log' % os.getpid())
+    # A name of its own for every run: one named by the process alone was
+    # the one a run stopped half way had left, and the next run read it
+    # (review of 2.13).
+    log = os.path.join(folder, 'agy-usage-%d-%d.log' % (os.getpid(), time.time_ns()))
     _drop_old_logs(folder, log)
     said = ''
     try:
@@ -507,7 +535,8 @@ def _ask(run, scratch, timeout=RUN_TIMEOUT_S):
     return buckets, said
 
 
-def usage(run, expect_email=None, now=None, fresh=False, scratch=None, timeout=None):
+def usage(run, expect_email=None, now=None, fresh=False, scratch=None, timeout=None,
+          since=None):
     """The quota of the account the CLI is signed in as.
 
     {'email', 'buckets', 'at'}. With expect_email, that address is the one
@@ -516,10 +545,11 @@ def usage(run, expect_email=None, now=None, fresh=False, scratch=None, timeout=N
     the CLI is even run when its stored login names the address. The CLI of
     December 2026 keeps none there; then the address its log names is the
     one checked, and with none at all the quota is anybody's and is refused
-    (2.13). An answer is reused for USAGE_GAP_S, though never past the reset
-    of one of its windows; `fresh` asks anew. `scratch` is a folder of the
-    caller's for the run's short-lived log; `timeout` how long the run may
-    take (RUN_TIMEOUT_S).
+    (2.13). An answer is reused for REUSE_S, though never past the reset of
+    one of its windows; `fresh` asks anew. `since`: when the round this
+    reading belongs to began, which the reuse counts from, as the readings
+    are due from it. `scratch` is a folder of the caller's for the run's
+    short-lived log; `timeout` how long the run may take (RUN_TIMEOUT_S).
     """
     now = time.time() if now is None else now
     stored = read_login()['email']
@@ -531,7 +561,7 @@ def usage(run, expect_email=None, now=None, fresh=False, scratch=None, timeout=N
                 and (not stored or _cache['key'] == stored.lower())
                 and (not expect_email
                      or (cached.get('email') or '').lower() == expect_email.lower())
-                and 0 <= now - _cache['at'] < USAGE_GAP_S
+                and 0 <= now - _cache['at'] < REUSE_S
                 and not _window_passed(cached, now)):
             return cached
         buckets, said = _ask(run, scratch, timeout or RUN_TIMEOUT_S)
@@ -539,6 +569,8 @@ def usage(run, expect_email=None, now=None, fresh=False, scratch=None, timeout=N
         # answer is the new one's: said, rather than drawn under the old name.
         after = read_login()['email'] or said
         email = after or stored
+        if email:
+            _seen['email'] = email
         if after and stored and after.lower() != stored.lower():
             forget()
         if expect_email and not email:
@@ -548,7 +580,8 @@ def usage(run, expect_email=None, now=None, fresh=False, scratch=None, timeout=N
         if expect_email and email.lower() != expect_email.lower():
             raise OtherAccount('agy_other_account', email=email)
         result = {'email': email, 'buckets': buckets, 'at': now}
-        _cache.update(key=email.lower(), at=now, result=result)
+        _cache.update(key=email.lower(), result=result,
+                      at=now if since is None else min(now, since))
         return result
 
 

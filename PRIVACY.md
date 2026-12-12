@@ -75,8 +75,8 @@ An account can also be the login Claude Code keeps in a folder of its own, set w
 An account can instead belong to Google's Antigravity CLI (`agy`), a separate program the user has installed and signed in to. Nothing in this section happens unless the user adds such an account; opening the "Add account" window only looks, locally, at whether that CLI holds a login. When there is one:
 
 - The widget does not talk to Google. To read the quota it runs the Antigravity CLI's own command for it, `agy usage --json`, at most once every five minutes or when the user presses Refresh, and reads the answer the CLI prints: the names of the account's limits, how much of each is left, and when each resets. Whatever the CLI sends to Google to produce that answer, it sends as it does whenever the user runs it, under its own login and its own privacy terms.
-- The CLI writes a log of each run, which contains the address of the Google account. The widget asks for that log in a file of its own (`--log-file`, under `%LOCALAPPDATA%\Claude Usage\`) and deletes it as soon as the run ends.
-- The widget reads the Antigravity CLI's entry in the Windows Credential Manager (`gemini:antigravity`) for one thing: the e-mail address of the Google account signed in. The entry also holds the CLI's tokens; the widget does not use them, does not keep them and does not send them anywhere. The entry is never written or deleted.
+- The CLI writes a log of each run, which contains the address of the Google account. The widget asks for that log in a file of its own for each run (`--log-file`, under `%LOCALAPPDATA%\Claude Usage\`), reads from it the address the CLI says it signed in with, and deletes it as soon as the run ends. A log that a stopped run left behind is deleted at the next run or the next start of the widget.
+- The widget reads the Antigravity CLI's entry in the Windows Credential Manager (`gemini:antigravity`) for one thing: the e-mail address of the Google account signed in, when the entry holds one (recent versions of the CLI keep none there, and then the address comes from the run's log). The entry also holds the CLI's tokens; the widget does not use them, does not keep them and does not send them anywhere. The entry is never written or deleted.
 - That e-mail address is stored in the widget's config, so that it can refuse to show another Google account's quota under this account's name.
 - Removing the account from the widget removes that value. The Antigravity CLI and its login are not touched.
 
@@ -95,7 +95,7 @@ The session key is an authentication cookie used by the widget to call the Claud
 - Chrome extension: nowhere (read on demand, copied to clipboard, not persisted).
 - Desktop widget: `%LOCALAPPDATA%\Claude Usage\config.json` on the user's machine.
 
-The Claude Code tokens are never copied into the widget's config. Nor are the Antigravity CLI's: they stay in the Windows Credential Manager, where that CLI put them, and the widget does not use them. They live in Claude Code's own file and, for the accounts the widget can switch to, in the saved logins described above.
+The Claude Code tokens are never copied into the widget's config: they live in Claude Code's own file and, for the accounts the widget can switch to, in the saved logins described above. Nor are the Antigravity CLI's tokens: they stay in the Windows Credential Manager, where that CLI put them, and the widget does not use them.
 
 The user can delete the config file at any time to remove the stored key, unlink the Claude Code login from the account page without touching Claude Code itself, and delete `%USERPROFILE%\.claude-accounts\` to remove the saved logins.
 

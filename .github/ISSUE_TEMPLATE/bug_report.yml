@@ -6,7 +6,7 @@ body:
     attributes:
       value: |
         For anything about reaching claude.ai (errors on Connect, bars stuck at 0,
-        certificate or curl messages), run **≡ > General > Connection self-test**
+        certificate or curl messages), run **≡ > Refresh & alerts > Connection self-test**
         first and paste the report below. It tells us in one step what would
         otherwise take several rounds of questions.
 
@@ -40,7 +40,7 @@ body:
     id: selftest
     attributes:
       label: Connection self-test report
-      description: ≡ > General > Connection self-test > Copy report. It carries no session key, organization id or email address.
+      description: ≡ > Refresh & alerts > Connection self-test > Copy report. It carries no session key, organization id or email address.
       render: text
 
   - type: checkboxes
