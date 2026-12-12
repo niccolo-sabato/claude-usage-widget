@@ -7823,6 +7823,10 @@ class Widget:
 
         try:
             change()
+            # The countdown on the bars the new layout carries it on, at once:
+            # the ones that lost it are cleared (_apply_dot_phase), and the
+            # new ones waited for the next tick (fourth review of 2.13).
+            self._retick_countdown()
         finally:
             # Whatever happened, the widget comes back: _present uncloaks it.
             self._present(root, root._place, then=done, gone=done)
@@ -12443,14 +12447,12 @@ class Widget:
         if close:
             self._close_menu()
         # Re-render the countdown / dot right away under the new mode without
-        # waiting for the next tick. Cancel the pending tick first so we don't
-        # double-schedule; _tick_countdown reuses the current remaining secs.
+        # waiting for the next tick: a countdown that runs, with its time
+        # left (_retick_countdown; fourth review of 2.13: it showed the next
+        # step early, and started one under an error).
         self._set_pulse(False)
         self._apply_dot_phase('off')
-        if self._countdown_job:
-            self.root.after_cancel(self._countdown_job)
-            self._countdown_job = None
-        self._tick_countdown()
+        self._retick_countdown()
 
     def _toggle_sync_time(self, close=True):
         """Show/hide the last-sync time on the bars. The strip's minimum width
@@ -12467,10 +12469,7 @@ class Widget:
             self._auto_height()
         self._set_pulse(False)
         self._apply_dot_phase('off')
-        if self._countdown_job:
-            self.root.after_cancel(self._countdown_job)
-            self._countdown_job = None
-        self._tick_countdown()
+        self._retick_countdown()
 
     def _bar_ft(self, code):
         """(fill, track) for a bar: the user's saved colour or the default,
@@ -13108,6 +13107,11 @@ class Widget:
         once showed them early, and every redraw put the countdown further
         ahead (third review of 2.13). Nothing when no countdown runs."""
         if not self._countdown_job:
+            if getattr(self, '_fetch_busy', False) and not self._last_error:
+                # A reading on its way: its marker on the bars that carry
+                # the countdown now.
+                for tgt in self._countdown_targets():
+                    tgt.set_countdown('\u2022\u2022\u2022')
             return
         self.root.after_cancel(self._countdown_job)
         self._countdown_job = None
@@ -13227,9 +13231,12 @@ class Widget:
             self.cfg['refresh_login_ms'] = login_s * 1000
             save_cfg(self.cfg)
             if self._countdown_job:
+                # From the new interval, as the next refresh is; none is
+                # started where none ran, as under an error (fourth review).
                 self.root.after_cancel(self._countdown_job)
-            self._countdown_secs = self._effective_refresh_ms() // 1000
-            self._tick_countdown()
+                self._countdown_job = None
+                self._countdown_secs = self._effective_refresh_ms() // 1000
+                self._tick_countdown()
             if self._job:
                 self.root.after_cancel(self._job)
             self._schedule()
