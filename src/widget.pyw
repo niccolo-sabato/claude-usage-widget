@@ -379,6 +379,7 @@ FT_EMOJI_11  = ('Segoe UI Emoji', 11)      # Emoji icons in dialogs/menus
 # so the three occurrences are pixel-identical; the rest of the menu keeps
 # the original emoji+arrow icon set.
 FT_MDL2_TB   = ('Segoe MDL2 Assets', 9)    # tight title bar / essential-mode size
+FT_MDL2_STRIP = ('Segoe MDL2 Assets', 8)   # the refresh pill of the strip of rings
 FT_MDL2_MENU = ('Segoe MDL2 Assets', 10)   # same point size as FT_EMOJI for the menu row
 
 ICON_REFRESH = '\uE72C'   # Segoe MDL2 Refresh glyph
@@ -774,6 +775,8 @@ LANG = {
         'tip_resize': 'Drag to resize\nDouble-click to switch mode',
         'tip_expand': 'Click to see every bar',
         'tip_collapse': 'Click to go back to the strip',
+        'tip_expand_rings': 'Click to see every ring',
+        'tip_rings_mode': 'Click to switch mode',
         'days': ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'],
         'unit_d': 'd', 'unit_h': 'h', 'unit_min': 'min',
         'setup_required': 'Session key required to connect to Claude.ai.',
@@ -1153,6 +1156,8 @@ LANG = {
         'tip_resize': 'Trascina per ridimensionare\nDoppio clic per cambiare modalit\u00e0',
         'tip_expand': 'Clic per vedere tutte le barre',
         'tip_collapse': 'Clic per tornare alla striscia',
+        'tip_expand_rings': 'Clic per vedere tutti gli anelli',
+        'tip_rings_mode': 'Clic per cambiare modalità',
         'days': ['lun', 'mar', 'mer', 'gio', 'ven', 'sab', 'dom'],
         'unit_d': 'gg', 'unit_h': 'h', 'unit_min': 'min',
         'setup_required': 'Chiave di sessione necessaria per connettersi a Claude.ai.',
@@ -1526,6 +1531,8 @@ LANG = {
         'tip_resize': '\u30c9\u30e9\u30c3\u30b0\u3067\u30b5\u30a4\u30ba\u5909\u66f4\n\u30c0\u30d6\u30eb\u30af\u30ea\u30c3\u30af\u3067\u8868\u793a\u30e2\u30fc\u30c9\u5207\u66ff',
         'tip_expand': '\u30af\u30ea\u30c3\u30af\u3067\u5168\u30d0\u30fc\u3092\u8868\u793a',
         'tip_collapse': '\u30af\u30ea\u30c3\u30af\u3067\u5143\u306e\u8868\u793a\u306b\u623b\u3059',
+        'tip_expand_rings': '\u30af\u30ea\u30c3\u30af\u3067\u5168\u30ea\u30f3\u30b0\u3092\u8868\u793a',
+        'tip_rings_mode': '\u30af\u30ea\u30c3\u30af\u3067\u8868\u793a\u30e2\u30fc\u30c9\u5207\u66ff',
         'days': ['\u6708', '\u706b', '\u6c34', '\u6728', '\u91d1', '\u571f', '\u65e5'],
         # Latin unit markers rather than the kanji forms: those are full-width
         # and push the reset label past the end of the bar, where it clips.
@@ -1901,6 +1908,8 @@ LANG = {
         'tip_resize': 'Arraste para redimensionar\nClique duplo para trocar de modo',
         'tip_expand': 'Clique para ver todas as barras',
         'tip_collapse': 'Clique para voltar à faixa',
+        'tip_expand_rings': 'Clique para ver todos os anéis',
+        'tip_rings_mode': 'Clique para trocar de modo',
         'days': ['seg', 'ter', 'qua', 'qui', 'sex', 'sáb', 'dom'],
         'unit_d': 'd', 'unit_h': 'h', 'unit_min': 'min',
         'setup_required': 'É preciso uma chave de sessão para conectar ao Claude.ai.',
@@ -7219,6 +7228,10 @@ class Widget:
         # The ring layout's essential form: one line of small rings, for the
         # taskbar (_build_ring_strip). Only read while _rings is on.
         self._rings_strip = bool(self.cfg.get('rings_strip'))
+        # The strip opened by the expand dot to every account's rows, every
+        # limit: what the dot does to the bars' strip (_flip_rings_expand).
+        # Not kept across a restart, as the bars' is not.
+        self._rings_expanded = False
         # The theme decides the colour of every widget about to be created,
         # so it goes first: Tk has no way to repaint one afterwards.
         apply_theme(self.cfg.get('theme', 'dark'))
@@ -7677,12 +7690,13 @@ class Widget:
         self.btn_expand.bind('<Button-1>', lambda e: self._toggle_expand())
         self.btn_expand.bind('<Enter>', lambda e: self.btn_expand.config(fg=DOT_W_H))
         self.btn_expand.bind('<Leave>', lambda e: self.btn_expand.config(
-            fg=DOT_W if self._expanded else DOT_W_D))
+            fg=DOT_W if self._expanded or self._rings_expanded else DOT_W_D))
         # Nothing on screen said this dot opens the full view either, and it is
         # a toggle, so the text has to follow the state: a fixed 'click to
         # expand' would be wrong half of the time.
         self._tooltip(self.btn_expand,
-                      lambda: t('tip_collapse' if self._expanded else 'tip_expand'),
+                      lambda: t('tip_collapse' if self._expanded or self._rings_expanded
+                                else 'tip_expand_rings' if self._rings else 'tip_expand'),
                       delay=500, persistent=True)
 
         # Resize dot - bottom-right (ALWAYS stays here)
@@ -7699,9 +7713,11 @@ class Widget:
         # Nothing on screen says this dot resizes the widget, and a user asked
         # for a feature that has been there all along (issue #10). The tooltip
         # hides on Button-1, so it never sits in the way of the drag it
-        # describes.
-        self._tooltip(self.btn_resize, lambda: t('tip_resize'), delay=500,
-                      persistent=True)
+        # describes. The ring layout is as wide as its rings: there the dot
+        # only switches mode, with a click (_resize_start).
+        self._tooltip(self.btn_resize,
+                      lambda: t('tip_rings_mode' if self._rings else 'tip_resize'),
+                      delay=500, persistent=True)
 
         # Essential mode controls - dynamic stack, right-aligned
         # Visual order left to right: ✕ ↻ HH:MM [resize dot]
@@ -7717,7 +7733,7 @@ class Widget:
                                     fg=DIM, bg=BG, cursor='hand2',
                                     bd=0, highlightthickness=0, padx=2, pady=0)
         self.ess_refresh.pack(side='left')
-        self.ess_refresh.bind('<Button-1>', lambda e: self.refresh())
+        self.ess_refresh.bind('<Button-1>', lambda e: self._refresh_by_hand())
         self.ess_refresh.bind('<Enter>', lambda e: self.ess_refresh.config(fg=BLUE))
         self.ess_refresh.bind('<Leave>', lambda e: self.ess_refresh.config(fg=DIM))
         self.ess_time = tk.Label(self.ess_bar, text='', font=FT_S, fg=FG, bg=BG,
@@ -7782,11 +7798,27 @@ class Widget:
     def _toggle_expand(self):
         if self._reshaping:
             return
+        if self._rings:
+            # The ring layout's strip opens the same way (2.13).
+            if self._rings_strip:
+                self._reshape(self._flip_rings_expand)
+            return
         # Expand is an essential-mode affordance only; normal mode already
         # shows the selected bars stacked (the dot is hidden there).
         if not self._essential:
             return
         self._reshape(self._flip_expand)
+
+    def _flip_rings_expand(self):
+        """Open the strip of rings to every account's rows, with every limit,
+        or fold it back (_reshape): what the expand dot does to the bars'
+        strip. The user missed it there (2.13)."""
+        self._rings_expanded = not self._rings_expanded
+        wlog(f'MODE   rings opened: {self._rings_expanded}')
+        self.btn_expand.config(fg=DOT_W if self._rings_expanded else DOT_W_D)
+        self._pack_rings()
+        self._size_rings()
+        self._save_geometry()
 
     def _flip_expand(self):
         """Open the strip to every bar stacked, or fold it back (_reshape)."""
@@ -7843,11 +7875,15 @@ class Widget:
         """Switch between the essential strip and standard mode (_reshape)."""
         if self._rings:
             # The ring layout has an essential form of its own: one line of
-            # rings. The bars' strip is not gone through.
+            # rings. The bars' strip is not gone through. Opened, the strip
+            # goes to standard mode, as the bars' strip opened does.
             self._rings_strip = not self._rings_strip
+            self._rings_expanded = False
+            self.btn_expand.config(fg=DOT_W_D)
             self.cfg['rings_strip'] = self._rings_strip
             save_cfg(self.cfg)
             self._pack_rings()
+            self._update_expand_visibility()
             self._size_rings()
             self._save_geometry()
             return
@@ -8322,18 +8358,26 @@ class Widget:
         rings, or their blocks (standard mode, or the strip opened)."""
         return bool(self._rings) or not (self._essential and not self._expanded)
 
-    def _kick_others(self):
+    def _kick_others(self, by_hand=False):
         """Read the accounts not on the bars that are due, on a thread of
         their own. Not while a round is running, nor while nothing draws them.
         They were read inside the round of the bars, which waited for them
         (review of pull request #22). When each was tried is written here, on
-        the main thread, which is the only one that touches _others."""
+        the main thread, which is the only one that touches _others.
+        `by_hand`: a refresh pressed, which reads at once every account the
+        server answers every time (_refresh_by_hand)."""
         if getattr(self, '_others_busy', False) or not self._others_drawn():
             return
         now = time.time()
+
+        def gap(a):
+            if (by_hand and not self._reads_by_login(a)
+                    and self._likely_way(a) != AUTH_AGY):
+                return 1.0
+            return self._other_gap_s(a)
+
         due = [a for a in self._other_accounts()
-               if now - (self._others.get(a.get('id')) or {}).get('tried', 0.0)
-               >= self._other_gap_s(a)]
+               if now - (self._others.get(a.get('id')) or {}).get('tried', 0.0) >= gap(a)]
         if not due:
             return
         for a in due:
@@ -8609,7 +8653,10 @@ class Widget:
                      third[1] if agy else None))
                 # The limits chosen for this account ("Bars to show"), and
                 # never none when it has a number at all, as in the blocks.
-                sel = self._bar_ids_of(acc)
+                # Opened by the expand dot, every limit, as the bars' strip
+                # opens to every bar.
+                sel = (('session', 'weekly', 'sonnet') if self._rings_expanded
+                       else self._bar_ids_of(acc))
                 have = [x for x in limits if x[1] is not None]
                 for code, pct, resets_at, group, hours in (
                         [x for x in have if x[0] in sel] or have[:1]):
@@ -8627,7 +8674,7 @@ class Widget:
                 note = error
             elif mine and self._last_error:
                 # Why is in the panel under the rings; the strip has no panel.
-                note = self._last_error if self._rings_strip else ''
+                note = self._last_error if self._ring_strip() else ''
                 error = note
             else:
                 note = '\u2026'
@@ -8643,7 +8690,7 @@ class Widget:
         (_refresh_others): built again only when the shape of what there is
         to show changes."""
         view = self._rings_view()
-        strip = self._rings_strip
+        strip = self._ring_strip()
         shape = (strip,) + tuple((v['id'], tuple(c[0] for c in v['cells']), bool(v['note']))
                                  for v in view)
         body = self.rings_body
@@ -8705,8 +8752,9 @@ class Widget:
     RING_STRIP_W = 3
 
     def _ring_strip(self):
-        """Whether the widget is the ring layout's one line of rings."""
-        return self._rings and self._rings_strip
+        """Whether the widget is the ring layout's one line of rings: its
+        strip, and not opened by the expand dot."""
+        return self._rings and self._rings_strip and not self._rings_expanded
 
     def _ring_clicked(self, acc_id):
         """A click on a ring does what a click on a bar does: on the account
@@ -8734,7 +8782,9 @@ class Widget:
         is what essential mode is for. Whose ring and which limit are on
         hover, as nothing else on the line says it."""
         row = tk.Frame(self.rings_body, bg=BG)
-        row.pack(fill='x', padx=(8, 0), pady=5)
+        # Room on the left for the expand dot, which stands in that corner
+        # as on the bars' strip (2.13).
+        row.pack(fill='x', padx=(self.dp(self.STRIP_DOT_ROOM), 0), pady=self.dp(3))
         self._bind_drag(row)
         for n, v in enumerate(view):
             if n:
@@ -8772,13 +8822,65 @@ class Widget:
                           add='+')
             self._rings_rows[v['id']] = {'cells': cells, 'note': note, 'head': None,
                                          'note_hold': note_hold}
-        menu = tk.Label(row, text='\u2261', font=('Segoe UI', 11), fg=DIM, bg=BG,
-                        cursor='hand2', padx=0, pady=0)
-        # Clear of the resize dot, which stands in the corner.
-        menu.pack(side='left', padx=(0, 14))
-        menu.bind('<Button-1>', self._show_menu)
-        menu.bind('<Enter>', lambda e: menu.config(fg=FG))
-        menu.bind('<Leave>', lambda e: menu.config(fg=DIM))
+        # The menu, and under it a refresh: two small pills like the bars'
+        # strip's, no taller together than the rings, and clear of the mode
+        # dot in the corner. The user found the menu's sign too small and too
+        # close to that dot, and asked for a refresh here (2.13).
+        ctl = tk.Frame(row, bg=BG)
+        ctl.pack(side='left', padx=(0, self.dp(self.STRIP_DOT_ROOM)))
+        self._bind_drag(ctl)
+        pw, ph = self.dp(22), self.dp(14)
+        made = []
+        for draw, act in ((self._draw_strip_menu, self._show_menu),
+                          (self._draw_strip_sync, lambda e: self._refresh_by_hand())):
+            cv = tk.Canvas(ctl, width=pw, height=ph, bg=BG, highlightthickness=0, bd=0,
+                           cursor='hand2')
+            cv.pack(side='top', pady=(self.dp(2) if made else 0, 0))
+            cv._hover = False
+            cv.bind('<Button-1>', act)
+            cv.bind('<Enter>', lambda e, c=cv, d=draw: (setattr(c, '_hover', True), d()))
+            cv.bind('<Leave>', lambda e, c=cv, d=draw: (setattr(c, '_hover', False), d()))
+            made.append(cv)
+        self._strip_menu, self._strip_sync = made
+        self._draw_strip_menu()
+        self._draw_strip_sync()
+
+    # What the strip of rings leaves at each end for the dot in that corner.
+    STRIP_DOT_ROOM = 20
+
+    def _draw_strip_menu(self):
+        """The strip of rings' menu pill: three lines, as on the bars' strip."""
+        cv = getattr(self, '_strip_menu', None)
+        if cv is None or not cv.winfo_exists():
+            return
+        w, h = int(cv.cget('width')), int(cv.cget('height'))
+        cv.delete('all')
+        pill(cv, 0, 0, w, h, HOVER_BG if cv._hover else BAR_BG)
+        cx, cy = w / 2, h / 2
+        half, gap, pen = self.dp(5), self.dp(3), max(1, self.dp(1))
+        for dy in (-gap, 0, gap):
+            cv.create_line(cx - half, cy + dy, cx + half, cy + dy, fill=FG, width=pen)
+
+    def _draw_strip_sync(self):
+        """The strip of rings' refresh pill, blue while a reading is on its
+        way, as the other refresh buttons (_show_refreshing)."""
+        cv = getattr(self, '_strip_sync', None)
+        if cv is None or not cv.winfo_exists():
+            return
+        w, h = int(cv.cget('width')), int(cv.cget('height'))
+        cv.delete('all')
+        pill(cv, 0, 0, w, h, HOVER_BG if cv._hover else BAR_BG)
+        busy = getattr(self, '_refreshing', False)
+        cv.create_text(w / 2, h / 2, text=ICON_REFRESH, font=FT_MDL2_STRIP,
+                       fill=BLUE if busy or cv._hover else FG)
+
+    def _show_refreshing(self, on):
+        """Every refresh button blue while a reading is on its way: the title
+        bar's, the ring layout's line and the strip of rings'."""
+        self._refreshing = on
+        self.btn_r.config(fg=BLUE if on else DIM)
+        self.rings_refresh.config(fg=BLUE if on else DIM)
+        self._draw_strip_sync()
 
     def _put_size(self, w, h):
         """The window to this size from its bottom-right corner, where the
@@ -8809,7 +8911,7 @@ class Widget:
     def _size_rings(self):
         """The window to what the ring layout asks for in the form it is in."""
         self.root.update_idletasks()
-        if self._rings_strip:
+        if self._ring_strip():
             self._fit_ring_strip()
             return
         self.root.minsize(1, 0)
@@ -9017,11 +9119,15 @@ class Widget:
                      self.others_frame, self.s_session.frame, self.extra_frame,
                      self.rings_frame, self.rings_head):
             gone.pack_forget()
-        if not self._rings_strip:
+        line = self._ring_strip()
+        if not line:
             self.rings_head.pack(fill='x', padx=(PAD, 2), pady=(2, 0),
                                  before=self.rings_body)
         self.rings_frame.pack(fill='x')
-        if not self._rings_strip:
+        if not line:
+            # The dots in the corners clear the rows' lines: no room of their
+            # own, unlike the bars' strip opened, which has its controls there.
+            self.bottom_pad.config(height=6)
             self.bottom_pad.pack(fill='x')
         self._refresh_others(fit=False)
         # The error panel under the rings again. Asked of the packer, not of
@@ -9046,6 +9152,9 @@ class Widget:
         if not self._rings and self._essential:
             self._flip_essential()
         self._rings = not self._rings
+        # Either way the strip of rings comes, or goes, folded.
+        self._rings_expanded = False
+        self.btn_expand.config(fg=DOT_W_D)
         self.cfg['layout'] = 'rings' if self._rings else 'bars'
         if self._rings:
             self.root.update_idletasks()
@@ -9071,6 +9180,8 @@ class Widget:
             self.root.update_idletasks()
             if strip:
                 self._flip_essential()
+        # The expand dot belongs to the strips, of bars and of rings.
+        self._update_expand_visibility()
         self._save_geometry()
 
     def _bars_width_back(self):
@@ -9100,9 +9211,10 @@ class Widget:
         self.root.geometry(f'{w}x{new_h}+{self.root.winfo_x()}+{bottom - new_h}')
 
     def _update_expand_visibility(self):
-        """The expand dot applies only to essential mode: normal mode always
-        shows the selected bars stacked, so there is nothing to expand there."""
-        if self._essential:
+        """The expand dot applies only to essential mode, and to the ring
+        layout's strip: standard mode always shows the selected bars or
+        rings, so there is nothing to expand there."""
+        if self._essential or (self._rings and self._rings_strip):
             self.btn_expand.place(x=6, rely=1.0, y=-4, anchor='sw')
         else:
             self.btn_expand.place_forget()
@@ -9306,6 +9418,15 @@ class Widget:
 
     def _resize_start(self, e):
         self._hide_tooltips()
+        if self._rings:
+            # The ring layout is as wide as its rings, and the user asked
+            # for this dot to only switch between its strip and its rows
+            # there (2.13): a press does it. The second press of a double
+            # click, the habit of the bars, changes nothing more
+            # (_resize_double), nor does the drag or the release.
+            self._rs_off = True
+            self._toggle_essential()
+            return
         self._rs_off = False
         self._rs_x = e.x_root
         self._rs_y = e.y_root
@@ -9334,17 +9455,24 @@ class Widget:
         the release gave the new mode the old one's height from that first
         press (_resize_move), saved on the release. The animation used to
         write over it; the widget now changes in one step, and nothing did
-        (review of 2026-09-28). The rest of this gesture resizes nothing."""
+        (review of 2026-09-28). The rest of this gesture resizes nothing.
+        In the ring layout the first press has switched already."""
         self._rs_off = True
+        if self._rings:
+            return
         self._toggle_essential()
 
     # ── Data ─────────────────────────────────────────
 
     def _refresh_by_hand(self):
         """Refresh pressed: as every refresh, and an Antigravity reading asked
-        of the CLI anew rather than its answer of a few minutes before."""
+        of the CLI anew rather than its answer of a few minutes before. The
+        other accounts on show are read too, those the server answers every
+        time: with several accounts on the strip, a refresh that moved one of
+        them looked broken (2.13). A login, or the CLI, keeps its own gap."""
         _agy_fresh_next['on'] = True
         self.refresh()
+        self._kick_others(by_hand=True)
 
     def refresh(self):
         # One fetch at a time. A slow network can now cost a minute per fetch
@@ -9364,9 +9492,8 @@ class Widget:
             self._countdown_job = None
         self._set_pulse(False)
         self._apply_dot_phase('off')
-        self.btn_r.config(fg=BLUE)
+        self._show_refreshing(True)
         if self._rings:
-            self.rings_refresh.config(fg=BLUE)
             self.rings_time.config(text='\u2022\u2022\u2022')
         for tgt in self._countdown_targets():
             tgt.set_countdown('\u2022\u2022\u2022')
@@ -9529,8 +9656,7 @@ class Widget:
             # 2026-09-26).
             self._clear_error()
         self._soft_note = msg
-        self.btn_r.config(fg=DIM)
-        self.rings_refresh.config(fg=DIM)
+        self._show_refreshing(False)
         self._start_countdown()
 
     def _apply_rotated_key(self, acct_id, new_key, used_key=None):
@@ -9679,9 +9805,8 @@ class Widget:
         read_at = d.get('_read_at')
         now = f'{datetime.fromtimestamp(read_at) if read_at else datetime.now():%H:%M}'
         self._last_time = now
-        self.btn_r.config(fg=DIM)
-        self.rings_refresh.config(fg=DIM)
-        third = 'third' if d.get('provider') == PROVIDER_AGY else self._model_label
+        self._show_refreshing(False)
+        third ='third' if d.get('provider') == PROVIDER_AGY else self._model_label
         wlog(f'FETCH  ok: session={fh["utilization"] if fh else "?"} weekly={sd["utilization"] if sd else "?"} {third}={sp if sp is not None else "?"}')
         # Threshold notifications on session usage (5-hour window).
         if fh and fh.get('utilization') is not None:
@@ -10322,8 +10447,7 @@ class Widget:
             sec.set_error(True, word)
         for tgt in self._countdown_targets():
             tgt.set_countdown('')
-        self.btn_r.config(fg=DIM)
-        self.rings_refresh.config(fg=DIM)
+        self._show_refreshing(False)
         if self._rings:
             self._refresh_rings()
         self._update_minsize()
@@ -11462,13 +11586,14 @@ class Widget:
         self._prepare(m)
         wlog('MENU   toplevel created')
 
-        mode_label = (t('menu_mode_normal') if self._essential or self._ring_strip()
+        mode_label = (t('menu_mode_normal')
+                      if self._essential or (self._rings and self._rings_strip)
                       else t('menu_mode_essential'))
 
         # Quick actions at the top, then one row per category. Each category
         # opens a side flyout with its settings (Adobe-style cascading menu),
         # keeping this main column short and scannable.
-        self._menu_row(m, t('menu_refresh'), lambda: self._menu_do(self.refresh),
+        self._menu_row(m, t('menu_refresh'), lambda: self._menu_do(self._refresh_by_hand),
                        icon=ICON_REFRESH, icon_ft=FT_MDL2_MENU)
         self._menu_row(m, mode_label, lambda: self._menu_do(self._toggle_essential),
                        icon='\u21F5\uFE0E', icon_ft=FT_EMOJI_11)
