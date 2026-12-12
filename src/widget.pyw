@@ -8744,11 +8744,9 @@ class Widget:
                 # Counted again in the form this many bars take, as a change
                 # of the bars chosen does (_apply_bar_selection); none is
                 # started where none ran (an error).
-                self.root.after_cancel(self._countdown_job)
-                self._countdown_job = None
                 self._set_pulse(False)
                 self._apply_dot_phase('off')
-                self._tick_countdown()
+                self._retick_countdown()
 
     def _update_strip_others(self):
         """Write the other accounts' numbers into their bars in the strip,
@@ -9122,7 +9120,14 @@ class Widget:
             self._fit_ring_strip()
             return
         self.root.minsize(1, 0)
-        self._put_size(self._rings_needed_w(), self.root.winfo_reqheight())
+        needed = self._rings_needed_w()
+        if self.err_frame.winfo_manager():
+            # The error panel wrapped to the rings' width before the height
+            # is measured: wrapped after, its last line and its button were
+            # cut (third review of 2.13).
+            self.lbl_err.config(wraplength=max(120, needed - 2 * PAD))
+            self.root.update_idletasks()
+        self._put_size(needed, self.root.winfo_reqheight())
         self._update_minsize(keep_height=True)
 
     def _build_ring_row(self, v, first):
@@ -10505,6 +10510,11 @@ class Widget:
         targets = self._countdown_targets()
         for sec in self._all_sections():
             sec.set_dot_phase(phase if sec in targets else 'off')
+            # Nor a countdown's text on a bar that no longer carries it: the
+            # weekly bar kept a frozen time once the session bar took it back
+            # (third review of 2.13).
+            if sec not in targets and sec._cd_txt:
+                sec.set_countdown('')
 
     def _set_pulse(self, active):
         """Start/stop the breathing animation of the refresh dot(s)."""
@@ -10580,16 +10590,16 @@ class Widget:
             if s > 60:
                 # Snap to the next 30s tick boundary on the way down to 60.
                 skip = min(30, s - 60)
-                self._countdown_secs -= skip
-                self._countdown_job = self.root.after(skip * 1000, self._tick_countdown)
             elif s > 30:
                 # 60 -> 50 -> 40 -> 30 - one tick every 10s.
                 skip = min(10, s - 30)
-                self._countdown_secs -= skip
-                self._countdown_job = self.root.after(skip * 1000, self._tick_countdown)
             else:
-                self._countdown_secs -= 1
-                self._countdown_job = self.root.after(1000, self._tick_countdown)
+                skip = 1
+            self._countdown_secs -= skip
+            # When the next tick comes: a redraw before it adds back what is
+            # left of the step (_retick_countdown).
+            self._countdown_due = time.monotonic() + skip
+            self._countdown_job = self.root.after(skip * 1000, self._tick_countdown)
         else:
             for tgt in self._countdown_targets():
                 tgt.set_countdown('')
@@ -13086,12 +13096,24 @@ class Widget:
             self._resize_bottom_anchored()
         # Re-tick so countdown text + dot phase recompute for the new bar set
         # immediately (otherwise an added bar stays dot-less for up to one
-        # cadence step while the others already show it).
+        # cadence step while the others already show it). Only a countdown
+        # that runs: none is started under an error (third review of 2.13).
         self._set_pulse(False)
         self._apply_dot_phase('off')
-        if self._countdown_job:
-            self.root.after_cancel(self._countdown_job)
-            self._countdown_job = None
+        self._retick_countdown()
+
+    def _retick_countdown(self):
+        """Draw a running countdown again now, for a new set of bars, without
+        moving it. The seconds kept are those of the next tick: ticking at
+        once showed them early, and every redraw put the countdown further
+        ahead (third review of 2.13). Nothing when no countdown runs."""
+        if not self._countdown_job:
+            return
+        self.root.after_cancel(self._countdown_job)
+        self._countdown_job = None
+        due = getattr(self, '_countdown_due', None)
+        if due is not None:
+            self._countdown_secs += max(0, int(round(due - time.monotonic())))
         self._tick_countdown()
 
     # ── Refresh interval dialog ──────────────────────
