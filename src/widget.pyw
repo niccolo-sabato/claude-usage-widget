@@ -810,8 +810,8 @@ LANG = {
         'toast_line_no_reset': 'Session limit reached',
         # Menu
         'menu_refresh': 'Refresh',
-        'menu_cat_display': 'Display',
-        'menu_cat_data': 'Data & alerts',
+        'menu_cat_display': 'Appearance',
+        'menu_cat_data': 'Refresh & alerts',
         'menu_cat_general': 'General',
         'menu_mode_normal': 'Normal mode',
         'menu_mode_essential': 'Essential mode',
@@ -1115,7 +1115,7 @@ LANG = {
         'acct_cc_dir_expired_chip': 'login expired',
         'acct_cc_dir_reads': 'The widget reads the Claude Code login kept in {folder} and asks for the usage of the account signed in there. The login stays Claude Code’s own: it is never renewed or changed from here, so it can be read for some hours after Claude Code last ran with that folder.',
         'menu_accounts_shown': 'Accounts to show',
-        'menu_cat_show': 'Accounts and bars',
+        'menu_cat_show': 'What to show',
         'agy_account_name': 'Antigravity',
         'agy_weekly': 'Weekly (7d)',
         'agy_window': 'Limit ({window})',
@@ -1174,8 +1174,8 @@ LANG = {
         'toast_line_reset': 'Reset alle {reset} (tra {countdown})',
         'toast_line_no_reset': 'Limite sessione raggiunto',
         'menu_refresh': 'Aggiorna',
-        'menu_cat_display': 'Visualizzazione',
-        'menu_cat_data': 'Dati e avvisi',
+        'menu_cat_display': 'Aspetto',
+        'menu_cat_data': 'Aggiornamento e avvisi',
         'menu_cat_general': 'Generale',
         'menu_mode_normal': 'Modalit\u00e0 normale',
         'menu_mode_essential': 'Modalit\u00e0 essential',
@@ -1491,7 +1491,7 @@ LANG = {
         'acct_cc_dir_expired_chip': 'login scaduto',
         'acct_cc_dir_reads': 'Il widget legge il login di Claude Code tenuto in {folder} e chiede il consumo dell’account autenticato lì. Il login resta quello di Claude Code: da qui non viene mai rinnovato né modificato, quindi è leggibile per alcune ore dopo l’ultimo avvio di Claude Code con quella cartella.',
         'menu_accounts_shown': 'Account da mostrare',
-        'menu_cat_show': 'Account e barre',
+        'menu_cat_show': 'Cosa mostrare',
         'agy_account_name': 'Antigravity',
         'agy_weekly': 'Settimanale (7gg)',
         'agy_window': 'Limite ({window})',
@@ -1551,8 +1551,8 @@ LANG = {
         'toast_line_reset': '\u30ea\u30bb\u30c3\u30c8 {reset} (\u3042\u3068 {countdown})',
         'toast_line_no_reset': '\u30bb\u30c3\u30b7\u30e7\u30f3\u4e0a\u9650\u306b\u5230\u9054',
         'menu_refresh': '\u66f4\u65b0',
-        'menu_cat_display': '\u8868\u793a',
-        'menu_cat_data': '\u30c7\u30fc\u30bf\u3068\u901a\u77e5',
+        'menu_cat_display': '外観',
+        'menu_cat_data': '更新と通知',
         'menu_cat_general': '\u4e00\u822c',
         'menu_mode_normal': '\u901a\u5e38\u30e2\u30fc\u30c9',
         'menu_mode_essential': '\u30b7\u30f3\u30d7\u30eb\u30e2\u30fc\u30c9',
@@ -1868,7 +1868,7 @@ LANG = {
         'acct_cc_dir_expired_chip': 'ログイン期限切れ',
         'acct_cc_dir_reads': 'ウィジェットは {folder} にある Claude Code のログインを読み取り、そこでサインインしているアカウントの使用量を問い合わせます。ログインは Claude Code のもので、ここから更新や変更は行いません。そのため、そのフォルダーで Claude Code を最後に実行してから数時間のあいだ読み取れます。',
         'menu_accounts_shown': '表示するアカウント',
-        'menu_cat_show': 'アカウントとバー',
+        'menu_cat_show': '表示する内容',
         'agy_account_name': 'Antigravity',
         'agy_weekly': '週間 (7日)',
         'agy_window': '制限 ({window})',
@@ -1943,8 +1943,8 @@ LANG = {
         'toast_line_no_reset': 'Limite da sessão atingido',
         # Menu
         'menu_refresh': 'Atualizar',
-        'menu_cat_display': 'Exibição',
-        'menu_cat_data': 'Dados e alertas',
+        'menu_cat_display': 'Aparência',
+        'menu_cat_data': 'Atualização e alertas',
         'menu_cat_general': 'Geral',
         'menu_mode_normal': 'Modo normal',
         'menu_mode_essential': 'Modo essencial',
@@ -2196,7 +2196,7 @@ LANG = {
         'acct_cc_dir_expired_chip': 'login expirado',
         'acct_cc_dir_reads': 'O widget lê o login do Claude Code guardado em {folder} e pergunta o uso da conta conectada ali. O login continua sendo o do Claude Code: nunca é renovado nem alterado por aqui, então pode ser lido por algumas horas depois da última vez que o Claude Code rodou com essa pasta.',
         'menu_accounts_shown': 'Contas a exibir',
-        'menu_cat_show': 'Contas e barras',
+        'menu_cat_show': 'O que mostrar',
         'agy_account_name': 'Antigravity',
         'agy_weekly': 'Semanal (7d)',
         'agy_window': 'Limite ({window})',
@@ -11763,18 +11763,23 @@ class Widget:
             self._bind_subtree(row, '<Button-1>',
                                lambda e, k=key, rr=row: self._open_flyout(k, rr))
 
-        category('display', '\uECA5', FT_MDL2_MENU, t('menu_cat_display'))
-        if len([a for a in self.cfg.get('accounts', []) if a.get('id')]) > 1:
-            # With several accounts, which of them and which bars of each is
-            # a page of its own: under Display it ran off the screen.
-            category('show', '\u2611\uFE0E', FT_EMOJI, t('menu_cat_show'))
-        category('data', '\U0001F514\uFE0E', FT_EMOJI, t('menu_cat_data'))
+        # \uD83D\uDD34 Laid out again in 2.13, on the user's word that the menu had grown
+        # complex and confusing, with things in places that made no sense.
+        # One page per question: whose numbers (Accounts), what is on the
+        # widget (What to show), how it looks (Appearance), when it reads and
+        # what it says (Refresh & alerts), the rest (General).
         # Accounts is a destination, not a category: its flyout held the
         # accounts dialog and a single link, and the link now sits inside that
         # dialog. One row, one click, one window.
         self._menu_row(m, t('menu_accounts'),
                        lambda: self._menu_do(self._accounts_dialog),
                        icon=ICON_KEY, icon_ft=FT_MDL2_MENU)
+        # Which accounts and which bars: one page whatever the number of
+        # accounts. With one, the bars were under Display; with several, on
+        # a page of their own: the same choice in two places.
+        category('show', '\u2611\uFE0E', FT_EMOJI, t('menu_cat_show'))
+        category('display', '\U0001F3A8\uFE0E', FT_EMOJI, t('menu_cat_display'))
+        category('data', '\U0001F514\uFE0E', FT_EMOJI, t('menu_cat_data'))
         category('general', '\u2699\uFE0E', FT_EMOJI, t('menu_cat_general'))
         self._menu_sep(m)
         self._menu_row(m, t('menu_quit'), lambda: self._menu_do(self._quit),
@@ -11983,20 +11988,9 @@ class Widget:
         return int(x), int(y)
 
     def _populate_flyout(self, cat, m):
+        # One page per question (2.13, _show_menu). What the widget looks like
+        # here; what is on it under What to show.
         if cat == 'display':
-            cd = self.cfg.get('countdown_display', 'dot')
-            self._menu_section(m, t('menu_countdown'))
-            self._menu_row(m, t('countdown_dot'),
-                           lambda: self._flyout_set(lambda: self._set_countdown_mode('dot', close=False)),
-                           marker=('●' if cd == 'dot' else '○'), tip=t('tip_countdown_dot'))
-            self._menu_row(m, t('countdown_full'),
-                           lambda: self._flyout_set(lambda: self._set_countdown_mode('full', close=False)),
-                           marker=('●' if cd == 'full' else '○'), tip=t('tip_countdown_full'))
-            self._menu_sep(m)
-            sync_on = self.cfg.get('show_sync_time', True)
-            self._menu_row(m, (t('menu_sync_on') if sync_on else t('menu_sync_off')),
-                           lambda: self._flyout_set(lambda: self._toggle_sync_time(close=False)),
-                           icon='\U0001F552︎', icon_ft=FT_EMOJI, tip=t('tip_sync'))
             dyn = self.cfg.get('bar_dynamic', False)
             self._menu_row(m, (t('menu_colors_dynamic') if dyn else t('menu_colors_fixed')),
                            lambda: self._flyout_set(lambda: self._toggle_bar_dynamic(close=False)),
@@ -12013,12 +12007,29 @@ class Widget:
                 else t('split_none')),
                 lambda: self._menu_do(self._split_dialog),
                 icon='\U0001F4C5\ufe0e', icon_ft=FT_EMOJI, tip=t('tip_split'))
-            # Whether the widget has a taskbar button is a question about how it
-            # is shown, so it belongs here rather than beside the alerts.
-            tb = self.cfg.get('show_in_taskbar', False)
-            self._menu_row(m, (t('menu_taskbar_on') if tb else t('menu_taskbar_off')),
-                           lambda: self._flyout_set(self._toggle_taskbar),
-                           icon='\U0001F4CC︎', icon_ft=FT_EMOJI, tip=t('tip_taskbar'))
+            sync_on = self.cfg.get('show_sync_time', True)
+            self._menu_row(m, (t('menu_sync_on') if sync_on else t('menu_sync_off')),
+                           lambda: self._flyout_set(lambda: self._toggle_sync_time(close=False)),
+                           icon='\U0001F552︎', icon_ft=FT_EMOJI, tip=t('tip_sync'))
+            self._menu_sep(m)
+            self._menu_section(m, t('menu_reset_label'))
+            r_time = self.cfg.get('show_reset_time', True)
+            self._menu_row(m, (t('menu_reset_time_on') if r_time else t('menu_reset_time_off')),
+                           lambda: self._flyout_set(lambda: self._toggle_reset_part('time', close=False)),
+                           icon='\U0001F553︎', icon_ft=FT_EMOJI, tip=t('tip_reset_time'))
+            r_left = self.cfg.get('show_reset_left', True)
+            self._menu_row(m, (t('menu_reset_left_on') if r_left else t('menu_reset_left_off')),
+                           lambda: self._flyout_set(lambda: self._toggle_reset_part('left', close=False)),
+                           icon='\u23F3︎', icon_ft=FT_EMOJI, tip=t('tip_reset_left'))
+            self._menu_sep(m)
+            cd = self.cfg.get('countdown_display', 'dot')
+            self._menu_section(m, t('menu_countdown'))
+            self._menu_row(m, t('countdown_dot'),
+                           lambda: self._flyout_set(lambda: self._set_countdown_mode('dot', close=False)),
+                           marker=('●' if cd == 'dot' else '○'), tip=t('tip_countdown_dot'))
+            self._menu_row(m, t('countdown_full'),
+                           lambda: self._flyout_set(lambda: self._set_countdown_mode('full', close=False)),
+                           marker=('●' if cd == 'full' else '○'), tip=t('tip_countdown_full'))
             self._menu_sep(m)
             self._menu_section(m, t('menu_theme'))
             theme = self.cfg.get('theme', 'dark')
@@ -12030,24 +12041,14 @@ class Widget:
                            lambda: self._menu_do(self._restart_widget),
                            icon=ICON_RESTART, icon_ft=FT_MDL2_MENU,
                            tip=t('tip_restart'))
-            self._menu_sep(m)
-            self._menu_section(m, t('menu_reset_label'))
-            r_time = self.cfg.get('show_reset_time', True)
-            self._menu_row(m, (t('menu_reset_time_on') if r_time else t('menu_reset_time_off')),
-                           lambda: self._flyout_set(lambda: self._toggle_reset_part('time', close=False)),
-                           icon='\U0001F553︎', icon_ft=FT_EMOJI, tip=t('tip_reset_time'))
-            r_left = self.cfg.get('show_reset_left', True)
-            self._menu_row(m, (t('menu_reset_left_on') if r_left else t('menu_reset_left_off')),
-                           lambda: self._flyout_set(lambda: self._toggle_reset_part('left', close=False)),
-                           icon='\u23F3︎', icon_ft=FT_EMOJI, tip=t('tip_reset_left'))
+        elif cat == 'show':
             if len([a for a in self.cfg.get('accounts', []) if a.get('id')]) < 2:
-                # One account: its bars are chosen here, as they always were.
-                # With several, in Accounts and bars.
-                self._menu_sep(m)
+                # One account: its bars. They were under Display, and with
+                # several accounts on a page of their own: one place now.
                 self._menu_section(m, t('menu_essential_bars'))
                 for code, name in self._bar_labels().items():
                     self._ess_bar_row(m, code, name, locked=False)
-        elif cat == 'show':
+                return
             accounts = [a for a in self.cfg.get('accounts', []) if a.get('id')]
             on_show = active_account(self.cfg)
             self._menu_section(m, t('menu_accounts_shown'))
@@ -12080,6 +12081,13 @@ class Widget:
             self._menu_row(m, (t('menu_notifications_on') if notif else t('menu_notifications_off')),
                            lambda: self._flyout_set(self._toggle_notifications),
                            icon='\U0001F514︎', icon_ft=FT_EMOJI, tip=t('tip_notifications'))
+            self._menu_sep(m)
+            # Whether the widget can reach claude.ai: a question about reading,
+            # beside how often it reads (2.13; it was under General).
+            self._menu_row(m, t('menu_selftest'),
+                           lambda: self._menu_do(self._selftest_dialog),
+                           icon='\U0001F50D︎', icon_ft=FT_EMOJI,
+                           tip=t('selftest_hint'))
         elif cat == 'general':
             self._menu_section(m, t('menu_language'))
             for code, name, ft in (('en', 'English', None), ('it', 'Italiano', None),
@@ -12094,22 +12102,24 @@ class Widget:
             self._menu_row(m, (t('menu_autostart_on') if auto else t('menu_autostart_off')),
                            lambda: self._flyout_set(self._toggle_autostart),
                            icon='\U0001F680︎', icon_ft=FT_EMOJI, tip=t('tip_autostart'))
+            # Whether the widget has a taskbar button: how it sits in Windows,
+            # beside starting with it (2.13; it was under Display).
+            tb = self.cfg.get('show_in_taskbar', False)
+            self._menu_row(m, (t('menu_taskbar_on') if tb else t('menu_taskbar_off')),
+                           lambda: self._flyout_set(self._toggle_taskbar),
+                           icon='\U0001F4CC︎', icon_ft=FT_EMOJI, tip=t('tip_taskbar'))
             self._menu_sep(m)
             self._menu_row(m, t('menu_check_updates'),
                            lambda: self._menu_do(self._check_updates_manual),
                            icon='⬆︎', icon_ft=FT_EMOJI)
+            self._menu_row(m, t('menu_open_config'),
+                           lambda: self._menu_do(self._open_config),
+                           icon='{ }', icon_ft=FT_EMOJI)
             gh_icon, gh_font = ((self._gh_icon, None) if self._gh_icon
                                 else ('\U0001F4BB︎', FT_EMOJI))
             self._menu_row(m, t('menu_open_repo'),
                            lambda: self._menu_do(self._open_repo),
                            icon=gh_icon, icon_ft=gh_font)
-            self._menu_row(m, t('menu_open_config'),
-                           lambda: self._menu_do(self._open_config),
-                           icon='{ }', icon_ft=FT_EMOJI)
-            self._menu_row(m, t('menu_selftest'),
-                           lambda: self._menu_do(self._selftest_dialog),
-                           icon='\U0001F50D︎', icon_ft=FT_EMOJI,
-                           tip=t('selftest_hint'))
 
     def _bind_focus_autoclose(self, win):
         """Bind FocusOut on a menu/flyout window so losing focus schedules a

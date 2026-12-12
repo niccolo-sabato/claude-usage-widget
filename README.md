@@ -61,11 +61,11 @@ Essential mode is flexible. Show just the session bar for the smallest footprint
 
 ![Essential mode with the session and weekly bars side by side](docs/images/essential-multibar.png)
 
-- **Pick the bars you want.** The **Bars to show** menu lets you choose which bars appear (any of session, weekly and the per-model bar; at least one is always shown). Bar widths adapt automatically and the window widens only as much as needed, growing to the left so the menu button stays put.
+- **Pick the bars you want.** **What to show** in the menu lets you choose which bars appear (any of session, weekly and the per-model bar; at least one is always shown). Bar widths adapt automatically and the window widens only as much as needed, growing to the left so the menu button stays put.
 - **Hamburger menu** on the multi-bar row: a small button opens the settings menu and keeps the reset labels clear of the bottom-right controls.
 - **The corner dots say what they do.** Hover the orange one and it tells you that dragging resizes the widget and a double-click switches mode; hover the white one and it says whether the click will open the full view or close it again.
 - **Reset labels that shrink with the widget.** A bar reads `reset Sat 11:00 (2d 5h)` when there is room, drops the word to `Sat 11:00 (2d 5h)` as you drag the widget narrower, and shows `11:00 (2d 5h)` under each bar of the side-by-side strip, so you always know when each one refreshes even in the tightest layout.
-- **Or decide what that line carries.** **Display > Under the bars** switches the reset time and the time left independently. Keep both, keep the one you actually read, or turn both off and let the strip come down to what the bars themselves need. Nothing is lost either way: hovering a bar shows the reset in full, along with the account the numbers belong to.
+- **Or decide what that line carries.** **Appearance > Under the bars** switches the reset time and the time left independently. Keep both, keep the one you actually read, or turn both off and let the strip come down to what the bars themselves need. Nothing is lost either way: hovering a bar shows the reset in full, along with the account the numbers belong to.
 - **Refresh countdown, your way.** The time to the next data refresh is shown as a quiet pulsing dot on the session bar (default), or as a numeric value if you switch **Countdown** to **Numeric**. A **Sync time** toggle shows or hides the timestamp of the last update.
 
 ## How narrow it goes
@@ -140,10 +140,10 @@ The widget connects to Claude.ai using the same browser session you are already 
 ### Display
 - **Essential mode** for the taskbar: compact, no title bar, one or several bars side by side, all controls condensed at the bottom right
 - **Standard mode** for desktop placement: full title bar, the selected bars stacked with labels and section dividers
-- **Bars to show** picker: choose which bars appear; the same choice drives both modes
+- **What to show**: choose which bars appear, and with several accounts which accounts; the same choice drives both modes
 - **Bar colours**: a fixed colour per bar chosen from an in-app picker (four presets plus a full colour wheel), or a dynamic palette that colours every bar by its usage level
 - **Dark or light theme**: the light one is a full palette, not an inverted dark one. Tk builds a widget with the colour it is given, so the choice applies when the widget starts and the menu has a restart right under it
-- **Weekly split**: the 7-day bar can be divided into 3 to 7 equal parts, for instance one for each day you work, so you can see how many days' worth of the week you have used. Off by default, under Display > Weekly split
+- **Weekly split**: the 7-day bar can be divided into 3 to 7 equal parts, for instance one for each day you work, so you can see how many days' worth of the week you have used. Off by default, under Appearance > Weekly split
 
 - **Countdown as a pulsing green dot** (default) or as a numeric value, your choice
 - **Sync time** display toggle for the last-update timestamp
@@ -183,12 +183,12 @@ The account page, behind **Manage**, and the avatar picker behind the circle:
 
 ### Every account at once
 
-- With more than one account in the list, the widget shows them all: the account on the bars as always, and each of the others in a block under them, with its name and the same bars as above (those chosen in **Bars to show**), drawn the same size, with the reset under each
+- With more than one account in the list, the widget shows them all: the account on the bars as always, and each of the others in a block under them, with its name and the same bars as above (those chosen in **What to show**), drawn the same size, with the reset under each
 - The title bar then names the account on the bars (*Work · Claude*), and a click on a block's name puts that account on the bars instead
-- The accounts that are not on the bars are read in a round of their own, each at the interval of the way it is read (the refresh interval window lists them), and only while they are on the widget. One that cannot be read says why in its own block, and the others are not affected
-- The blocks show in standard mode and in the expanded essential view; the collapsed essential strip has no room for them and keeps showing the account on the bars alone
-- With more than one account the menu has a page of its own, **Accounts and bars**. Under **Bars to show** it lists every account on the widget with its limits, by the names they go by, and each account has its own choice: one may show its session alone while another shows all three. The blocks under the bars and the rings follow it; an account that has made no choice of its own keeps the widget's
-- **Accounts and bars → Accounts to show** chooses which of them are on the widget. An account taken off is neither drawn nor read; the last one on show stays, and the account on the bars, taken off, hands them to the next one that is shown. Putting an account on the bars (from the accounts list, or by a click on its name) shows it again
+- The accounts that are not on the bars are read in a round of their own, each at the interval of the way it is read (the refresh interval window lists them), and only while they are on the widget. **Refresh** reads at once those read with a session key; a login keeps its own gap. One that cannot be read says why in its own block, and the others are not affected
+- The blocks show in standard mode and in the expanded essential view. In the collapsed essential strip the other accounts follow the bars on show, each after a thin rule, with the bars chosen for it: hovering one says whose it is, which limit and the reset in full, and a click on it puts that account on the bars
+- The menu page **What to show** then lists, under **Bars to show**, every account on the widget with its limits, by the names they go by, and each account has its own choice: one may show its session alone while another shows all three. The blocks under the bars and the rings follow it; an account that has made no choice of its own keeps the widget's
+- **What to show → Accounts to show** chooses which of them are on the widget. An account taken off is neither drawn nor read; the last one on show stays, and the account on the bars, taken off, hands them to the next one that is shown. Putting an account on the bars (from the accounts list, or by a click on its name) shows it again
 
 ### A second Claude Code login, in another folder
 
@@ -201,12 +201,13 @@ Some people keep two Claude Code logins on one computer, the second in a folder 
 
 ### Ring layout
 
-- **Menu → Ring layout** swaps the bars for rings: one row per account, one ring per limit, drawn around the icon of the models it counts, with the percentage under it and then the window and the time of the reset (`5h · 14:04`). **Bar layout** brings the bars back
+- **Menu → Ring layout** swaps the bars for rings: one row per account, one ring per limit, drawn around the mark of the service (Claude, or the family of models of an Antigravity group), with the percentage under it and then the window and the time of the reset (`5h · 14:04`). **Bar layout** brings the bars back
 - The rings take the colours chosen for the bars, or the usage palette when the bars use it
 - There is no title bar in this layout: a slim line at the top keeps the time the numbers were read (with the countdown, when it is shown), refresh and the menu, and the widget is dragged from anywhere on it
 - Each row is under the name of its account: the one on show on the top line, the others above their rings, where a click puts that account on show
-- Hovering a ring says whose account it is, which limit, and the reset in full. An account that cannot be read says why in its row, and a click on a ring of the account on show then does what the error's button does
-- **Essential mode** (the menu, or a double click on the corner dot) folds the ring layout to one line for the taskbar: every account side by side, a small ring per limit with its percentage beside it, a rule between accounts. About 36 px high, as wide as its line and no wider. Whose ring it is, which limit and when it resets are on hover; an account that cannot be read is named in red, says why on hover, and a click on its name leads to the error or puts that account on show
+- Hovering a ring says at once whose account it is, which limit, and the reset in full. An account that cannot be read says why in its row, and a click on a ring of the account on show then does what the error's button does
+- **Essential mode** (the menu, or a click on the orange corner dot) folds the ring layout to one line for the taskbar: every account side by side, a small ring per limit with its percentage beside it, a rule between accounts, then the menu and, under it, refresh. About 36 px high at 100 % scaling, as wide as its line and no wider. Whose ring it is, which limit and when it resets are on hover; an account that cannot be read is named in red, says why on hover, and a click on its name leads to the error or puts that account on show
+- The white corner dot opens the strip to every account's rows, with every limit, and folds it back. The ring layout is as wide as its rings, so the orange dot does not resize it there: a click switches between the strip and the rows
 - The mode goes along when the layout changes: a strip of bars becomes the strip of rings, and back
 
 ### Antigravity CLI accounts
@@ -255,12 +256,13 @@ Some people keep two Claude Code logins on one computer, the second in a folder 
 ### Corner dots and hamburger
 | Control | Gesture | Action |
 |---|---|---|
-| White dot (left, essential mode) | Click | Expand the compact row into the full stacked view |
-| Orange dot (right) | Drag horizontal | Resize widget width |
-| Orange dot (right) | Double-click | Toggle essential / standard mode |
+| White dot (left, essential mode) | Click | Expand the compact row into the full stacked view (in the ring layout: every account's rows) |
+| Orange dot (right) | Drag horizontal | Resize widget width (bar layout) |
+| Orange dot (right) | Double-click | Toggle essential / standard mode (in the ring layout a single click does it) |
 | ☰ (essential mode) | Click | Open the settings menu |
 | Either dot | Hover | A tooltip says what the gesture does |
-| The line under a bar | Hover | The reset in full, and which account the numbers are for |
+| A bar, or the line under it | Hover | At once: the reset in full, and which account the numbers are for |
+| Another account's bar in the strip | Click | Put that account on the bars |
 
 ### Settings menu
 
@@ -268,12 +270,12 @@ Open it with **≡**, the **☰** button, or by right-clicking the bar in essent
 
 ![The settings menu](docs/images/menu.png)
 
-- **Refresh** and the **Normal / Essential** mode toggle (top level)
-- **Display**: countdown as a pulsing dot or a numeric value, the sync-time timestamp on/off, fixed or dynamic bar colours, the dark or light theme with a restart button
-  beside it, the taskbar icon and its Win11 progress overlay, what the line **under the bars** carries (the reset time, the time left, both or neither), the weekly split, and which bars to show (each with a colour swatch). Hover any option for a short explanation.
-- **Data & alerts**: the two refresh intervals (session key: 10 to 3600 s; Claude Code login: 120 to 3600 s; the window shows how often each account is really updated) and threshold notifications
+- **Refresh**, the **Normal / Essential** mode toggle and the **Ring / Bar layout** toggle (top level)
 - **Accounts**: opens the accounts window directly (add, switch, rename, remove, update each session key), with a link to the Claude.ai usage page
-- **General**: language (EN / IT / JA / PT-BR), start with Windows, check for updates, open the GitHub repo, open `config.json`, run the connection self-test
+- **What to show**: which bars appear (each with a colour swatch); with several accounts, which accounts are on the widget and which bars each one shows
+- **Appearance**: fixed or dynamic bar colours, the weekly split, the sync-time timestamp on/off, what the line **under the bars** carries (the reset time, the time left, both or neither), the countdown as a pulsing dot or a numeric value, and the dark or light theme with a restart button beside it. Hover any option for a short explanation.
+- **Refresh & alerts**: the two refresh intervals (session key: 10 to 3600 s; Claude Code login: 120 to 3600 s; the window shows how often each account is really updated), threshold notifications, and the connection self-test
+- **General**: language (EN / IT / JA / PT-BR), start with Windows, the taskbar icon and its Win11 progress overlay, check for updates, open `config.json`, open the GitHub repo
 - **Quit** (top level)
 
 ## Configuration
@@ -325,7 +327,7 @@ The widget is a single-file Python source (`src/widget.pyw`) using tkinter for t
 
 ### The widget cannot reach claude.ai
 
-Open **≡ > General > Connection self-test**. It follows the path a request actually takes: curl and its TLS backend, name resolution, the TLS handshake with and without the certificate revocation check, any proxy in the way, curl's own configuration file, and finally the usage endpoint with your key. The first failing line is the cause. **Copy report** puts the result on the clipboard ready to paste into an issue; it contains no session key, organization id or email address.
+Open **≡ > Refresh & alerts > Connection self-test**. It follows the path a request actually takes: curl and its TLS backend, name resolution, the TLS handshake with and without the certificate revocation check, any proxy in the way, curl's own configuration file, and finally the usage endpoint with your key. The first failing line is the cause. **Copy report** puts the result on the clipboard ready to paste into an issue; it contains no session key, organization id or email address.
 
 | What the report shows | What it means |
 |---|---|
