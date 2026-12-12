@@ -7632,13 +7632,14 @@ class Widget:
         # pixels, and it answers the question a user hit when every bar read
         # 0% because the widget was watching an account they had stopped using
         # (issue #11): the bars were right, the account was the surprise.
+        # At once, as on the rings: the user reads the reset there (2.13).
         for sec in self._all_sections():
             tip = (lambda s=sec: self._bar_tip(s))
-            self._tooltip(sec.lbl_sub, tip, delay=700, persistent=True)
+            self._tooltip(sec.lbl_sub, tip, persistent=True)
             # The bar itself too, not just the line under it: with both halves
             # of that line turned off it is blank, and the setting's own help
             # text tells the user to hover the bar to read the reset.
-            self._tooltip(sec.cv, tip, delay=700, persistent=True)
+            self._tooltip(sec.cv, tip, persistent=True)
             sec.cv.bind('<Button-1>', lambda e, s=sec: self._bar_clicked(s), add='+')
 
         # Apply the saved palette mode to every bar now that they all exist.
@@ -8753,9 +8754,12 @@ class Widget:
                 hold = {'text': ''}
                 for part in (cell, pic, number):
                     self._bind_drag(part)
-                    self._tooltip(part, lambda h=hold: h['text'], delay=500)
-                    part.bind('<Button-1>', lambda e, aid=v['id']: self._ring_clicked(aid),
-                              add='+')
+                # One tip for the whole ring, shown at once: the picture and
+                # the number are inside it (_tooltip).
+                hide = self._tooltip(cell, lambda h=hold: h['text'])
+                for part in (cell, pic, number):
+                    part.bind('<Button-1>', lambda e, aid=v['id'], h=hide: (
+                        h(), self._ring_clicked(aid)), add='+')
                 cells[code] = (pic, number, None, hold)
             note, note_hold = None, {'text': ''}
             if v['note']:
@@ -8763,7 +8767,7 @@ class Widget:
                                 cursor='hand2')
                 note.pack(side='left', padx=(0, 6))
                 self._bind_drag(note)
-                self._tooltip(note, lambda h=note_hold: h['text'], delay=500)
+                self._tooltip(note, lambda h=note_hold: h['text'])
                 note.bind('<Button-1>', lambda e, aid=v['id']: self._ring_mark_clicked(aid),
                           add='+')
             self._rings_rows[v['id']] = {'cells': cells, 'note': note, 'head': None,
@@ -8847,9 +8851,11 @@ class Widget:
             for part in (cell, pic, number, line):
                 # The drag first: the tooltip adds its own to it.
                 self._bind_drag(part)
-                self._tooltip(part, lambda h=hold: h['text'], delay=500)
-                part.bind('<Button-1>', lambda e, aid=v['id']: self._ring_clicked(aid),
-                          add='+')
+            # One tip for the whole ring, shown at once (_build_ring_strip).
+            hide = self._tooltip(cell, lambda h=hold: h['text'])
+            for part in (cell, pic, number, line):
+                part.bind('<Button-1>', lambda e, aid=v['id'], h=hide: (
+                    h(), self._ring_clicked(aid)), add='+')
             cells[code] = (pic, number, line, hold)
         note = None
         if v['note']:
@@ -14249,10 +14255,23 @@ class Widget:
             self._present(tw, place)
 
         def enter(e):
-            cancel()
-            state['job'] = widget.after(delay, show)
+            # Coming back from one of its own children is not coming in: the
+            # tip is shown, or on its way.
+            if state['win'] is None and not state['job']:
+                state['job'] = widget.after(delay, show)
+
+        def leave(e):
+            # Into one of its own children is not out of it, though Tk tells
+            # the control <Leave> all the same. A tip bound on a ring and on
+            # the picture inside it opened twice over, a little apart, and
+            # the one behind showed a sliver of its text past the edge of the
+            # other: "a strange sign after the percentage" (2.13). One tip,
+            # bound on the outer control, open while the pointer is over any
+            # part of it.
+            if not self._pointer_over(widget, e.x_root, e.y_root):
+                hide()
         widget.bind('<Enter>', enter, add='+')
-        widget.bind('<Leave>', hide, add='+')
+        widget.bind('<Leave>', leave, add='+')
         widget.bind('<Button-1>', hide, add='+')
         widget.bind('<Destroy>', hide, add='+')
         # The Button-1 binding above is not enough on the widget's own surface:
@@ -14262,6 +14281,20 @@ class Widget:
         # open, and registering those would grow the list without bound.
         if persistent:
             self._tooltip_hides.append(hide)
+        return hide
+
+    @staticmethod
+    def _pointer_over(w, x, y):
+        """Whether the point of the screen is over `w` or a child of it."""
+        try:
+            under = w.winfo_containing(x, y)
+        except (tk.TclError, KeyError):
+            return False
+        while under is not None:
+            if under is w:
+                return True
+            under = under.master
+        return False
 
     def _account_bubble(self, parent, acc, size=34):
         base = parent.cget('bg')
