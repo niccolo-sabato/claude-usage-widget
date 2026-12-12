@@ -29,7 +29,7 @@ A lightweight desktop tool that shows your **Claude.ai session limit, weekly lim
 - **Win11 taskbar progress overlay** under the app icon, colour-coded by usage
 - **Always on top, never steals focus,** position remembered across restarts and updates
 - **One-click setup** with the companion browser extension, or a manual fallback
-- **Auto-update** from GitHub, **three languages** (EN / IT / JA), **no telemetry**
+- **Auto-update** from GitHub, **four languages** (EN / IT / JA / PT-BR), **no telemetry**
 
 ## Why this widget
 
@@ -181,6 +181,43 @@ The account page, behind **Manage**, and the avatar picker behind the circle:
 - Saved logins live in `%USERPROFILE%\.claude-accounts\`, readable only by your Windows user. Before it writes Claude Code's credentials file (on a switch, or to add the organization a fresh sign-in leaves out) the widget keeps a copy of it, and it never saves a login under an account's name without first making sure the login belongs to that account
 - **From a script**, on the same rules: `"Claude Usage.exe" --cc list | save NAME | switch NAME [--force] | verify NAME | resolve NAME | sync | doctor`. `NAME` is a saved login or the name of an account in the widget; `--quiet` answers in one line (doctor always answers in full), `--out FILE` writes the answer to a file (the widget has no console). Exit codes: 0 done, 2 refused with nothing written, 3 stopped before switching the login, 4 written but not read back as expected, 1 an unexpected error, possibly after a write: check the credentials file (`doctor` says whose the login in use is). `verify` answers 0 when the login works, 2 when the server refused it, 3 when nothing could be learned
 
+### Every account at once
+
+- With more than one account in the list, the widget shows them all: the account on the bars as always, and each of the others in a block under them, with its name and the same bars as above (those chosen in **Bars to show**), drawn the same size, with the reset under each
+- The title bar then names the account on the bars (*Work · Claude*), and a click on a block's name puts that account on the bars instead
+- Every account is read in the same refresh, one after the other; an account that is not on the bars is read at most once a minute, whatever the refresh interval. One that cannot be read says why in its own block, and the others are not affected
+- The blocks show in standard mode and in the expanded essential view; the collapsed essential strip has no room for them and keeps showing the account on the bars alone
+- With more than one account the menu has a page of its own, **Accounts and bars**. Under **Bars to show** it lists every account on the widget with its limits, by the names they go by, and each account has its own choice: one may show its session alone while another shows all three. The blocks under the bars and the rings follow it; an account that has made no choice of its own keeps the widget's
+- **Accounts and bars → Accounts to show** chooses which of them are on the widget. An account taken off is neither drawn nor read; the last one on show stays, and the account on the bars, taken off, hands them to the next one that is shown. Putting an account on the bars (from the accounts list, or by a click on its name) shows it again
+
+### A second Claude Code login, in another folder
+
+Some people keep two Claude Code logins on one computer, the second in a folder of its own: a command such as `claude-work` that sets `CLAUDE_CONFIG_DIR` to `~/.claude-work`. The widget reads such a login where it is.
+
+- **Accounts → Add account** offers every folder `~/.claude-…` that holds a login (*Claude Code login in another folder*). A click adds it as an account, named after the folder. Nothing is pasted and nothing is asked of the server to add it
+- The account is the folder: whoever Claude Code is signed in as there is whose usage it shows. Two seats of one team share an organization and have limits of their own, so the organization does not tell them apart; the folder does
+- The login is **read, never renewed or changed**. Renewing it from outside would rotate it under the Claude Code that uses the folder and sign that one out. So it can be read for some hours after Claude Code last ran with that folder; after that the account says *the login has expired, run Claude Code with that folder once*, and reads again as soon as you do
+- If the folder is signed in as the same account as the main login, the widget says so before adding it: it would show the same usage twice
+
+### Ring layout
+
+- **Menu → Ring layout** swaps the bars for rings: one row per account, one ring per limit, drawn around the icon of the models it counts, with the percentage under it and then the window and the time of the reset (`5h · 14:04`). **Bar layout** brings the bars back
+- The ring's colour follows the usage: blue below 50%, amber below 85%, red from there on
+- There is no title bar in this layout: a slim line at the top keeps the clock, refresh and the menu, and the widget is dragged from anywhere on it
+- Each row is under the name of its account: the one on show on the top line, the others above their rings, where a click puts that account on show
+- Hovering a ring says whose account it is, which limit, and the reset in full. An account that cannot be read says why in its row
+- **Essential mode** (the menu, or a double click on the corner dot) folds the ring layout to one line for the taskbar: every account side by side, a small ring per limit with its percentage beside it, a rule between accounts. About 36 px high, as wide as its line and no wider. Whose ring it is, which limit and when it resets are on hover; an account that cannot be read is named in red, and says why on hover
+- The mode goes along when the layout changes: a strip of bars becomes the strip of rings, and back
+
+### Antigravity CLI accounts
+
+- An account can belong to a second service: **Google's Antigravity CLI** (`agy`). **Accounts → Add account → Antigravity CLI login** shows the quota of the account that CLI is signed in as on the computer; there is nothing to paste
+- The widget **asks the CLI itself**: it runs `agy usage --json`, the command Google gives for this, at most once every five minutes, and draws what it answers. The widget holds no Google credential and sends nothing to Google on its own
+- The first bar takes the tightest window the account has (the **5-hour** one when the plan has it, otherwise the **weekly** one), the second the next, and the third the most used of the other limits, such as *Claude and GPT models (5h)*. Each bar is labelled with what it really shows, by group of models when the account counts more than one, and the title bar carries the account's name instead of *Claude Usage*
+- The quota belongs to whoever signed in to `agy` last. The widget reads that address, and only the address, from the CLI's entry in the Windows Credential Manager (`gemini:antigravity`, never written), and when it is another Google account than the one in the list it says so instead of drawing those numbers under this account's name
+- Needs the Antigravity CLI installed and signed in, in a version that has `agy usage` (checked with 1.5.9)
+- `"Claude Usage.exe" --agy doctor [--out FILE]` checks the connector step by step (CLI, login, usage, bars) and prints no whole address. From source, `python scripts/test-agy-live.py --raw` also shows the CLI's answer
+
 ### Authentication and setup
 - Companion **[Claude Session Key](https://chromewebstore.google.com/detail/claude-session-key/ppofmhjkjfinjpidlidepeonimpjmadj) extension** copies your session key with one click; it opens in **Chrome's side panel**, and as a popup on Brave and on any browser without one
 - Built-in setup guide with manual fallback (browser settings or DevTools) if you would rather not install the extension
@@ -189,7 +226,7 @@ The account page, behind **Manage**, and the avatar picker behind the circle:
 - **Multi-organization support**: if a login belongs to more than one Claude org (personal + team), the widget asks which one to track, with the one Claude.ai used last preselected. Renewing an account's key keeps its organization
 
 ### Localization
-- Three languages: **English, Italian (Italiano), Japanese (日本語)**
+- Four languages: **English, Italian (Italiano), Japanese (日本語), Brazilian Portuguese (Português do Brasil)**
 - The installer auto-selects the language matching your Windows system language
 
 ### Updates and maintenance
@@ -198,7 +235,8 @@ The account page, behind **Manage**, and the avatar picker behind the circle:
 - Crash-resilient: structured logs in `%LOCALAPPDATA%\Claude Usage\widget.log`, separate `crash.log` capped at 256 KB, geometry auto-saved every refresh
 
 ### Privacy
-- Your data goes **only** to Anthropic: `claude.ai/api/organizations/*/usage` with a session key, the exact endpoint Claude.ai itself uses (and `.../reset_rate_limits` when you use a limit reset), `api.anthropic.com` with a Claude Code token, and `platform.claude.com` to renew a saved login before a switch or on Verify. The only other request is the update check to GitHub, which carries no credential and nothing about you (`"update_check_enabled": false` turns it off)
+- For a Claude account, your data goes **only** to Anthropic: `claude.ai/api/organizations/*/usage` with a session key, the exact endpoint Claude.ai itself uses (and `.../reset_rate_limits` when you use a limit reset), `api.anthropic.com` with a Claude Code token, and `platform.claude.com` to renew a saved login before a switch or on Verify. The only other request is the update check to GitHub, which carries no credential and nothing about you (`"update_check_enabled": false` turns it off)
+- For an Antigravity account, if you add one, the widget sends nothing itself: it runs the Antigravity CLI installed on the computer (`agy usage --json`), and that CLI talks to Google as it does whenever you use it
 - No analytics, no telemetry, no third-party services, no phoning home
 - Session key stored locally in `%LOCALAPPDATA%\Claude Usage\config.json`; saved Claude Code logins in `%USERPROFILE%\.claude-accounts\`. The details are in [PRIVACY.md](PRIVACY.md)
 - 100 % open source: every line of code is auditable
@@ -235,7 +273,7 @@ Open it with **≡**, the **☰** button, or by right-clicking the bar in essent
   beside it, the taskbar icon and its Win11 progress overlay, what the line **under the bars** carries (the reset time, the time left, both or neither), the weekly split, and which bars to show (each with a colour swatch). Hover any option for a short explanation.
 - **Data & alerts**: the two refresh intervals (session key: 10 to 3600 s; Claude Code login: 120 to 3600 s; the window shows how often each account is really updated) and threshold notifications
 - **Accounts**: opens the accounts window directly (add, switch, rename, remove, update each session key), with a link to the Claude.ai usage page
-- **General**: language (EN / IT / JA), start with Windows, check for updates, open the GitHub repo, open `config.json`, run the connection self-test
+- **General**: language (EN / IT / JA / PT-BR), start with Windows, check for updates, open the GitHub repo, open `config.json`, run the connection self-test
 - **Quit** (top level)
 
 ## Configuration
@@ -247,7 +285,7 @@ The widget manages its own config at `%LOCALAPPDATA%\Claude Usage\config.json`. 
   "accounts": [ /* one entry per account: name, credentials, colour and
                    avatar, managed from the Accounts window */ ],
   "active_account": "…",                 // id of the selected account
-  "language": "en",                      // "en" | "it" | "ja"
+  "language": "en",                      // "en" | "it" | "ja" | "pt-BR"
   "theme": "dark",                       // "dark" | "light", applied at start-up
   "refresh_ms": 180000,                  // auto-refresh cadence, accounts read with a session key
   "refresh_login_ms": 180000,            // the same, accounts read through the Claude Code login (min 120000)

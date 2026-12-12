@@ -40,6 +40,7 @@ CloseApplicationsFilter=*.exe,*.dll,*.pyd
 Name: "english"; MessagesFile: "compiler:Default.isl"
 Name: "italian"; MessagesFile: "compiler:Languages\Italian.isl"
 Name: "japanese"; MessagesFile: "compiler:Languages\Japanese.isl"
+Name: "brazilianportuguese"; MessagesFile: "compiler:Languages\BrazilianPortuguese.isl"
 
 [InstallDelete]
 ; Clean previous installation to avoid stale files. This runs BEFORE the new
