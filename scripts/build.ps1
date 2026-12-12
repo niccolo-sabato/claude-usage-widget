@@ -20,7 +20,12 @@ Write-Host "Project root: $Root"
 
 # 1. Kill any running widget instance so files are writable
 Write-Host "[1/5] Stopping running widget..."
-Get-Process -Name 'Claude Usage' -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+# Only one started from this build's own output: that is the one holding the
+# files about to be replaced. A widget installed on the machine runs from
+# somewhere else, holds none of them, and is somebody's working tool.
+Get-Process -Name 'Claude Usage' -ErrorAction SilentlyContinue |
+    Where-Object { $_.Path -and $_.Path.StartsWith($Dist, [System.StringComparison]::OrdinalIgnoreCase) } |
+    Stop-Process -Force -ErrorAction SilentlyContinue
 
 # 2. PyInstaller onedir build
 Write-Host "[2/5] Running PyInstaller..."

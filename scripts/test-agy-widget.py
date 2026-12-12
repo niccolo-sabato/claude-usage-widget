@@ -140,6 +140,14 @@ def model_checks():
     check('a sentence survives a missing value', said.endswith(': ?'), said)
     check('the real CLI is never run from a bench',
           REAL_RUN([bench.BINARY, 'usage', '--json'], 5) == (None, '', 'bench'))
+    # The CLI's self-update opens a terminal window of its own: the widget's
+    # run of it switches that off, for that run and nowhere else.
+    quiet = w.agy_env()
+    check('the CLI is run with its self-update off, in an environment of its own',
+          quiet.get('AGY_CLI_DISABLE_AUTO_UPDATE') == 'true'
+          and 'AGY_CLI_DISABLE_AUTO_UPDATE' not in os.environ
+          and all(quiet.get(k) == v for k, v in os.environ.items()),
+          quiet.get('AGY_CLI_DISABLE_AUTO_UPDATE'))
 
 
 REAL_MAINLOOP = w.tk.Tk.mainloop

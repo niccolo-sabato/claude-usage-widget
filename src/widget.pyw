@@ -262,7 +262,7 @@ BAR_DEFAULT_FILL = {'session': BAR_FILL_SESSION,
 BAR_PRESETS = [BAR_FILL_SESSION, BAR_FILL_WEEKLY, BAR_FILL_HIGH, BAR_FILL_PURPLE]
 
 # ─── App ────────────────────────────────────────────
-APP_VERSION = '2.12.0'
+APP_VERSION = '2.12.1'
 
 # ─── Auto-update ────────────────────────────────────
 # This fork's own releases: it carries the pt-BR translation, the Antigravity
@@ -5376,6 +5376,30 @@ class AgyProblem(RuntimeError):
 _agy_logged = {'structure': None}
 
 
+# The CLI's own switch for its self-update, read from its binary and from its
+# log (1.5.29): "Auto-update disabled via environment variable ...". It takes
+# the word, not a digit: with '1' the update still ran.
+AGY_NO_SELF_UPDATE = ('AGY_CLI_DISABLE_AUTO_UPDATE', 'true')
+
+
+def agy_env():
+    """The environment the widget runs the Antigravity CLI in: the user's,
+    with the CLI's self-update switched off for that run alone.
+
+    Whenever its last check is more than fifteen minutes old, the CLI starts
+    its updater: two more processes of its own, the last one on a console of
+    its own. CREATE_NO_WINDOW covers the process we start and not that one,
+    so Windows handed the new console to the default terminal and a Terminal
+    window opened over whatever the user was doing, for about a second, three
+    or four times an hour (measured on 2026-12-12). A usage read is no
+    occasion to update somebody's CLI either: it goes on updating itself when
+    the user runs it.
+    """
+    env = dict(os.environ)
+    env[AGY_NO_SELF_UPDATE[0]] = AGY_NO_SELF_UPDATE[1]
+    return env
+
+
 def agy_run(argv, timeout):
     """Run the Antigravity CLI for agy_accounts: (exit code or None, stdout,
     stderr).
@@ -5391,7 +5415,8 @@ def agy_run(argv, timeout):
         return None, '', 'bench'
     try:
         r = subprocess.run(argv, stdin=subprocess.DEVNULL, capture_output=True,
-                           timeout=timeout, creationflags=subprocess.CREATE_NO_WINDOW)
+                           timeout=timeout, creationflags=subprocess.CREATE_NO_WINDOW,
+                           env=agy_env())
     except subprocess.TimeoutExpired:
         wlog(f'AGY    no answer within {timeout} s')
         return None, '', 'timeout'

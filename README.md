@@ -238,7 +238,8 @@ Há quem mantenha dois logins do Claude Code no mesmo computador, o segundo numa
 - O widget **pergunta ao próprio CLI**: roda `agy usage --json`, o comando que o Google oferece para isso, no máximo uma vez a cada cinco minutos, e desenha a resposta. O widget não guarda nenhuma credencial do Google e não envia nada ao Google por conta própria
 - A primeira barra fica com a janela mais apertada da conta (a de **5 horas** quando o plano tem, senão a **semanal**), a segunda com a seguinte e a terceira com o mais usado dos outros limites, como *Claude and GPT models (5h)*. Cada barra leva o nome do que realmente mostra
 - A cota pertence a quem entrou no `agy` por último. O widget lê esse endereço, e só o endereço, na entrada do CLI no Gerenciador de Credenciais do Windows (`gemini:antigravity`, nunca gravada); quando é outra conta do Google que não a da lista, ele avisa em vez de desenhar aqueles números sob o nome desta conta
-- Requer o Antigravity CLI instalado e conectado, numa versão que tenha `agy usage` (conferido com a 1.5.9)
+- O CLI é chamado com a atualização automática dele desligada naquela chamada (`AGY_CLI_DISABLE_AUTO_UPDATE=true`): o atualizador abre um console próprio, que aparecia na tela como uma janela do Terminal por cerca de um segundo. O `agy` continua se atualizando normalmente quando você o usa
+- Requer o Antigravity CLI instalado e conectado, numa versão que tenha `agy usage` (conferido com a 1.5.9 e a 1.5.29)
 - `"Claude Usage.exe" --agy doctor [--out ARQUIVO]` confere o conector passo a passo (CLI, login, uso, barras) e não imprime nenhum endereço completo. A partir do código, `python scripts/test-agy-live.py --raw` também mostra a resposta do CLI
 
 ### Idiomas
