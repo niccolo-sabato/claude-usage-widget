@@ -3266,7 +3266,9 @@ def plan_rename(cfg):
     """Rename the plan labels a config kept from before Anthropic renamed its
     plans (PLAN_RENAMED). True when something changed."""
     changed = False
-    for acc in cfg.get('accounts') or []:
+    accounts = cfg.get('accounts')
+    # Whatever a damaged config holds there: load_cfg must not stop on it.
+    for acc in accounts if isinstance(accounts, list) else []:
         if isinstance(acc, dict) and acc.get('plan') in PLAN_RENAMED:
             acc['plan'] = PLAN_RENAMED[acc['plan']]
             changed = True
@@ -9669,7 +9671,12 @@ class Widget:
         drawn_before = self._essential_bar_ids()
         self._last_data = d
         if self._essential_bar_ids() != drawn_before:
-            self._apply_bar_selection()
+            if self._menu_open():
+                # Laid out under an open menu, the widget closed it: done
+                # when the menu closes (_close_menu).
+                self._relayout_after_menu = True
+            else:
+                self._apply_bar_selection()
         self._update_ess_bars(d)
         # Collect reset times for instant refresh when they arrive. Only times
         # still to come: one already past would fire a refresh at once, and at
@@ -11953,6 +11960,16 @@ class Widget:
         except Exception:
             pass
 
+    def _menu_open(self):
+        """Whether the menu, or its flyout, is on screen."""
+        for win in (getattr(self, '_menu_win', None), getattr(self, '_flyout_win', None)):
+            try:
+                if win is not None and win.winfo_exists():
+                    return True
+            except tk.TclError:
+                pass
+        return False
+
     def _close_menu(self):
         self._close_flyout()
         m = self._menu_win
@@ -11960,6 +11977,10 @@ class Widget:
             m.destroy()
             wlog('MENU   closed')
         self._menu_win = None
+        if getattr(self, '_relayout_after_menu', False):
+            # The bars a reading changed while the menu was open (_on_data).
+            self._relayout_after_menu = False
+            self.root.after(0, self._apply_bar_selection)
         if self._menu_click_job is not None:
             try:
                 self.root.after_cancel(self._menu_click_job)
