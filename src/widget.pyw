@@ -860,6 +860,7 @@ LANG = {
         'dlg_interval_row_key': '{name}: every {every}, session key',
         'dlg_interval_row_cc': '{name}: every {every}, Claude Code login',
         'dlg_interval_row_none': '{name}: no way to read it yet',
+        'dlg_interval_row_agy': '{name}: every {every}, Antigravity CLI',
         'dlg_interval_add_key': 'Add session key',
         'every_s': '{n} s',
         'every_min': '{n} min',
@@ -1220,6 +1221,7 @@ LANG = {
         'dlg_interval_row_key': '{name}: ogni {every}, chiave di sessione',
         'dlg_interval_row_cc': '{name}: ogni {every}, login di Claude Code',
         'dlg_interval_row_none': '{name}: ancora nessun modo per leggerlo',
+        'dlg_interval_row_agy': '{name}: ogni {every}, Antigravity CLI',
         'dlg_interval_add_key': 'Aggiungi chiave di sessione',
         'every_s': '{n} s',
         'every_min': '{n} min',
@@ -1593,6 +1595,7 @@ LANG = {
         'dlg_interval_row_key': '{name}：{every}ごと（セッションキー）',
         'dlg_interval_row_cc': '{name}：{every}ごと（Claude Code ログイン）',
         'dlg_interval_row_none': '{name}：まだ取得方法がありません',
+        'dlg_interval_row_agy': '{name}：{every}ごと（Antigravity CLI）',
         'dlg_interval_add_key': 'セッションキーを追加',
         'every_s': '{n}秒',
         'every_min': '{n}分',
@@ -5505,6 +5508,12 @@ CC_MIN_GAP_S = 120
 CC_REUSE_S = CC_MIN_GAP_S - 5
 
 
+def is_login_way(via):
+    """Whether `via` reads through a Claude Code login: the main one or one
+    kept in another folder (2.13). Both bear the same ration."""
+    return via in (AUTH_CC, AUTH_CC_DIR)
+
+
 def login_refresh_ms(cfg):
     """The refresh interval of an account read through the Claude Code
     login: a setting of its own since 2.12, never under CC_MIN_GAP_S. Until
@@ -5513,7 +5522,44 @@ def login_refresh_ms(cfg):
     if not isinstance(ms, int) or isinstance(ms, bool) or ms <= 0:
         ms = cfg.get('refresh_ms', REFRESH)
     return max(ms, CC_MIN_GAP_S * 1000)
-_CC_USAGE_CACHE = {'key': None, 'at': 0.0, 'data': None}
+# The login's answers, one per login: cache key (_cc_cache_key) -> {'data',
+# 'read' (when it was asked), 'at' (when its reuse is counted from), 'org'}.
+# One entry for every login until 2.13: with several accounts on show, each
+# read through a login of its own pushed the others' answer out, and every
+# reading became a request (review of pull request #22).
+_CC_USAGE_CACHE = {}
+_CC_CACHE_LOCK = threading.Lock()
+_CC_CACHE_MAX = 16
+
+
+def _cc_cached(cache_key):
+    """The answer kept for `cache_key` while it may be reused: asked less
+    than CC_REUSE_S ago, and no window of it started again since."""
+    with _CC_CACHE_LOCK:
+        entry = _CC_USAGE_CACHE.get(cache_key)
+    if (entry is not None and time.time() - entry['at'] < CC_REUSE_S
+            and not _windows_passed(entry['data'])):
+        return entry
+    return None
+
+
+def _cc_keep(cache_key, data, asked, since=None, org=None):
+    """Keep an answer of a login; past _CC_CACHE_MAX the oldest goes."""
+    with _CC_CACHE_LOCK:
+        _CC_USAGE_CACHE[cache_key] = {'data': data, 'read': asked, 'org': org or '',
+                                      'at': min(asked, since) if since else asked}
+        while len(_CC_USAGE_CACHE) > _CC_CACHE_MAX:
+            del _CC_USAGE_CACHE[min(_CC_USAGE_CACHE,
+                                    key=lambda k: _CC_USAGE_CACHE[k]['read'])]
+
+
+def cc_cache_forget(org=None):
+    """Drop the answers kept for an organization, or all of them: after a
+    reset they are the numbers of before it."""
+    with _CC_CACHE_LOCK:
+        for k in [k for k, e in _CC_USAGE_CACHE.items()
+                  if org is None or e.get('org') == org]:
+            del _CC_USAGE_CACHE[k]
 
 
 class CCLoginElsewhere(PermissionError):
@@ -5733,15 +5779,13 @@ def fetch_usage_claude_code(retry_transient=True, expect_org=None, token=None, s
             if prof.get('org_id') and prof['org_id'] != expect_org:
                 raise CCLoginElsewhere(prof.get('email'))
     cache_key = _cc_cache_key(token, expect_org)
-    cached = _CC_USAGE_CACHE['data']
-    if (_CC_USAGE_CACHE['key'] == cache_key
-            and time.time() - _CC_USAGE_CACHE['at'] < CC_REUSE_S
-            and not _windows_passed(cached)):
-        if no_active_plan(cached):
+    entry = _cc_cached(cache_key)
+    if entry is not None:
+        if no_active_plan(entry['data']):
             raise NoActivePlan(t('plan_inactive'))
         # With the time it was read: shown as "updated" at the time of this
         # refresh, a reused answer looked fresh (2026-11-17).
-        return dict(cached, _read_at=_CC_USAGE_CACHE.get('read') or _CC_USAGE_CACHE['at'])
+        return dict(entry['data'], _read_at=entry['read'])
     asked = time.time()
     headers, body = _curl_call(
         CC_USAGE_URL, None, retry_transient=retry_transient,
@@ -5767,8 +5811,7 @@ def fetch_usage_claude_code(retry_transient=True, expect_org=None, token=None, s
     # that took its time to fail, the request went out later at one refresh
     # than at the next, and the next found the answer too young again
     # (review of 2.12, first iteration). `read`: when it was really read.
-    _CC_USAGE_CACHE.update(key=cache_key, data=data, read=asked,
-                           at=min(asked, since) if since else asked)
+    _cc_keep(cache_key, data, asked, since, expect_org)
     if no_active_plan(data):
         raise NoActivePlan(t('plan_inactive'))
     return dict(data, _read_at=asked)
@@ -5900,6 +5943,9 @@ def fetch_usage_antigravity(acc, fresh=False):
     data = agy_accounts.bars(got['buckets'])
     data['provider'] = PROVIDER_AGY
     data['agy'] = {'email': got.get('email') or ''}
+    # The time the CLI was asked: its answer is reused for USAGE_GAP_S, and
+    # shown as read at every refresh it looked fresh (2.13).
+    data['_read_at'] = got.get('at') or time.time()
     structure = tuple((b.get('id'), b.get('name'), b.get('window'), b.get('hours'),
                        b.get('disabled')) for b in got['buckets'])
     if structure != _agy_logged['structure']:
@@ -5972,11 +6018,11 @@ def cc_dir_candidates(cfg, home=None):
     return found
 
 
-# folder -> what was read of it last: {'print', 'at', 'data'} and 'pause'
+# folder -> {'pause': until when it is left alone after a refusal}
 _CC_DIR_SEEN = {}
 
 
-def fetch_usage_cc_dir(acc):
+def fetch_usage_cc_dir(acc, since=None):
     """Usage of the account Claude Code is signed in as in the account's
     folder, with that login's own short token.
 
@@ -5986,8 +6032,11 @@ def fetch_usage_cc_dir(acc):
     what renews it (running Claude Code there), and nothing is sent.
 
     The account is the folder: whoever is signed in there is who it shows.
-    Asked at most once every CC_MIN_GAP_S, and left alone for a while after
-    a refusal for asking too often, as the main login is.
+    Its answers are kept and reused as the main login's are (_cc_cached, by
+    token), and after a refusal for asking too often it is left alone for as
+    long as the server asked. Until 2.13 it paused five minutes whatever the
+    server said, kept its answer from its arrival, and its numbers had no
+    time of their own (review of pull request #22).
     """
     folder = acc.get('cc_dir') or ''
     shown = cc_dir_show(folder)
@@ -5997,36 +6046,26 @@ def fetch_usage_cc_dir(acc):
     if login['expires'] is not None and login['expires'] <= time.time():
         raise CCDirProblem(t('cc_dir_expired').format(folder=shown))
     key = os.path.normcase(os.path.abspath(folder))
-    seen = _CC_DIR_SEEN.get(key) or {}
 
     def paused():
         return RateLimited(t('cc_rate_limited_until').format(
             when=datetime.fromtimestamp(_CC_DIR_SEEN[key]['pause']).strftime('%H:%M')))
 
-    if time.time() < seen.get('pause', 0.0):
+    if time.time() < (_CC_DIR_SEEN.get(key) or {}).get('pause', 0.0):
         raise paused()
-    mark = cc_accounts.fingerprint(login['token'])
-    data = seen.get('data')
-    if not (data is not None and seen.get('print') == mark
-            and time.time() - seen.get('at', 0.0) < CC_MIN_GAP_S
-            and not _windows_passed(data)):
-        # The main login's own reuse is put back as it was: it holds one
-        # answer, and this read is not the one it is there to spare.
-        kept = dict(_CC_USAGE_CACHE)
-        try:
-            data = fetch_usage_claude_code(expect_org=login['org'] or None,
-                                           token=login['token'])
-        except CCLoginExpired:
-            raise CCDirProblem(t('cc_dir_expired').format(folder=shown))
-        except RateLimited:
-            _CC_DIR_SEEN[key] = dict(seen, pause=time.time() + CC_RATE_LIMIT_PAUSE_S)
-            raise paused()
-        finally:
-            _CC_USAGE_CACHE.update(kept)
-        _CC_DIR_SEEN[key] = {'print': mark, 'at': time.time(), 'data': data}
-    if no_active_plan(data):
-        raise NoActivePlan(t('plan_inactive'))
-    return data
+    try:
+        return fetch_usage_claude_code(expect_org=login['org'] or None,
+                                       token=login['token'], since=since)
+    except CCLoginExpired:
+        raise CCDirProblem(t('cc_dir_expired').format(folder=shown))
+    except RateLimited as e:
+        wait = CC_RATE_LIMIT_PAUSE_S
+        if getattr(e, 'retry_after', 0) > wait:
+            wait = min(e.retry_after, CC_RATE_LIMIT_MAX_S)
+        _CC_DIR_SEEN[key] = {'pause': time.time() + wait}
+        wlog(f'FETCH  {AUTH_CC_DIR} is rate limited, leaving it alone for '
+             f'{round(wait / 60)} minutes')
+        raise paused()
 
 
 def _fetch_usage_key(src):
@@ -6131,10 +6170,12 @@ def fetch_usage(cfg):
                 and time.time() - _cc_failed.get(acc.get('org_id') or '', 0.0) < CC_MIN_GAP_S):
             continue
         try:
+            # Through read_by like the others: without it the way, the time
+            # of the numbers and the key's state were missing (2.13).
             if method == AUTH_AGY:
-                return fetch_usage_antigravity(acc), None
+                return read_by(AUTH_AGY, fetch_usage_antigravity(acc))
             if method == AUTH_CC_DIR:
-                return fetch_usage_cc_dir(acc), None
+                return read_by(AUTH_CC_DIR, fetch_usage_cc_dir(acc, since=started))
             if method == AUTH_CC:
                 org = acc.get('org_id')
                 if not org:
@@ -9549,7 +9590,7 @@ class Widget:
         """Whether `acc` (the account on show by default) is read through the
         Claude Code login (_likely_way)."""
         acc = acc if acc is not None else active_account(self.cfg)
-        return acc is not None and self._likely_way(acc) == AUTH_CC
+        return acc is not None and is_login_way(self._likely_way(acc))
 
     def _likely_way(self, acc, cc_st=None):
         """The way `acc` is read, as every view says it (the account page's
@@ -9628,9 +9669,15 @@ class Widget:
         the account is read that way (two settings since 2.12, each with its
         floor: the login's endpoint bears no more than one in CC_MIN_GAP_S).
         The countdown counts this, so it says when the next reading comes."""
+        acc = acc if acc is not None else active_account(self.cfg)
         if self._reads_by_login(acc):
             return login_refresh_ms(self.cfg)
-        return self.cfg.get('refresh_ms', REFRESH)
+        ms = self.cfg.get('refresh_ms', REFRESH)
+        if acc is not None and self._likely_way(acc) == AUTH_AGY:
+            # The CLI's answer is reused for USAGE_GAP_S: under that the
+            # countdown promised readings that never came (2.13).
+            return max(ms, agy_accounts.USAGE_GAP_S * 1000)
+        return ms
 
     # ── Countdown display helpers ───────────────────
 
@@ -12371,11 +12418,16 @@ class Widget:
                 if not account_methods(a):
                     lbl.config(text=t('dlg_interval_row_none').format(name=name), fg=DIM)
                     continue
-                login = self._reads_by_login(a)
-                secs = login_s if login else key_s
-                lbl.config(text=t('dlg_interval_row_cc' if login else 'dlg_interval_row_key')
-                           .format(name=name, every='?' if secs is None else _every_text(secs)),
-                           fg=FG)
+                way = self._likely_way(a)
+                if is_login_way(way):
+                    secs, row = login_s, 'dlg_interval_row_cc'
+                elif way == AUTH_AGY:
+                    secs = None if key_s is None else max(key_s, agy_accounts.USAGE_GAP_S)
+                    row = 'dlg_interval_row_agy'
+                else:
+                    secs, row = key_s, 'dlg_interval_row_key'
+                lbl.config(text=t(row).format(
+                    name=name, every='?' if secs is None else _every_text(secs)), fg=FG)
 
         show_rows()
         key_var.trace_add('write', show_rows)
@@ -14364,7 +14416,7 @@ class Widget:
                     # The numbers of after the reset: the login's answer of
                     # before, reused, kept the bars where they were until the
                     # next refresh (review of 2.12, fourth iteration).
-                    _CC_USAGE_CACHE['at'] = 0.0
+                    cc_cache_forget(org)
                     self.refresh()
             else:
                 wlog(f'RESET  not used: {result} ({answer.get("reason") or "-"})')

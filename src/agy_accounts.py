@@ -475,7 +475,7 @@ def usage(run, expect_email=None, now=None, fresh=False, scratch=None):
                 and 0 <= now - _cache['at'] < USAGE_GAP_S
                 and not _window_passed(cached, now)):
             return cached
-        result = {'email': email, 'buckets': _ask(run, scratch)}
+        result = {'email': email, 'buckets': _ask(run, scratch), 'at': now}
         # The login may have changed hands while the CLI ran, and then the
         # answer is the new one's: said, rather than drawn under the old name.
         after = read_login()['email']
