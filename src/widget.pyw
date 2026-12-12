@@ -7218,6 +7218,10 @@ class Widget:
         self._others = {}
         self._others_shape = None
         self._others_rows = {}
+        # The same accounts in the bars' strip, after the bars on show
+        # (_refresh_strip_others): bars of their own, as the blocks have.
+        self._strip_others = {}
+        self._strip_others_shape = None
         # The ring layout (_pack_rings): every account's limits as rings, in
         # place of the bars. A layout of standard mode: the essential strip
         # is its own, so a config that says both opens as the strip.
@@ -8057,12 +8061,14 @@ class Widget:
         feed back into itself.
         """
         width = self.root.winfo_width()
-        bars = list(self.ess_bars.values())
+        bars = list(self.ess_bars.values()) + self._strip_other_sections()
         # Only the bars actually on screen decide, the same set the floor is
         # computed over: a hidden bar's longer label would otherwise drop the
-        # word on a strip that had room for it.
-        shown = [self.ess_bars[b] for b in self._essential_bar_ids()
-                 if b in self.ess_bars]
+        # word on a strip that had room for it. The other accounts' bars
+        # share the strip when it is folded (2.13).
+        shown = (self._strip_sections() if self._essential and not self._expanded
+                 else [self.ess_bars[b] for b in self._essential_bar_ids()
+                       if b in self.ess_bars])
         if len(shown) > 1:
             ess_level = RESET_COMPACT
         else:
@@ -8106,7 +8112,8 @@ class Widget:
         (3, PAD) padding. Written once here because the floor has to reserve
         the same pixels the layout gives away, and the two used to disagree.
         """
-        return PAD + (n - 1) * 3 + 3 + 3 + ESS_MENU_W + PAD
+        return (PAD + (n - 1) * 3 + 3 + 3 + ESS_MENU_W + PAD
+                + self._strip_others_extra_w())
 
     def _bar_content_w(self):
         """Width the bar interior needs: the percentage plus whatever the
@@ -8355,8 +8362,9 @@ class Widget:
 
     def _others_drawn(self):
         """Whether the accounts not on the bars are on the widget now: their
-        rings, or their blocks (standard mode, or the strip opened)."""
-        return bool(self._rings) or not (self._essential and not self._expanded)
+        rings, their blocks, or their bars in the strip. Every layout has
+        them since 2.13, the bars' strip last (the user's request)."""
+        return True
 
     def _kick_others(self, by_hand=False):
         """Read the accounts not on the bars that are due, on a thread of
@@ -8560,6 +8568,11 @@ class Widget:
             self.others_frame.pack_forget()
             self._refresh_rings(fit)
             return
+        if self._essential and not self._expanded:
+            # The strip: their bars in the line, after the ones on show.
+            self.others_frame.pack_forget()
+            self._refresh_strip_others()
+            return
         view = self._others_view()
         shape = tuple((v['id'], tuple(r[0] for r in v['rows']), bool(v['note']))
                       for v in view)
@@ -8602,6 +8615,122 @@ class Widget:
             after = frame.winfo_reqheight() if frame.winfo_manager() else 0
             if after != before:
                 self._fit_panel_height()
+
+    # ── The other accounts in the bars' strip ───────
+
+    def _strip_other_sections(self):
+        """The bars of the other accounts in the bars' strip, in order."""
+        return [sec for made in self._strip_others.values()
+                for sec in made['bars'].values()]
+
+    def _strip_sections(self):
+        """Every bar of the bars' strip, in order: the account on show's,
+        then the other accounts' (2.13)."""
+        return ([self.ess_bars[b] for b in self._essential_bar_ids() if b in self.ess_bars]
+                + self._strip_other_sections())
+
+    def _strip_others_extra_w(self):
+        """What the other accounts add to the strip besides their bars: the
+        rule before each, and the name of one that has no bar to show."""
+        extra = 0
+        for made in self._strip_others.values():
+            extra += 1 + 3
+            if made['note'] is not None:
+                extra += made['note'].winfo_reqwidth() + 3
+        return extra
+
+    def _build_strip_others(self, view):
+        """The widgets of the other accounts in the strip: a rule, then a
+        bar for each limit (a Section, as the bars on show), or, with none
+        to show, the account's name and a mark. Packed by
+        _enter_ess_collapsed."""
+        for made in self._strip_others.values():
+            for gone in [made['rule'], made['note']] + [
+                    s.frame for s in made['bars'].values()]:
+                if gone is not None:
+                    try:
+                        gone.destroy()
+                    except tk.TclError:
+                        pass
+        self._strip_others = {}
+        for v in view:
+            rule = tk.Frame(self.ess_row, bg=BAR_BG, width=1)
+            self._bind_drag(rule)
+            bars, holds, note = {}, {}, None
+            for code, label, _pct, _resets in v['rows']:
+                sec = Section(self.ess_row, label, *self._bar_ft(code))
+                sec.frame.pack_forget()
+                # As the bars on show: their width is the strip's share.
+                sec.cv.config(width=1, cursor='hand2')
+                sec.lbl_sub.config(width=1)
+                sec.set_compact(True)
+                self._bind_drag_section(sec)
+                hold = {'text': ''}
+                for part in (sec.cv, sec.lbl_sub):
+                    self._tooltip(part, lambda h=hold: h['text'])
+                # A click on another account's bar puts it on the bars, as a
+                # click on its name does in the blocks.
+                sec.cv.bind('<Button-1>', lambda e, aid=v['id']: self._switch_account(aid),
+                            add='+')
+                bars[code], holds[code] = sec, hold
+            if not v['rows']:
+                note = tk.Label(self.ess_row, text='', font=FT_S, fg=DIM, bg=BG,
+                                cursor='hand2', padx=0, pady=0)
+                self._bind_drag(note)
+                hold = {'text': ''}
+                self._tooltip(note, lambda h=hold: h['text'])
+                note.bind('<Button-1>', lambda e, aid=v['id']: self._switch_account(aid),
+                          add='+')
+                holds['note'] = hold
+            self._strip_others[v['id']] = {'rule': rule, 'bars': bars, 'note': note,
+                                           'holds': holds}
+
+    def _refresh_strip_others(self):
+        """The other accounts in the bars' strip, after a thin rule each, as
+        the strip of rings has them: the user asked for the bars to show the
+        accounts chosen, as the rings do (2.13). Whose bar and which limit
+        are on hover; a click puts that account on the bars. The strip is
+        laid out again only when the shape changes."""
+        if self._update_strip_others() and self.ess_row.winfo_manager():
+            # The line holds more bars, or fewer: laid out, floored and given
+            # its width for that many, as a change of the bars chosen is.
+            self._enter_ess_collapsed()
+            self._update_minsize()
+            self._restore_ess_width()
+
+    def _update_strip_others(self):
+        """Write the other accounts' numbers into their bars in the strip,
+        built again first when the shape changed. Returns whether it did."""
+        view = self._others_view()
+        shape = tuple((v['id'], tuple(r[0] for r in v['rows'])) for v in view)
+        changed = shape != self._strip_others_shape
+        if changed:
+            self._build_strip_others(view)
+            self._strip_others_shape = shape
+        dynamic = bool(self.cfg.get('bar_dynamic', False))
+        for v in view:
+            made = self._strip_others[v['id']]
+            for code, label, pct, resets_at in v['rows']:
+                sec = made['bars'][code]
+                sec.lbl.config(text=label)
+                sec.set_colors(*self._bar_ft(code))
+                sec.set_dynamic(dynamic)
+                if code == 'weekly':
+                    sec.set_split(self.cfg.get('weekly_split', 0))
+                # Side by side, every bar of the strip takes the short form.
+                sec.set_reset_level(RESET_COMPACT)
+                sec.update(pct, resets_at)
+                full = format_reset(resets_at, RESET_FULL, parts=(True, True)) or ''
+                said = f'{label}: {int(pct)}%' if pct is not None else label
+                made['holds'][code]['text'] = '\n'.join(
+                    x for x in (v['title'], said, full, v['note']) if x)
+            if made['note'] is not None:
+                mark = '!' if v['error'] else '…'
+                made['note'].config(text=f"{v['title']} {mark}",
+                                    fg=RED if v['error'] else DIM)
+                made['holds']['note']['text'] = '\n'.join(
+                    x for x in (v['title'], v['note'] if v['error'] else '') if x)
+        return changed
 
     # ── The ring layout ─────────────────────────────
 
@@ -8994,9 +9123,14 @@ class Widget:
         self._others_rows[v['id']] = {'head': head, 'rows': rows, 'note': note}
 
     def _other_sections(self):
-        """The bars of the accounts that are not on show."""
+        """The bars of the accounts that are not on show, in their blocks."""
         return [sec for made in self._others_rows.values()
                 for sec in made['rows'].values()]
+
+    def _every_section(self):
+        """Every bar there is: the account on show's, both sets, and the
+        other accounts', in their blocks and in the strip."""
+        return self._all_sections() + self._other_sections() + self._strip_other_sections()
 
     def _update_ess_bars(self, d):
         """Push fetched usage onto the essential-row bars with the right
@@ -9033,7 +9167,15 @@ class Widget:
         self.ess_menu.pack_forget()
         for sec in self.ess_bars.values():
             sec.frame.pack_forget()
-        n = len(bars)
+        # The other accounts after the ones on show (2.13), made or brought
+        # up to date first: their bars share the line with these.
+        self._update_strip_others()
+        for made in self._strip_others.values():
+            for w_ in [made['rule'], made['note']] + [
+                    s.frame for s in made['bars'].values()]:
+                if w_ is not None:
+                    w_.pack_forget()
+        n = len(self._strip_sections())
         top_pad = 3  # same top spacing for single- and multi-bar (was cramped at 1)
         # Reserve the hamburger on the right first so the bars fill the
         # remaining width on the left (and the reset text clears the
@@ -9041,13 +9183,26 @@ class Widget:
         self.ess_menu.pack(side='right', anchor='n', padx=(3, PAD),
                            pady=(top_pad, 0))
         self._draw_ess_menu(ESS_MENU_W)
-        for i, b in enumerate(bars):
-            sec = self.ess_bars[b]
+        placed = [0]
+
+        def place_bar(sec):
+            i = placed[0]
             sec.set_compact(True)
             left = PAD if i == 0 else 3
             right = 3 if i == n - 1 else 0  # small gap before the hamburger
             sec.frame.pack(side='left', expand=True, fill='both',
                            padx=(left, right), pady=(top_pad, 0))
+            placed[0] += 1
+
+        for b in bars:
+            place_bar(self.ess_bars[b])
+        for made in self._strip_others.values():
+            # A thin rule between accounts, as in the strip of rings.
+            made['rule'].pack(side='left', fill='y', padx=(3, 0), pady=(top_pad + 2, 4))
+            for sec in made['bars'].values():
+                place_bar(sec)
+            if made['note'] is not None:
+                made['note'].pack(side='left', anchor='n', padx=(3, 0), pady=(top_pad, 0))
         self.ess_row.pack(fill='x')
         self.bottom_pad.pack(fill='x')
         self._reassert_error_order()
@@ -9277,8 +9432,8 @@ class Widget:
         # Falls back to the rendered width before the first fetch, when there
         # is no reset time to measure yet.
         collapsed = self._essential and not self._expanded
-        shown = ([self.ess_bars[b] for b in self._essential_bar_ids()
-                  if b in self.ess_bars] if collapsed else [self.s_session])
+        # In the strip, every bar of it: the other accounts' too (2.13).
+        shown = self._strip_sections() if collapsed else [self.s_session]
         text_w = self._reset_width(shown, RESET_NO_PREFIX)
         tb_w = self.tb.winfo_reqwidth() + 8
         # The essential strip is allowed below the standard-mode floor: it has
@@ -9292,7 +9447,7 @@ class Widget:
         # width: current min already fits 2 bars (each halved); 3 bars need
         # +50% (one extra third) to stay readable.
         if self._essential and not self._expanded:
-            n = len(self._essential_bar_ids())
+            n = len(shown)
             if n > 1:
                 # Each bar must fit its own compact reset text, plus the
                 # reserved hamburger column on the right. Multi-bar always
@@ -9384,7 +9539,8 @@ class Widget:
             return
         self.root.update_idletasks()
         minw = self.root.minsize()[0]
-        n = str(len(self._essential_bar_ids()))
+        # Every bar of the strip counts, the other accounts' too (2.13).
+        n = str(len(self._strip_sections()))
         saved = self.cfg.get('ess_width', {}).get(n)
         if saved:
             target = max(minw, saved)
@@ -10119,7 +10275,7 @@ class Widget:
         bars, so the menu setting only applies to single-bar / normal mode."""
         mode = self.cfg.get('countdown_display', 'dot')
         if (self._essential and not self._expanded
-                and len(self._essential_bar_ids()) > 1):
+                and len(self._strip_sections()) > 1):
             return 'dot'
         return mode
 
@@ -10323,7 +10479,7 @@ class Widget:
         try:
             if not self._reshaping:
                 changed = False
-                for sec in self._all_sections() + self._other_sections():
+                for sec in self._every_section():
                     if sec._state == 'ok' and not sec._err and sec._resets_at:
                         before = sec.lbl_sub.cget('text')
                         sec.redraw_reset()
@@ -10596,7 +10752,7 @@ class Widget:
             # every mode change and every launch. The user's own width always
             # comes through here: the resize drag ends on _save_geometry_user.
             if user and self._essential and not self._expanded:
-                n = str(len(self._essential_bar_ids()))
+                n = str(len(self._strip_sections()))
                 minw = self.root.minsize()[0]
                 store = self.cfg.setdefault('ess_width', {})
                 if self.cfg['width'] > minw + 2:
@@ -12111,7 +12267,7 @@ class Widget:
         # 'reset'. Waiting for the refresh below was enough only when it
         # succeeds: on an expired key or offline it never lands, and the old
         # language stayed under a fully translated UI.
-        for sec in self._all_sections() + self._other_sections():
+        for sec in self._every_section():
             sec.redraw_reset()
         # A translated label is a different width, so the room it needs has to
         # be recomputed with it. Leaving that to the refresh below meant the new
@@ -12655,7 +12811,7 @@ class Widget:
         self.cfg['bar_dynamic'] = new
         save_cfg(self.cfg)
         wlog(f'PALETTE bar_dynamic -> {new}')
-        for sec in self._all_sections() + self._other_sections():
+        for sec in self._every_section():
             sec.set_dynamic(new)
         if close:
             self._close_menu()
