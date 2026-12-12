@@ -41,6 +41,10 @@ CRED_TARGET = 'gemini:antigravity'
 # How long one run may take. It starts the whole CLI: about three seconds on
 # an ordinary day, and a first run after an update does more.
 RUN_TIMEOUT_S = 45
+# When an account is added, the user waits for it, and the run may be the
+# one that updates the CLI: measured on 2026-12-12, a 300 MB download that
+# took longer than RUN_TIMEOUT_S.
+ADD_TIMEOUT_S = 120
 # An answer is reused for this long. Each reading starts a program of a
 # couple of hundred megabytes, and the windows it reports are hours and days
 # long: asked at every refresh of the widget it would cost more than it tells.
@@ -424,22 +428,64 @@ def _window_passed(result, now):
     return False
 
 
-def _ask(run, scratch):
-    """Run `agy usage --json` once and return its buckets.
+# The line of the CLI's log that says whose login it used (2026-12-12:
+# "server_oauth.go] OAuth: authenticated successfully as name@example.com").
+_LOG_EMAIL = re.compile(r'authenticated successfully as\s+([^\s@]+@[^\s]+?)[.,;]?\s*$'
+                        r'|applyAuthResult: email=([^,\s@]+@[^,\s]+)')
+
+
+def _email_in_log(path):
+    """The address the CLI says it signed in with, in the log of this run,
+    or ''. Read and forgotten: the log is deleted right after."""
+    try:
+        with open(path, encoding='utf-8', errors='replace') as f:
+            for line in f:
+                m = _LOG_EMAIL.search(line)
+                if m:
+                    return (m.group(1) or m.group(2) or '').strip()
+    except OSError:
+        pass
+    return ''
+
+
+def _drop_old_logs(folder, keep):
+    """Delete the logs of runs that were stopped half way: a CLI that updated
+    itself past the time limit still held its log open when the run gave up,
+    and the file stayed, with the address in it (2026-12-12)."""
+    try:
+        names = os.listdir(folder)
+    except OSError:
+        return
+    for name in names:
+        path = os.path.join(folder, name)
+        if (name.startswith('agy-usage-') and name.endswith('.log') and path != keep):
+            try:
+                if time.time() - os.path.getmtime(path) > 60:
+                    os.remove(path)
+            except OSError:
+                pass
+
+
+def _ask(run, scratch, timeout=RUN_TIMEOUT_S):
+    """Run `agy usage --json` once: (buckets, the address its log names).
 
     The CLI writes a log of every run, with the address of the account in
     it, into its own folder: a new file each time. Its --log-file option
     sends this run's log to a file of ours instead, which is deleted as soon
     as the run is over, so that reading the quota every few minutes leaves
-    nothing behind in either place.
+    nothing behind in either place. The address is read from it first: the
+    CLI of December 2026 keeps none in its stored login (read_login).
     """
     path = binary()
     if not path:
         raise NoCli('agy_no_cli')
     folder = scratch or tempfile.gettempdir()
     log = os.path.join(folder, 'agy-usage-%d.log' % os.getpid())
+    _drop_old_logs(folder, log)
+    said = ''
     try:
-        code, out, err = run([path, '--log-file', log, 'usage', '--json'], RUN_TIMEOUT_S)
+        code, out, err = run([path, '--log-file', log, 'usage', '--json'], timeout)
+        said = _email_in_log(log)
     finally:
         try:
             os.remove(log)
@@ -458,45 +504,51 @@ def _ask(run, scratch):
         raise CliFailed('agy_bad_answer')
     if not any(b['used'] is not None for b in buckets):
         raise CliFailed('agy_no_quota')
-    return buckets
+    return buckets, said
 
 
-def usage(run, expect_email=None, now=None, fresh=False, scratch=None):
+def usage(run, expect_email=None, now=None, fresh=False, scratch=None, timeout=None):
     """The quota of the account the CLI is signed in as.
 
-    {'email', 'buckets'}. With expect_email, that address is the one the
-    numbers must belong to: the login follows whoever signed in to the CLI
-    last, and another account's quota is refused (OtherAccount) before the
-    CLI is even run. An answer is reused for USAGE_GAP_S, though never past
-    the reset of one of its windows; `fresh` asks anew. `scratch` is a
-    folder of the caller's for the run's short-lived log.
+    {'email', 'buckets', 'at'}. With expect_email, that address is the one
+    the numbers must belong to: the login follows whoever signed in to the
+    CLI last, and another account's quota is refused (OtherAccount), before
+    the CLI is even run when its stored login names the address. The CLI of
+    December 2026 keeps none there; then the address its log names is the
+    one checked, and with none at all the quota is anybody's and is refused
+    (2.13). An answer is reused for USAGE_GAP_S, though never past the reset
+    of one of its windows; `fresh` asks anew. `scratch` is a folder of the
+    caller's for the run's short-lived log; `timeout` how long the run may
+    take (RUN_TIMEOUT_S).
     """
     now = time.time() if now is None else now
-    email = read_login()['email']
-    if expect_email and not email:
-        # Whose the quota is cannot be told: shown, it could be anybody's
-        # under this account's name (2.13).
-        raise AgyError('agy_login_unreadable')
-    if expect_email and email.lower() != expect_email.lower():
-        raise OtherAccount('agy_other_account', email=email)
-    key = email.lower()
+    stored = read_login()['email']
+    if expect_email and stored and stored.lower() != expect_email.lower():
+        raise OtherAccount('agy_other_account', email=stored)
     with _lock:
         cached = _cache['result']
-        if (not fresh and cached is not None and _cache['key'] == key
+        if (not fresh and cached is not None
+                and (not stored or _cache['key'] == stored.lower())
+                and (not expect_email
+                     or (cached.get('email') or '').lower() == expect_email.lower())
                 and 0 <= now - _cache['at'] < USAGE_GAP_S
                 and not _window_passed(cached, now)):
             return cached
-        result = {'email': email, 'buckets': _ask(run, scratch), 'at': now}
+        buckets, said = _ask(run, scratch, timeout or RUN_TIMEOUT_S)
         # The login may have changed hands while the CLI ran, and then the
         # answer is the new one's: said, rather than drawn under the old name.
-        after = read_login()['email']
-        if after.lower() != key:
+        after = read_login()['email'] or said
+        email = after or stored
+        if after and stored and after.lower() != stored.lower():
             forget()
-            if expect_email and after and after.lower() != expect_email.lower():
-                raise OtherAccount('agy_other_account', email=after)
-            result['email'] = after
-            key = after.lower()
-        _cache.update(key=key, at=now, result=result)
+        if expect_email and not email:
+            # Whose the quota is cannot be told: shown, it could be anybody's
+            # under this account's name.
+            raise AgyError('agy_login_unreadable')
+        if expect_email and email.lower() != expect_email.lower():
+            raise OtherAccount('agy_other_account', email=email)
+        result = {'email': email, 'buckets': buckets, 'at': now}
+        _cache.update(key=email.lower(), at=now, result=result)
         return result
 
 
@@ -516,7 +568,8 @@ def doctor(run, scratch=None):
         return steps
     domain = login['email'].rpartition('@')[2]
     steps.append(('login', 'ok', 'account %s, method %s' % (
-        ('...@' + domain) if domain else '(no address)', login['auth_method'] or '?')))
+        ('...@' + domain) if domain else '(no address: taken from the run\'s log)',
+        login['auth_method'] or '?')))
     forget()
     try:
         result = usage(run, fresh=True, scratch=scratch)

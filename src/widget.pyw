@@ -1134,6 +1134,7 @@ LANG = {
         'agy_no_cli': 'The Antigravity CLI was not found on this computer. Install it, then run `agy` once and sign in.',
         'agy_cli_failed': 'The Antigravity CLI could not give the quota: {why}',
         'agy_cli_timeout': 'The Antigravity CLI did not answer in time. It will be asked again at the next refresh.',
+        'agy_add_timeout': 'The Antigravity CLI did not answer in time: it may be updating itself. Try again in a minute.',
         'agy_bad_answer': 'The Antigravity CLI answered in a form the widget does not know. Update the CLI (`agy update`) and the widget.',
         'agy_no_limit': 'No other limit',
         'others_switch_tip': 'Click to put this account on the main bars',
@@ -1507,6 +1508,7 @@ LANG = {
         'agy_no_cli': 'Antigravity CLI non \u00e8 stato trovato su questo computer. Installalo, poi esegui `agy` una volta e accedi.',
         'agy_cli_failed': 'Antigravity CLI non ha potuto dare la quota: {why}',
         'agy_cli_timeout': 'Antigravity CLI non ha risposto in tempo. Verr\u00e0 interrogato di nuovo al prossimo aggiornamento.',
+        'agy_add_timeout': 'Antigravity CLI non ha risposto in tempo: forse si sta aggiornando. Riprova tra un minuto.',
         'agy_bad_answer': 'Antigravity CLI ha risposto in una forma che il widget non conosce. Aggiorna la CLI (`agy update`) e il widget.',
         'agy_no_limit': 'Nessun altro limite',
         'others_switch_tip': 'Clicca per mettere questo account sulle barre principali',
@@ -1881,6 +1883,7 @@ LANG = {
         'agy_no_cli': 'このPCに Antigravity CLI が見つかりません。インストールしてから `agy` を一度実行してサインインしてください。',
         'agy_cli_failed': 'Antigravity CLI から利用枠を取得できませんでした: {why}',
         'agy_cli_timeout': 'Antigravity CLI が時間内に応答しませんでした。次の更新時にもう一度問い合わせます。',
+        'agy_add_timeout': 'Antigravity CLI が時間内に応答しませんでした。更新中の可能性があります。1 分ほどしてからもう一度お試しください。',
         'agy_bad_answer': 'Antigravity CLI の応答がウィジェットの知らない形式です。CLI (`agy update`) とウィジェットを更新してください。',
         'agy_no_limit': '他の制限なし',
         'others_switch_tip': 'クリックすると、このアカウントをメインのバーに表示します',
@@ -2206,6 +2209,7 @@ LANG = {
         'agy_no_cli': 'O Antigravity CLI não foi encontrado neste computador. Instale-o, depois execute `agy` uma vez e entre na conta.',
         'agy_cli_failed': 'O Antigravity CLI não conseguiu informar a cota: {why}',
         'agy_cli_timeout': 'O Antigravity CLI não respondeu a tempo. Ele será consultado de novo na próxima atualização.',
+        'agy_add_timeout': 'O Antigravity CLI não respondeu a tempo: talvez esteja se atualizando. Tente de novo em um minuto.',
         'agy_bad_answer': 'O Antigravity CLI respondeu em um formato que o widget não conhece. Atualize o CLI (`agy update`) e o widget.',
         'agy_no_limit': 'Sem outro limite',
         'others_switch_tip': 'Clique para colocar esta conta nas barras principais',
@@ -16733,10 +16737,13 @@ class Widget:
 
             def work():
                 try:
-                    got, err = agy_accounts.usage(agy_run, fresh=True,
-                                                  scratch=DATA_DIR), None
+                    got, err = agy_accounts.usage(agy_run, fresh=True, scratch=DATA_DIR,
+                                                  timeout=agy_accounts.ADD_TIMEOUT_S), None
                 except agy_accounts.AgyError as e:
-                    got, err = None, agy_say(e)
+                    # Out of time here is often the CLI updating itself, on
+                    # the first run in a while (2026-12-12).
+                    got, err = None, (t('agy_add_timeout') if e.key == 'agy_cli_timeout'
+                                      else agy_say(e))
                 except Exception as e:
                     got, err = None, _redact(str(e))
                 try:

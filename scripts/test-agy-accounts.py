@@ -406,6 +406,58 @@ def windows_and_moments_are_read():
     assert agy.when('not a time') is None and agy.when(None) is None
 
 
+def write_login_without_address():
+    """A login as the CLI of December 2026 stores it: no address in it."""
+    token = {'access_token': ACCESS, 'token_type': 'Bearer', 'refresh_token': REFRESH,
+             'expiry': '2027-01-15T07:40:37.0044266-03:00', 'expires_in': 3599}
+    with open(CRED, 'w', encoding='utf-8') as f:
+        json.dump({'token': token, 'auth_method': 'consumer'}, f)
+
+
+@check
+def a_login_without_address_is_named_by_the_runs_log():
+    # 2026-12-12: the CLI no longer stores the address, but its log of the
+    # run says "authenticated successfully as" it. The account is checked
+    # against that, and can be added.
+    fresh()
+    write_login_without_address()
+    assert agy.read_login()['email'] == ''
+    cli = Cli()
+    result = agy.usage(cli, now=NOW, scratch=SCRATCH)
+    assert result['email'] == EMAIL, result['email']
+    assert agy.usage(Cli(), expect_email=EMAIL.upper(), now=NOW, fresh=True,
+                     scratch=SCRATCH)['buckets']
+    e = raises(agy.OtherAccount, lambda: agy.usage(Cli(), expect_email='other@example.com',
+                                                   now=NOW, fresh=True, scratch=SCRATCH))
+    assert e.data.get('email') == EMAIL
+    # And nothing in the log either: whose the quota is cannot be told.
+    quiet = Cli()
+    quiet.logs_say = ''
+
+    def no_name(argv, timeout):
+        quiet.calls.append((list(argv), timeout))
+        with open(argv[argv.index('--log-file') + 1], 'w', encoding='utf-8') as f:
+            f.write('nothing about who\n')
+        return quiet.code, quiet.out, quiet.err
+    assert raises(agy.AgyError, lambda: agy.usage(no_name, expect_email=EMAIL, now=NOW,
+                                                  fresh=True, scratch=SCRATCH)).key \
+        == 'agy_login_unreadable'
+
+
+@check
+def the_log_of_a_run_stopped_half_way_does_not_stay():
+    # 2026-12-12: a CLI updating itself past the time limit held its log
+    # open, and the file stayed in the widget's folder, address and all.
+    fresh()
+    stale = os.path.join(SCRATCH, 'agy-usage-424242.log')
+    with open(stale, 'w', encoding='utf-8') as f:
+        f.write(f'OAuth: authenticated successfully as {EMAIL}\n')
+    old = time.time() - 600
+    os.utime(stale, (old, old))
+    agy.usage(Cli(), now=NOW, fresh=True, scratch=SCRATCH)
+    assert not os.path.exists(stale)
+
+
 def main():
     failed = 0
     for fn in CHECKS:
