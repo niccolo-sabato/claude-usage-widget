@@ -202,8 +202,11 @@ if os.environ.get('CLAUDE_USAGE_DEV') == '1':
 CFG_BAK = CFG + '.bak'
 
 def _find_res(name):
-    """Locate a bundled resource: try _RES root, then _RES/assets, then EXE_DIR/assets."""
-    for base in (_RES, os.path.join(_RES, 'assets'), os.path.join(EXE_DIR, 'assets')):
+    """Locate a bundled resource: try _RES root, then _RES/assets, then
+    EXE_DIR/assets, then the assets beside this file (the source loaded by
+    another script, as the benches do)."""
+    for base in (_RES, os.path.join(_RES, 'assets'), os.path.join(EXE_DIR, 'assets'),
+                 os.path.join(os.path.dirname(os.path.abspath(__file__)), 'assets')):
         p = os.path.join(base, name)
         if os.path.exists(p):
             return p
@@ -212,6 +215,10 @@ def _find_res(name):
 ICO = _find_res('claude.ico')
 ICO_BAR = _find_res('icon-bar.png')
 ICO_GITHUB = _find_res('icon-github-16.png')
+# The services' own marks inside the rings (2.13, the user's choice): the
+# Claude logo and Gemini's coloured one, rendered from assets-source/*.svg.
+LOGO_FILES = {'claude': _find_res('logo-claude.png'),
+              'gemini': _find_res('logo-gemini.png')}
 # Keep DIR as alias for DATA_DIR (used by log paths)
 DIR = DATA_DIR
 
@@ -379,7 +386,6 @@ FT_EMOJI_11  = ('Segoe UI Emoji', 11)      # Emoji icons in dialogs/menus
 # so the three occurrences are pixel-identical; the rest of the menu keeps
 # the original emoji+arrow icon set.
 FT_MDL2_TB   = ('Segoe MDL2 Assets', 9)    # tight title bar / essential-mode size
-FT_MDL2_STRIP = ('Segoe MDL2 Assets', 8)   # the refresh pill of the strip of rings
 FT_MDL2_MENU = ('Segoe MDL2 Assets', 10)   # same point size as FT_EMOJI for the menu row
 
 ICON_REFRESH = '\uE72C'   # Segoe MDL2 Refresh glyph
@@ -1115,6 +1121,9 @@ LANG = {
         'acct_cc_dir_expired_chip': 'login expired',
         'acct_cc_dir_reads': 'The widget reads the Claude Code login kept in {folder} and asks for the usage of the account signed in there. The login stays Claude Code’s own: it is never renewed or changed from here, so it can be read for some hours after Claude Code last ran with that folder.',
         'menu_accounts_shown': 'Accounts to show',
+        'menu_active_first': 'Active account always first',
+        'tip_active_first': 'On the left in the strips, at the top in the other views. '
+                            'The other accounts keep the order set here.',
         'menu_cat_show': 'What to show',
         'agy_account_name': 'Antigravity',
         'agy_weekly': 'Weekly (7d)',
@@ -1492,6 +1501,9 @@ LANG = {
         'acct_cc_dir_expired_chip': 'login scaduto',
         'acct_cc_dir_reads': 'Il widget legge il login di Claude Code tenuto in {folder} e chiede il consumo dell’account autenticato lì. Il login resta quello di Claude Code: da qui non viene mai rinnovato né modificato, quindi è leggibile per alcune ore dopo l’ultimo avvio di Claude Code con quella cartella.',
         'menu_accounts_shown': 'Account da mostrare',
+        'menu_active_first': 'Account attivo sempre per primo',
+        'tip_active_first': 'A sinistra nelle strisce, in alto nelle altre viste. '
+                            'Gli altri account tengono l\u2019ordine scelto qui.',
         'menu_cat_show': 'Cosa mostrare',
         'agy_account_name': 'Antigravity',
         'agy_weekly': 'Settimanale (7gg)',
@@ -1870,6 +1882,9 @@ LANG = {
         'acct_cc_dir_expired_chip': 'ログイン期限切れ',
         'acct_cc_dir_reads': 'ウィジェットは {folder} にある Claude Code のログインを読み取り、そこでサインインしているアカウントの使用量を問い合わせます。ログインは Claude Code のもので、ここから更新や変更は行いません。そのため、そのフォルダーで Claude Code を最後に実行してから数時間のあいだ読み取れます。',
         'menu_accounts_shown': '表示するアカウント',
+        'menu_active_first': 'アクティブなアカウントを常に先頭に表示',
+        'tip_active_first': 'ストリップでは左端、ほかの表示では一番上に表示します。'
+                            'ほかのアカウントはここで決めた順番のままです。',
         'menu_cat_show': '表示する内容',
         'agy_account_name': 'Antigravity',
         'agy_weekly': '週間 (7日)',
@@ -2199,6 +2214,9 @@ LANG = {
         'acct_cc_dir_expired_chip': 'login expirado',
         'acct_cc_dir_reads': 'O widget lê o login do Claude Code guardado em {folder} e pergunta o uso da conta conectada ali. O login continua sendo o do Claude Code: nunca é renovado nem alterado por aqui, então pode ser lido por algumas horas depois da última vez que o Claude Code rodou com essa pasta.',
         'menu_accounts_shown': 'Contas a exibir',
+        'menu_active_first': 'Conta ativa sempre primeiro',
+        'tip_active_first': 'À esquerda nas faixas, no topo nas outras visualizações. '
+                            'As outras contas mantêm a ordem definida aqui.',
         'menu_cat_show': 'O que mostrar',
         'agy_account_name': 'Antigravity',
         'agy_weekly': 'Semanal (7d)',
@@ -3925,6 +3943,25 @@ def _dot_image(diameter, color):
 
 _RING_IMG_CACHE = {}
 RING_ICON_INK = {'claude': '#DA7756', 'gemini': '#8AB4F8'}
+# How wide a service's logo is drawn inside its ring, as a share of the ring.
+RING_LOGO_SHARE = 0.46
+_LOGO_CACHE = {}
+
+
+def _logo(kind, px):
+    """A service's own logo (LOGO_FILES) at `px` pixels, RGBA, or None when
+    it has none or its file is missing: the ring then draws its own shape."""
+    key = (kind, px)
+    if key not in _LOGO_CACHE:
+        img = None
+        path = LOGO_FILES.get(kind)
+        try:
+            if path and os.path.isfile(path):
+                img = Image.open(path).convert('RGBA').resize((px, px), Image.LANCZOS)
+        except Exception:
+            img = None
+        _LOGO_CACHE[key] = img
+    return _LOGO_CACHE[key]
 
 
 def _ring_image(size, width, pct, color, track, bg, kind, ink):
@@ -3936,8 +3973,9 @@ def _ring_image(size, width, pct, color, track, bg, kind, ink):
     Drawn at 4x and scaled down, as the dots are: Tk's own arcs are not
     anti-aliased, and at this size a jagged circle is all there is to see.
     On the window's colour rather than on transparency, which Tk composes
-    with a hard edge. The icons are drawn here, shapes of the widget's own,
-    not anybody's logo files. Cached by everything it is made of.
+    with a hard edge. Claude and Gemini are their own logos (_logo, the
+    user's choice in 2.13: a drawn star was not Claude's); the other icons
+    are drawn here. Cached by everything it is made of.
     """
     whole = None if pct is None else max(0, min(100, int(round(pct))))
     key = (size, width, whole, color, track, bg, kind, ink)
@@ -3967,6 +4005,16 @@ def _ring_image(size, width, pct, color, track, bg, kind, ink):
             d.arc(box, -90, end, fill=color, width=thick)
             cap(-90)
             cap(end)
+    # A service's own logo is laid on the finished ring, at its final size:
+    # scaled once from its large picture, it stays sharp.
+    logo = _logo(kind, max(6, int(round(size * RING_LOGO_SHARE))))
+    if logo is not None:
+        out = im.resize((size, size), Image.LANCZOS)
+        off = (size - logo.width) // 2
+        out.paste(logo, (off, off), logo)
+        img = ImageTk.PhotoImage(out)
+        _RING_IMG_CACHE[key] = img
+        return img
     # The icon: about two fifths of the ring across.
     r = side * 0.2
     pen = max(ss, int(round(side / 26.0)))
@@ -7618,6 +7666,15 @@ class Widget:
         # The accounts that are not on the bars, one compact block each
         # (_refresh_others). Packed under the stacked bars, never in the strip.
         self.others_frame = tk.Frame(self.content, bg=BG)
+        # Those that come before the account on show in the order the user
+        # chose (What to show), over its bars, and the name of the account on
+        # show over them then (2.13).
+        self.others_above = tk.Frame(self.content, bg=BG)
+        self.active_head = tk.Frame(self.content, bg=BG)
+        tk.Frame(self.active_head, bg=BAR_BG, height=1).pack(fill='x', padx=PAD, pady=(8, 4))
+        self.active_name = tk.Label(self.active_head, text='', font=FT_B, fg=FG, bg=BG,
+                                    anchor='w')
+        self.active_name.pack(fill='x', padx=PAD)
 
         # The ring layout: a slim line of controls (the title bar is hidden
         # there), then a row of rings per account (_refresh_rings).
@@ -7649,6 +7706,9 @@ class Widget:
             self._bind_drag(handle)
 
         self.ess_row = tk.Frame(self.content, bg=BG)
+        # The rule before the account on show's bars in the strip, when the
+        # order puts another account before it (2.13).
+        self.ess_active_rule = tk.Frame(self.ess_row, bg=BAR_BG, width=1)
         self.ess_bars = {
             'session': Section(self.ess_row, labels['session'],
                                *self._bar_ft('session')),
@@ -8459,6 +8519,33 @@ class Widget:
         finally:
             self.root.after(self.OTHERS_TICK_MS, self._others_tick)
 
+    def _display_accounts(self):
+        """The accounts on the widget, in the order they are drawn: the
+        list's own, which the user sets in What to show (2.13), with the
+        account on show moved first when "active account first" is on (the
+        default, as it always was drawn). A strip goes left to right, the
+        other views top to bottom."""
+        on_show = active_account(self.cfg)
+        shown = [a for a in self.cfg.get('accounts', [])
+                 if isinstance(a, dict) and a.get('id')
+                 and (a is on_show or not a.get('hidden'))]
+        if on_show is not None and on_show in shown and self.cfg.get('active_first', True):
+            shown.remove(on_show)
+            shown.insert(0, on_show)
+        return shown
+
+    def _accounts_before_active(self):
+        """The ids drawn before the account on show (_display_accounts)."""
+        ids = [a['id'] for a in self._display_accounts()]
+        on_show = self.cfg.get('active_account')
+        return ids[:ids.index(on_show)] if on_show in ids else []
+
+    def _forget_blocks(self):
+        """Take the other accounts' blocks off the window, above and under
+        the bars, and the name over the bars that goes with those above."""
+        for frame in (self.others_frame, self.others_above, self.active_head):
+            frame.pack_forget()
+
     def _other_accounts(self):
         """Every account but the one on the bars, in the list's order, that
         the user has not taken off the widget ("Accounts to show"). One taken
@@ -8492,6 +8579,27 @@ class Widget:
         save_cfg(self.cfg)
         self._refresh_others()
         self._kick_others()
+
+    def _move_account(self, acc_id, step):
+        """Move an account one place up (-1) or down (1) the list: the order
+        the widget draws the accounts in (_display_accounts), the menu and
+        the accounts window list them in (2.13)."""
+        accs = self.cfg.get('accounts', [])
+        idx = [i for i, a in enumerate(accs) if isinstance(a, dict) and a.get('id')]
+        pos = next((k for k, i in enumerate(idx) if accs[i].get('id') == acc_id), None)
+        if pos is None or not 0 <= pos + step < len(idx):
+            return
+        i, j = idx[pos], idx[pos + step]
+        accs[i], accs[j] = accs[j], accs[i]
+        save_cfg(self.cfg)
+        self._apply_bar_selection()
+
+    def _toggle_active_first(self):
+        """The account on show always first, or at its place in the order
+        (_display_accounts)."""
+        self.cfg['active_first'] = not self.cfg.get('active_first', True)
+        save_cfg(self.cfg)
+        self._apply_bar_selection()
 
     def _fetch_others(self, accounts, since=None):
         """Read `accounts`, which are not on the bars (_kick_others, on a
@@ -8614,25 +8722,37 @@ class Widget:
             del self._others[gone]
         if self._rings:
             # The same accounts, drawn as rings: the blocks have no place there.
-            self.others_frame.pack_forget()
+            self._forget_blocks()
             self._refresh_rings(fit)
             return
         if self._essential and not self._expanded:
             # The strip: their bars in the line, after the ones on show.
-            self.others_frame.pack_forget()
+            self._forget_blocks()
             self._refresh_strip_others()
             return
         view = self._others_view()
-        shape = tuple((v['id'], tuple(r[0] for r in v['rows']), bool(v['note']))
-                      for v in view)
+        # Those the order puts before the account on show go over its bars
+        # (2.13); the shape counts where each one is.
+        above = set(self._accounts_before_active())
+        shape = tuple((v['id'], tuple(r[0] for r in v['rows']), bool(v['note']),
+                       v['id'] in above) for v in view)
         frame = self.others_frame
-        before = frame.winfo_reqheight() if frame.winfo_manager() else 0
+        before = ((frame.winfo_reqheight() if frame.winfo_manager() else 0)
+                  + (self.others_above.winfo_reqheight()
+                     if self.others_above.winfo_manager() else 0))
         if shape != self._others_shape:
-            for child in frame.winfo_children():
-                child.destroy()
+            for parent in (frame, self.others_above):
+                for child in parent.winfo_children():
+                    child.destroy()
             self._others_rows = {}
+            first_above = True
             for v in view:
-                self._build_other(v)
+                if v['id'] in above:
+                    # Right under the title bar, the first needs no rule.
+                    self._build_other(v, self.others_above, rule=not first_above)
+                    first_above = False
+                else:
+                    self._build_other(v, frame)
             self._others_shape = shape
         wrap = max(120, self.root.winfo_width() - 2 * PAD)
         for v in view:
@@ -8653,15 +8773,29 @@ class Widget:
                 made['note'].config(text=v['note'], wraplength=wrap,
                                     fg=RED if v.get('error') else DIM)
         stacked = not (self._essential and not self._expanded)
-        if view and stacked and self.bottom_pad.winfo_manager():
+        under = [v for v in view if v['id'] not in above]
+        if under and stacked and self.bottom_pad.winfo_manager():
             # With room under the last thin bar: the resize dot sits on the
             # window's corner, and drawn over the bar's end it read as part of it.
             frame.pack(fill='x', before=self.bottom_pad, pady=(0, 8))
         else:
             frame.pack_forget()
+        # Over the bars: the accounts the order puts first, then the name of
+        # the account on show, which the title bar alone no longer places.
+        first_bar = (self.s_session.frame if self.s_session.frame.winfo_manager()
+                     else self.extra_frame if self.extra_frame.winfo_manager() else None)
+        if above and stacked and first_bar is not None:
+            self.others_above.pack(fill='x', before=first_bar)
+            self.active_name.config(text=self._account_label(active_account(self.cfg) or {}))
+            self.active_head.pack(fill='x', before=first_bar)
+        else:
+            self.others_above.pack_forget()
+            self.active_head.pack_forget()
         if fit:
             self.root.update_idletasks()
-            after = frame.winfo_reqheight() if frame.winfo_manager() else 0
+            after = ((frame.winfo_reqheight() if frame.winfo_manager() else 0)
+                     + (self.others_above.winfo_reqheight()
+                        if self.others_above.winfo_manager() else 0))
             if after != before:
                 self._fit_panel_height()
 
@@ -8811,7 +8945,7 @@ class Widget:
         first, a ring for every limit it has a number for, or a note."""
         on_show = active_account(self.cfg)
         view = []
-        for acc in ([on_show] if on_show is not None else []) + self._other_accounts():
+        for acc in self._display_accounts():
             mine = acc is on_show
             # The account on show after an error: its numbers are no longer
             # vouched for (the bars say "error" under them), so no rings.
@@ -8877,6 +9011,7 @@ class Widget:
         to show changes."""
         view = self._rings_view()
         strip = self._ring_strip()
+        on_show_id = self.cfg.get('active_account')
         shape = (strip,) + tuple((v['id'], tuple(c[0] for c in v['cells']), bool(v['note']))
                                  for v in view)
         body = self.rings_body
@@ -8889,17 +9024,20 @@ class Widget:
                 self._build_ring_strip(view)
             else:
                 for n, v in enumerate(view):
-                    self._build_ring_row(v, first=(n == 0))
+                    # The account on show, when it is first, is named on the
+                    # line of controls; any other first row has no rule above.
+                    self._build_ring_row(v, first=(n == 0 and v['id'] == on_show_id),
+                                         rule=n > 0)
             self._rings_shape = shape
         size = self.dp(self.RING_STRIP_D if strip else self.RING_D)
         width = self.dp(self.RING_STRIP_W if strip else self.RING_W)
         notes = []
+        # The line of controls names the account on show, wherever its row is.
+        self.rings_title.config(text=self._title_text())
         for n, v in enumerate(view):
             made = self._rings_rows[v['id']]
             if made['head'] is not None:
                 made['head'].config(text=v['who'])
-            elif n == 0:
-                self.rings_title.config(text=v['who'])
             for code, kind, pct, sub, tip in v['cells']:
                 pic, number, line, hold = made['cells'][code]
                 # The colour of that bar, or the palette when the bars use it,
@@ -9034,65 +9172,47 @@ class Widget:
                 self._bind_click(note, lambda aid=v['id']: self._ring_mark_clicked(aid))
             self._rings_rows[v['id']] = {'cells': cells, 'note': note, 'head': None,
                                          'note_hold': note_hold}
-        # The menu, and under it a refresh: two small pills like the bars'
-        # strip's, no taller together than the rings, and clear of the mode
-        # dot in the corner. The user found the menu's sign too small and too
-        # close to that dot, and asked for a refresh here (2.13).
-        ctl = tk.Frame(row, bg=BG)
-        ctl.pack(side='left', padx=(0, self.dp(self.STRIP_DOT_ROOM)))
-        self._bind_drag(ctl)
-        pw, ph = self.dp(22), self.dp(14)
-        made = []
-        for draw, act in ((self._draw_strip_menu, self._show_menu),
-                          (self._draw_strip_sync, lambda e: self._refresh_by_hand())):
-            cv = tk.Canvas(ctl, width=pw, height=ph, bg=BG, highlightthickness=0, bd=0,
-                           cursor='hand2')
-            cv.pack(side='top', pady=(self.dp(2) if made else 0, 0))
-            cv._hover = False
-            cv.bind('<Button-1>', act)
-            cv.bind('<Enter>', lambda e, c=cv, d=draw: (setattr(c, '_hover', True), d()))
-            cv.bind('<Leave>', lambda e, c=cv, d=draw: (setattr(c, '_hover', False), d()))
-            made.append(cv)
-        self._strip_menu, self._strip_sync = made
+        # The menu: one button as high as the rings, with the three lines of
+        # the bars' strip, clear of the mode dot in the corner. The user found
+        # the sign too small and too close to that dot (2.13); the refresh put
+        # under it made it small again, and went (13/12): the menu refreshes.
+        cv = tk.Canvas(row, width=self.dp(24), height=self.dp(30), bg=BG,
+                       highlightthickness=0, bd=0, cursor='hand2')
+        cv.pack(side='left', padx=(0, self.dp(self.STRIP_DOT_ROOM)))
+        cv._hover = False
+        cv.bind('<Button-1>', self._show_menu)
+        cv.bind('<Enter>', lambda e: (setattr(cv, '_hover', True), self._draw_strip_menu()))
+        cv.bind('<Leave>', lambda e: (setattr(cv, '_hover', False), self._draw_strip_menu()))
+        self._strip_menu = cv
         self._draw_strip_menu()
-        self._draw_strip_sync()
 
     # What the strip of rings leaves at each end for the dot in that corner.
     STRIP_DOT_ROOM = 20
 
     def _draw_strip_menu(self):
-        """The strip of rings' menu pill: three lines, as on the bars' strip."""
+        """The strip of rings' menu button: a rounded tile, anti-aliased, with
+        three lines, as the bars' strip's pill."""
         cv = getattr(self, '_strip_menu', None)
         if cv is None or not cv.winfo_exists():
             return
         w, h = int(cv.cget('width')), int(cv.cget('height'))
         cv.delete('all')
-        pill(cv, 0, 0, w, h, HOVER_BG if cv._hover else BAR_BG)
+        tile = _render_pill_image(w, h, HOVER_BG if cv._hover else BAR_BG,
+                                  radius=self.dp(7))
+        cv._tile = tile                 # Tk keeps no reference of its own
+        cv.create_image(0, 0, image=tile, anchor='nw')
         cx, cy = w / 2, h / 2
-        half, gap, pen = self.dp(5), self.dp(3), max(1, self.dp(1))
+        half, gap, pen = self.dp(6), self.dp(5), max(1, self.dp(1.5))
         for dy in (-gap, 0, gap):
-            cv.create_line(cx - half, cy + dy, cx + half, cy + dy, fill=FG, width=pen)
-
-    def _draw_strip_sync(self):
-        """The strip of rings' refresh pill, blue while a reading is on its
-        way, as the other refresh buttons (_show_refreshing)."""
-        cv = getattr(self, '_strip_sync', None)
-        if cv is None or not cv.winfo_exists():
-            return
-        w, h = int(cv.cget('width')), int(cv.cget('height'))
-        cv.delete('all')
-        pill(cv, 0, 0, w, h, HOVER_BG if cv._hover else BAR_BG)
-        busy = getattr(self, '_refreshing', False)
-        cv.create_text(w / 2, h / 2, text=ICON_REFRESH, font=FT_MDL2_STRIP,
-                       fill=BLUE if busy or cv._hover else FG)
+            cv.create_line(cx - half, cy + dy, cx + half, cy + dy, fill=FG, width=pen,
+                           capstyle='round')
 
     def _show_refreshing(self, on):
         """Every refresh button blue while a reading is on its way: the title
-        bar's, the ring layout's line and the strip of rings'."""
+        bar's and the ring layout's line."""
         self._refreshing = on
         self.btn_r.config(fg=BLUE if on else DIM)
         self.rings_refresh.config(fg=BLUE if on else DIM)
-        self._draw_strip_sync()
 
     def _put_size(self, w, h):
         """The window to this size from its bottom-right corner, where the
@@ -9137,22 +9257,28 @@ class Widget:
         self._put_size(needed, self.root.winfo_reqheight())
         self._update_minsize(keep_height=True)
 
-    def _build_ring_row(self, v, first):
+    def _build_ring_row(self, v, first, rule=True):
         """One account's row of the ring layout: its name, then three equal
         columns, so the rings of every account stand in line whatever their
-        number. The first row is the account on show, named on the line of
-        controls above it (rings_title); a click on another's name puts that
-        account on show, as in the blocks under the bars."""
+        number. `first`: the account on show at the top, named on the line of
+        controls above it (rings_title). Every other row has its name, under
+        a rule unless it is the top one (`rule`), and a click on another
+        account's name puts that account on show, as in the blocks under the
+        bars."""
         head = None
         if not first:
-            tk.Frame(self.rings_body, bg=BAR_BG, height=1).pack(fill='x', padx=PAD,
-                                                                 pady=(8, 0))
+            if rule:
+                tk.Frame(self.rings_body, bg=BAR_BG, height=1).pack(fill='x', padx=PAD,
+                                                                     pady=(8, 0))
+            mine = v['id'] == self.cfg.get('active_account')
             head = tk.Label(self.rings_body, text='', font=FT_B, fg=FG, bg=BG,
-                            anchor='w', cursor='hand2', pady=0)
+                            anchor='w', cursor='arrow' if mine else 'hand2', pady=0)
             head.pack(fill='x', padx=PAD, pady=(4, 0))
-            head.bind('<Button-1>', lambda e, aid=v['id']: self._switch_account(aid))
-            # The ring layout has no bars to put it on (second review of 2.13).
-            self._tooltip(head, lambda: t('others_switch_tip_rings'), delay=700)
+            if not mine:
+                head.bind('<Button-1>', lambda e, aid=v['id']: self._switch_account(aid))
+                # The ring layout has no bars to put it on (second review of
+                # 2.13).
+                self._tooltip(head, lambda: t('others_switch_tip_rings'), delay=700)
         row = tk.Frame(self.rings_body, bg=BG)
         row.pack(fill='x', padx=PAD, pady=(6, 0))
         self._bind_drag(row)
@@ -9187,13 +9313,15 @@ class Widget:
         self._rings_rows[v['id']] = {'cells': cells, 'note': note, 'head': head,
                                      'note_hold': None}
 
-    def _build_other(self, v):
+    def _build_other(self, v, parent=None, rule=True):
         """One account's block: a rule, its name, and a bar for each limit
         (a Section, as on the account on show), or the line that says why
-        there is none."""
-        block = tk.Frame(self.others_frame, bg=BG)
-        block.pack(fill='x', pady=(8, 0))
-        tk.Frame(block, bg=BAR_BG, height=1).pack(fill='x', padx=PAD, pady=(0, 4))
+        there is none. In `parent`: under the bars, or over them when the
+        order puts it first (2.13), where the top one has no rule."""
+        block = tk.Frame(parent or self.others_frame, bg=BG)
+        block.pack(fill='x', pady=(8 if rule else 4, 0))
+        if rule:
+            tk.Frame(block, bg=BAR_BG, height=1).pack(fill='x', padx=PAD, pady=(0, 4))
         head = tk.Label(block, text='', font=FT_B, fg=FG, bg=BG, anchor='w',
                         cursor='hand2')
         head.pack(fill='x', padx=PAD)
@@ -9251,7 +9379,7 @@ class Widget:
         bars = self._essential_bar_ids()
         self.s_session.frame.pack_forget()
         self.extra_frame.pack_forget()
-        self.others_frame.pack_forget()
+        self._forget_blocks()
         self.rings_frame.pack_forget()
         self.bottom_pad.pack_forget()
         self.ess_menu.pack_forget()
@@ -9260,6 +9388,7 @@ class Widget:
         # The other accounts after the ones on show (2.13), made or brought
         # up to date first: their bars share the line with these.
         self._update_strip_others()
+        self.ess_active_rule.pack_forget()
         for made in self._strip_others.values():
             for w_ in [made['rule'], made['note']] + [
                     s.frame for s in made['bars'].values()]:
@@ -9273,26 +9402,41 @@ class Widget:
         self.ess_menu.pack(side='right', anchor='n', padx=(3, PAD),
                            pady=(top_pad, 0))
         self._draw_ess_menu(ESS_MENU_W)
-        placed = [0]
+        placed = [0, 0]                 # bars placed, accounts placed
 
         def place_bar(sec):
             i = placed[0]
             sec.set_compact(True)
-            left = PAD if i == 0 else 3
+            left = PAD if i == 0 and placed[1] == 0 else 3
             right = 3 if i == n - 1 else 0  # small gap before the hamburger
             sec.frame.pack(side='left', expand=True, fill='both',
                            padx=(left, right), pady=(top_pad, 0))
             placed[0] += 1
 
-        for b in bars:
-            place_bar(self.ess_bars[b])
-        for made in self._strip_others.values():
-            # A thin rule between accounts, as in the strip of rings.
-            made['rule'].pack(side='left', fill='y', padx=(3, 0), pady=(top_pad + 2, 4))
-            for sec in made['bars'].values():
+        # Every account in the order drawn (_display_accounts): the one on
+        # show first unless the user chose otherwise (2.13), each after a thin
+        # rule but the first, as in the strip of rings.
+        on_show = self.cfg.get('active_account')
+        order = self._display_accounts()
+        if not any(a['id'] == on_show for a in order):
+            order = [{'id': on_show}] + order      # no account yet: its empty bars
+        for acc in order:
+            if acc['id'] == on_show:
+                rule, secs, note = self.ess_active_rule, [self.ess_bars[b] for b in bars], None
+            else:
+                made = self._strip_others.get(acc['id'])
+                if made is None:
+                    continue
+                rule, secs, note = made['rule'], list(made['bars'].values()), made['note']
+            if placed[0] or placed[1]:
+                rule.pack(side='left', fill='y', padx=(3, 0), pady=(top_pad + 2, 4))
+            for sec in secs:
                 place_bar(sec)
-            if made['note'] is not None:
-                made['note'].pack(side='left', anchor='n', padx=(3, 0), pady=(top_pad, 0))
+            if note is not None:
+                note.pack(side='left', anchor='n',
+                          padx=(PAD if not (placed[0] or placed[1]) else 3, 0),
+                          pady=(top_pad, 0))
+            placed[1] += 1
         self.ess_row.pack(fill='x')
         self.bottom_pad.pack(fill='x')
         self._reassert_error_order()
@@ -9330,7 +9474,7 @@ class Widget:
         self.ess_menu.pack_forget()
         self.ess_row.pack_forget()
         self.bottom_pad.pack_forget()
-        self.others_frame.pack_forget()
+        self._forget_blocks()
         self.rings_frame.pack_forget()
         self.s_session.frame.pack_forget()
         self.extra_frame.pack_forget()
@@ -9361,7 +9505,8 @@ class Widget:
         # What the line says until the countdown says more (_rings_time_idle).
         self.rings_time.config(text=self._rings_time_idle())
         for gone in (self.tb, self.sep, self.ess_menu, self.ess_row, self.bottom_pad,
-                     self.others_frame, self.s_session.frame, self.extra_frame,
+                     self.others_frame, self.others_above, self.active_head,
+                     self.s_session.frame, self.extra_frame,
                      self.rings_frame, self.rings_head):
             gone.pack_forget()
         line = self._ring_strip()
@@ -9715,6 +9860,11 @@ class Widget:
         # Honors the dynamic minimum from _update_minsize so the content never
         # clips when dragging narrow.
         if self._rs_off:
+            return
+        if not self._primary_down():
+            # A release Tk never saw (_drag_move): the gesture ends here.
+            self._rs_off = True
+            self._save_geometry_resize()
             return
         min_w = self.root.wm_minsize()[0] or MIN_W
         w = max(min_w, self._rs_w + (e.x_root - self._rs_x))
@@ -10799,12 +10949,39 @@ class Widget:
 
     def _drag_start(self, e):
         self._hide_tooltips()
-        self._dx, self._dy = e.x, e.y
+        # Where the press was in the window, by screen coordinates: the same
+        # whichever part of the widget the moves are reported on.
+        self._drag_on = True
+        self._dx = e.x_root - self.root.winfo_x()
+        self._dy = e.y_root - self.root.winfo_y()
 
     def _drag_move(self, e):
-        x = self.root.winfo_x() + e.x - self._dx
-        y = self.root.winfo_y() + e.y - self._dy
-        self.root.geometry(f'+{x}+{y}')
+        """Move the widget with the pointer while the button is held.
+
+        🔴 Only while it is really held (2.13): after a release Tk never saw,
+        the user's Antigravity account added from the accounts window, Tk
+        took every move over the widget for a drag, and the widget ran away
+        from the pointer. The hardware's word ends such a drag, as its
+        release would have."""
+        if not getattr(self, '_drag_on', False):
+            return
+        if not self._primary_down():
+            self._drag_on = False
+            self._save_geometry_user()
+            return
+        self.root.geometry(f'+{e.x_root - self._dx}+{e.y_root - self._dy}')
+
+    @staticmethod
+    def _primary_down():
+        """Whether the primary mouse button is down now, as the hardware
+        says (the right one when the buttons are swapped). True when it
+        cannot be told, which leaves a drag as it always was."""
+        try:
+            u32 = ctypes.windll.user32
+            vk = 0x02 if u32.GetSystemMetrics(23) else 0x01     # SM_SWAPBUTTON
+            return bool(u32.GetAsyncKeyState(vk) & 0x8000)
+        except Exception:
+            return True
 
     def _on_anchor_monitor(self):
         """True if the widget currently sits on its anchor's monitor, or has no
@@ -10943,6 +11120,7 @@ class Widget:
         the user nudged the widget across the desktop, that width would be
         written down as a deliberate choice and handed back at every launch.
         """
+        self._drag_on = False
         self._save_geometry(e, update_anchor=True)
 
     def _save_geometry_resize(self, e=None):
@@ -11183,8 +11361,10 @@ class Widget:
 
         def drag_s(e): dlg._dx, dlg._dy = e.x, e.y
 
-        def drag_m(e): dlg.geometry(
-            f'+{dlg.winfo_x()+e.x-dlg._dx}+{dlg.winfo_y()+e.y-dlg._dy}')
+        def drag_m(e):
+            # Only with the button really held, as the widget (_drag_move).
+            if self._primary_down():
+                dlg.geometry(f'+{dlg.winfo_x()+e.x-dlg._dx}+{dlg.winfo_y()+e.y-dlg._dy}')
         for w in (tb, title_lbl):
             w.bind('<Button-1>', drag_s)
             w.bind('<B1-Motion>', drag_m)
@@ -11984,12 +12164,15 @@ class Widget:
 
     def _menu_row(self, parent, text, command=None, *, icon=None, icon_ft=None,
                   marker=None, marker_fg=None, trailing=None, text_ft=None,
-                  tip=None):
+                  tip=None, buttons=()):
         """One menu / flyout row. `icon` is a glyph (with icon_ft) or a
         PhotoImage; `marker` is a leading radio/check glyph; `trailing` is a
         right-aligned glyph (category arrow / state); `text_ft` overrides the
         row font for labels the menu font cannot render; `tip` shows an
-        explanatory tooltip on hover. Binds hover, and click to `command`."""
+        explanatory tooltip on hover; `buttons`, (glyph, action or None)
+        pairs at the right end, each a click of its own (None: shown dim, as
+        the arrow that cannot move an account further). Binds hover, and
+        click to `command`."""
         row = tk.Frame(parent, bg=MENU_BG, cursor='hand2' if command else 'arrow')
         row.pack(fill='x')
         cells = [row]
@@ -12021,16 +12204,26 @@ class Widget:
             tr = tk.Label(row, text=trailing, font=FT_MARK, fg=DIM, bg=MENU_BG, pady=5)
             tr.pack(side='right', padx=(0, 12))
             cells.append(tr)
+        extras = []
+        for k, (glyph, action) in enumerate(reversed(list(buttons))):
+            b = tk.Label(row, text=glyph, font=FT_MARK, bg=MENU_BG, pady=5, padx=3,
+                         fg=FG if action else BAR_BG,
+                         cursor='hand2' if action else 'arrow')
+            b.pack(side='right', padx=(0, 9 if k == 0 else 0))
+            if action:
+                b.bind('<Button-1>', lambda e, a=action: (a(), 'break')[1])
+            extras.append(b)
 
         def paint(bg):
-            for c in cells:
+            for c in cells + extras:
                 try:
                     c.config(bg=bg)
                 except tk.TclError:
                     pass
+        for c in cells + extras:
+            c.bind('<Enter>', lambda e: paint(HOVER_BG), add='+')
+            c.bind('<Leave>', lambda e: paint(MENU_BG), add='+')
         for c in cells:
-            c.bind('<Enter>', lambda e: paint(HOVER_BG))
-            c.bind('<Leave>', lambda e: paint(MENU_BG))
             if command:
                 c.bind('<Button-1>', lambda e, cm=command: cm())
             if tip:
@@ -12201,12 +12394,23 @@ class Widget:
             accounts = [a for a in self.cfg.get('accounts', []) if a.get('id')]
             on_show = active_account(self.cfg)
             self._menu_section(m, t('menu_accounts_shown'))
-            for a in accounts:
+            # In the order the widget draws them, which the arrows change
+            # (2.13): the first on the left of a strip, on top elsewhere.
+            last = len(accounts) - 1
+            for k, a in enumerate(accounts):
                 self._menu_row(
                     m, self._account_label(a, 28),
                     lambda i=a['id']: self._flyout_set(
                         lambda: self._toggle_account_shown(i)),
-                    marker=('' if a.get('hidden') else '\u2713'))
+                    marker=('' if a.get('hidden') else '\u2713'),
+                    buttons=(('\u25B2', (lambda i=a['id']: self._flyout_set(
+                                 lambda: self._move_account(i, -1))) if k else None),
+                             ('\u25BC', (lambda i=a['id']: self._flyout_set(
+                                 lambda: self._move_account(i, 1))) if k < last else None)))
+            first = self.cfg.get('active_first', True)
+            self._menu_row(m, t('menu_active_first'),
+                           lambda: self._flyout_set(self._toggle_active_first),
+                           marker=('\u2713' if first else ''), tip=t('tip_active_first'))
             self._menu_sep(m)
             self._menu_section(m, t('menu_essential_bars'))
             for a in accounts:
@@ -17113,10 +17317,11 @@ class Widget:
             return False
         bars_before = self._essential_bar_ids()
         self.cfg['active_account'] = acc_id
-        for a in self.cfg.get('accounts', []):
-            if a.get('id') == acc_id:
-                # Put on the bars, it is on show: whatever the list said.
-                a.pop('hidden', None)
+        # Put on the bars, it is drawn whatever the list says
+        # (_display_accounts), and the list keeps saying it: an account the
+        # user took off What to show, put on the bars from the accounts
+        # window, stayed on the widget after another one took the bars
+        # (2.13).
         mirror_active(self.cfg)
         save_cfg(self.cfg)
         self._fetch_gen += 1
