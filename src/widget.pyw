@@ -393,7 +393,6 @@ ICON_KEY    = '\uE192'    # Segoe MDL2 Permissions (key) - edit account key
 ICON_EDIT   = '\uE70F'    # Segoe MDL2 Edit (pencil) - rename account
 ICON_DELETE = '\uE74D'    # Segoe MDL2 Delete (trash) - remove account
 ICON_ADD    = '\uE710'    # Segoe MDL2 Add (plus) - add account
-ICON_RESTART = '\uE777'  # Segoe MDL2 UpdateRestore - restart the widget
 
 # Surface / state colors used by dialogs and menus (complement the theme)
 # The light theme. Only the surfaces, the text and the tracks change: the
@@ -898,9 +897,6 @@ LANG = {
         'menu_theme': 'Theme',
         'theme_dark': 'Dark',
         'theme_light': 'Light',
-        'menu_restart': 'Restart the widget',
-        'tip_restart': 'A new theme is built into the interface, so it appears '
-                       'when the widget starts again.',
         'menu_reset_label': 'Under the bars',
         'menu_reset_time_on': 'Reset time: ON',
         'menu_reset_time_off': 'Reset time: OFF',
@@ -1266,9 +1262,6 @@ LANG = {
         'menu_theme': 'Tema',
         'theme_dark': 'Scuro',
         'theme_light': 'Chiaro',
-        'menu_restart': 'Riavvia il widget',
-        'tip_restart': 'Il tema fa parte di come viene costruita l\u2019interfaccia, '
-                       'quindi si vede al riavvio del widget.',
         'menu_reset_label': 'Sotto le barre',
         'menu_reset_time_on': 'Orario di reset: visibile',
         'menu_reset_time_off': 'Orario di reset: nascosto',
@@ -1647,9 +1640,6 @@ LANG = {
         'menu_theme': '\u30c6\u30fc\u30de',
         'theme_dark': '\u30c0\u30fc\u30af',
         'theme_light': '\u30e9\u30a4\u30c8',
-        'menu_restart': '\u30a6\u30a3\u30b8\u30a7\u30c3\u30c8\u3092\u518d\u8d77\u52d5',
-        'tip_restart': '\u30c6\u30fc\u30de\u306f\u753b\u9762\u3092\u4f5c\u308b\u6bb5\u968e\u3067\u6c7a\u307e\u308b\u305f\u3081\u3001'
-                       '\u518d\u8d77\u52d5\u5f8c\u306b\u53cd\u6620\u3055\u308c\u307e\u3059\u3002',
         'menu_reset_label': '\u30d0\u30fc\u306e\u4e0b\u306e\u8868\u793a',
         'menu_reset_time_on': '\u30ea\u30bb\u30c3\u30c8\u6642\u523b: \u30aa\u30f3',
         'menu_reset_time_off': '\u30ea\u30bb\u30c3\u30c8\u6642\u523b: \u30aa\u30d5',
@@ -2025,9 +2015,6 @@ LANG = {
         'menu_theme': 'Tema',
         'theme_dark': 'Escuro',
         'theme_light': 'Claro',
-        'menu_restart': 'Reiniciar o widget',
-        'tip_restart': 'O tema faz parte de como a interface é construída, '
-                       'então ele aparece quando o widget inicia de novo.',
         'menu_reset_label': 'Abaixo das barras',
         'menu_reset_time_on': 'Horário do reset: LIGADO',
         'menu_reset_time_off': 'Horário do reset: DESLIGADO',
@@ -3964,7 +3951,7 @@ def _logo(kind, px):
     return _LOGO_CACHE[key]
 
 
-def _ring_image(size, width, pct, color, track, bg, kind, ink):
+def _ring_image(size, width, pct, color, track, bg, kind, ink, dot=None):
     """One limit of the ring layout as a PhotoImage: a ring `width` thick,
     filled clockwise from the top for `pct` percent, around the icon of whose
     limit it is ('claude', 'gemini', 'third' for the models another service
@@ -3978,10 +3965,14 @@ def _ring_image(size, width, pct, color, track, bg, kind, ink):
     are drawn here. Cached by everything it is made of.
     """
     whole = None if pct is None else max(0, min(100, int(round(pct))))
-    key = (size, width, whole, color, track, bg, kind, ink)
+    key = (size, width, whole, color, track, bg, kind, ink, dot)
     img = _RING_IMG_CACHE.get(key)
     if img is not None:
         return img
+    if len(_RING_IMG_CACHE) > 800:
+        # Every percentage and every breath of the dot is a picture: kept
+        # from growing without end (the labels hold the ones they show).
+        _RING_IMG_CACHE.clear()
     ss = 4
     side, thick = size * ss, width * ss
     im = Image.new('RGB', (side, side), bg)
@@ -4005,6 +3996,16 @@ def _ring_image(size, width, pct, color, track, bg, kind, ink):
             d.arc(box, -90, end, fill=color, width=thick)
             cap(-90)
             cap(end)
+    if dot is not None:
+        # The green dot of a reading about to come, `dot` twelfths bright: in
+        # the top right corner of the ring's square, where the circle leaves
+        # room, clear of the ring and of the picture's edges (13/12).
+        rr = side / 2.0
+        rad = 0.15 * rr
+        off = 0.168 * rr
+        cx_, cy_ = side - off, off
+        d.ellipse((cx_ - rad, cy_ - rad, cx_ + rad, cy_ + rad),
+                  fill=_lerp_hex(bg, DOT_GREEN, dot / 12.0))
     # A service's own logo is laid on the finished ring, at its final size:
     # scaled once from its large picture, it stays sharp.
     logo = _logo(kind, max(6, int(round(size * RING_LOGO_SHARE))))
@@ -7521,6 +7522,9 @@ class Widget:
             self._update_expand_visibility()
             self._launch_height()
 
+        # The green dots of readings about to come (_draw_sync_dots).
+        self._sync_dots_job = self.root.after(250, self._sync_dots_tick)
+
         if has_credentials(self.cfg):
             self.refresh()
             self._schedule()
@@ -8456,8 +8460,10 @@ class Widget:
     # ── The accounts not on the bars ────────────────
 
     # How often the accounts not on the bars are looked at: each is read only
-    # when its own interval has passed (_other_gap_s).
-    OTHERS_TICK_MS = 10 * 1000
+    # when its own interval has passed (_other_gap_s). Every second: the green
+    # dot of a reading about to come is shown in its last seconds (13/12), and
+    # at every ten the reading came up to ten seconds after it.
+    OTHERS_TICK_MS = 1000
 
     def _other_gap_s(self, acc):
         """How long an account not on the bars is left between readings: the
@@ -9046,7 +9052,10 @@ class Widget:
                 if self.cfg.get('bar_dynamic', False):
                     fill = dynamic_fill(pct)
                     track = derive_track(fill)
-                img = _ring_image(size, width, pct, fill, track, BG, kind, DIM)
+                # What the ring is drawn from, kept for its green dot
+                # (_draw_sync_dots), which it keeps through a new reading.
+                pic._ring_args = (size, width, pct, fill, track, BG, kind, DIM)
+                img = _ring_image(*pic._ring_args, dot=getattr(pic, '_dot_q', None))
                 pic.config(image=img)
                 pic._img = img          # Tk keeps no reference of its own
                 number.config(text=f'{int(pct)}%')
@@ -10564,13 +10573,15 @@ class Widget:
         return mode
 
     def _set_theme(self, name):
-        """Remember the theme. It takes effect on the next start, and the menu
-        offers that restart right below."""
+        """Remember the theme and restart the widget, which builds it into
+        the interface: the user had to restart it by hand from the row under
+        the themes (13/12)."""
         if self.cfg.get('theme', 'dark') == name:
             return
         self.cfg['theme'] = name
         save_cfg(self.cfg)
         wlog(f'THEME  theme -> {name}')
+        self.root.after(100, self._restart_widget)
 
     def _restart_widget(self):
         """Relaunch and quit, so a new theme is built into the interface.
@@ -10673,6 +10684,72 @@ class Widget:
             if sec not in targets and sec._cd_txt:
                 sec.set_countdown('')
 
+    # How long before a reading the green dot shows, one breath a second.
+    SYNC_DOT_S = 3
+
+    def _next_reading_in(self, acc_id):
+        """Seconds until the account's next reading, or None when none is
+        counted down to: the account on show by its countdown, another by
+        its own round (_kick_others)."""
+        if acc_id == self.cfg.get('active_account'):
+            due = getattr(self, '_countdown_due', None)
+            if not self._countdown_job or due is None:
+                return None
+            return self._countdown_secs + max(0.0, due - time.monotonic())
+        acc = next((a for a in self._other_accounts() if a.get('id') == acc_id), None)
+        tried = (self._others.get(acc_id) or {}).get('tried')
+        if acc is None or not tried or getattr(self, '_others_busy', False):
+            return None
+        return tried + self._other_gap_s(acc) - time.time()
+
+    def _draw_sync_dots(self):
+        """The green dot of a reading about to come, in its last SYNC_DOT_S
+        seconds, one slow breath a second: in the corner of every ring, its
+        account's time, and on the other accounts' bars (the bars on show
+        have theirs from the countdown, _tick_countdown). The user asked
+        for it on the rings, in the room a ring leaves in the corner of its
+        square, moving nothing (13/12). True while one shows."""
+        # Only with the dot as the countdown's form: its numeric form says
+        # the same in words. Gone everywhere at once when that is chosen.
+        allowed = self._countdown_mode() == 'dot'
+        any_on = False
+        active = self.cfg.get('active_account')
+        for acc in self._display_accounts():
+            aid = acc['id']
+            left = self._next_reading_in(aid) if allowed else None
+            on = left is not None and 0 < left <= self.SYNC_DOT_S
+            level = ((1 - math.cos(2 * math.pi * ((self.SYNC_DOT_S - left) % 1.0))) / 2
+                     if on else 0.0)
+            any_on = any_on or on
+            if self._rings:
+                made = self._rings_rows.get(aid) or {}
+                q = round(level * 12) if on else None
+                for pic, _number, _line, _hold in (made.get('cells') or {}).values():
+                    args = getattr(pic, '_ring_args', None)
+                    if args is None or getattr(pic, '_dot_q', None) == q:
+                        continue
+                    img = _ring_image(*args, dot=q)
+                    pic.config(image=img)
+                    pic._img, pic._dot_q = img, q
+            elif aid != active:
+                secs = list(((self._others_rows.get(aid) or {}).get('rows') or {}).values())
+                secs += list(((self._strip_others.get(aid) or {}).get('bars') or {}).values())
+                for sec in secs:
+                    sec.set_dot_phase('on' if on else 'off')
+                    if on:
+                        sec.set_dot_level(level)
+        return any_on
+
+    def _sync_dots_tick(self):
+        """Run _draw_sync_dots: often while a dot shows, seldom otherwise."""
+        busy = False
+        try:
+            busy = self._draw_sync_dots()
+        except Exception as e:
+            wlog(f'DOTS   {e}')
+        finally:
+            self._sync_dots_job = self.root.after(50 if busy else 250, self._sync_dots_tick)
+
     def _set_pulse(self, active):
         """Start/stop the breathing animation of the refresh dot(s)."""
         if active:
@@ -10684,11 +10761,12 @@ class Widget:
             self._pulse_job = None
 
     def _pulse_tick(self):
-        """Breathing fade for the pre-refresh dot on all targets. Slow (~3s
-        cycle) while more than 10s remain, faster (~1s) in the final 10s.
-        Cosine fade between fully invisible (0) and solid green (1) so it
-        reads as a real appear/disappear pulse."""
-        period = 1.0 if self._countdown_secs <= 10 else 3.0
+        """Breathing fade for the pre-refresh dot on all targets: one slow
+        breath a second, so the last SYNC_DOT_S seconds are that many breaths
+        (13/12; it used to run faster in the last 10 s). Cosine fade between
+        fully invisible (0) and solid green (1) so it reads as a real
+        appear/disappear pulse."""
+        period = 1.0
         self._pulse_phase = (self._pulse_phase + 0.05 / period) % 1.0
         level = (1 - math.cos(2 * math.pi * self._pulse_phase)) / 2
         for tgt in self._countdown_targets():
@@ -10734,10 +10812,10 @@ class Widget:
                 # shown: the rings' line had the clock, which made old numbers
                 # look fresh (2.13).
                 self.rings_time.config(text=cd_txt)
-            # Pre-refresh breathing dot (dot mode): appears at <=30s and
-            # breathes; _pulse_tick speeds it up under <=10s from the live
-            # remaining seconds.
-            if mode == 'dot' and s <= 30 and self._countdown_targets():
+            # Pre-refresh breathing dot (dot mode): only in the last
+            # SYNC_DOT_S seconds, one slow breath a second (13/12: from 30 s
+            # on, with an interval of 30 s it never went away).
+            if mode == 'dot' and s <= self.SYNC_DOT_S and self._countdown_targets():
                 self._apply_dot_phase('on')
                 self._set_pulse(True)
             else:
@@ -12376,13 +12454,10 @@ class Widget:
             self._menu_section(m, t('menu_theme'))
             theme = self.cfg.get('theme', 'dark')
             for value, label in (('dark', t('theme_dark')), ('light', t('theme_light'))):
+                # Another theme restarts the widget at once (_set_theme).
                 self._menu_row(m, label,
-                               lambda v=value: self._flyout_set(lambda: self._set_theme(v)),
+                               lambda v=value: self._menu_do(lambda: self._set_theme(v)),
                                marker=('\u25cf' if theme == value else '\u25cb'))
-            self._menu_row(m, t('menu_restart'),
-                           lambda: self._menu_do(self._restart_widget),
-                           icon=ICON_RESTART, icon_ft=FT_MDL2_MENU,
-                           tip=t('tip_restart'))
         elif cat == 'show':
             if len([a for a in self.cfg.get('accounts', []) if a.get('id')]) < 2:
                 # One account: its bars. They were under Display, and with
@@ -17972,7 +18047,8 @@ class Widget:
             self._quit_geometry_saved = True
         except tk.TclError:
             pass
-        for job in ('_job', '_countdown_job', '_topmost_job', '_pulse_job'):
+        for job in ('_job', '_countdown_job', '_topmost_job', '_pulse_job',
+                    '_sync_dots_job'):
             jid = getattr(self, job, None)
             if jid:
                 try:

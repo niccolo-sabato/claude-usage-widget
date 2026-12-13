@@ -23,7 +23,7 @@ A lightweight desktop tool that shows your **Claude.ai session limit, weekly lim
 - **Multiple accounts:** save several Claude logins, switch instantly, each with its own name and colour
 - **Switch Claude Code between your accounts** from the widget, with each saved login renewed and checked before it goes live
 - **Bar colours your way:** a fixed colour per bar (with an in-app picker), or a dynamic palette that tracks the usage level
-- **Refresh countdown** shown as a quiet pulsing dot or as a numeric value, your choice
+- **Refresh countdown** shown as a green dot that breathes for the last 3 seconds before each reading, or as a numeric value, your choice
 - **Threshold toast notifications** when session usage crosses 25 / 50 / 75 / 90 / 95 / 100 %
 - **Start with Windows:** one toggle in the menu (General) to launch the widget at sign-in
 - **Win11 taskbar progress overlay** under the app icon, colour-coded by usage
@@ -66,7 +66,7 @@ Essential mode is flexible. Show just the session bar for the smallest footprint
 - **The corner dots say what they do.** Hover the orange one and it tells you that dragging resizes the widget and a double-click switches mode; hover the white one and it says whether the click will open the full view or close it again.
 - **Reset labels that shrink with the widget.** A bar reads `reset Sat 11:00 (2d 5h)` when there is room, drops the word to `Sat 11:00 (2d 5h)` as you drag the widget narrower, and shows `11:00 (2d 5h)` under each bar of the side-by-side strip, so you always know when each one refreshes even in the tightest layout.
 - **Or decide what that line carries.** **Appearance > Under the bars** switches the reset time and the time left independently. Keep both, keep the one you actually read, or turn both off and let the strip come down to what the bars themselves need. Nothing is lost either way: hovering a bar shows the reset in full, along with the account the numbers belong to.
-- **Refresh countdown, your way.** The time to the next data refresh is shown as a quiet pulsing dot on the session bar (default), or as a numeric value if you switch **Countdown** to **Numeric**. A **Sync time** toggle shows or hides the timestamp of the last update.
+- **Refresh countdown, your way.** A green dot breathes for the last 3 seconds before each reading (default): on the bars of the account on show, on the other accounts' bars at their own time, and in the corner of each ring. Switch **Countdown** to **Numeric** for the time left as a number. A **Sync time** toggle shows or hides the timestamp of the last update.
 
 ## How narrow it goes
 
@@ -142,10 +142,10 @@ The widget connects to Claude.ai using the same browser session you are already 
 - **Standard mode** for desktop placement: full title bar, the selected bars stacked with labels and section dividers
 - **What to show**: choose which bars appear, and with several accounts which accounts; the same choice drives both modes
 - **Bar colours**: a fixed colour per bar chosen from an in-app picker (four presets plus a full colour wheel), or a dynamic palette that colours every bar by its usage level
-- **Dark or light theme**: the light one is a full palette, not an inverted dark one. Tk builds a widget with the colour it is given, so the choice applies when the widget starts and the menu has a restart right under it
+- **Dark or light theme**: the light one is a full palette, not an inverted dark one. Tk builds a widget with the colour it is given, so choosing a theme restarts the widget
 - **Weekly split**: the 7-day bar can be divided into 3 to 7 equal parts, for instance one for each day you work, so you can see how many days' worth of the week you have used. Off by default, under Appearance > Weekly split
 
-- **Countdown as a pulsing green dot** (default) or as a numeric value, your choice
+- **Countdown as a green dot** that breathes for the last 3 seconds before each reading (default), or as a numeric value, your choice
 - **Sync time** display toggle for the last-update timestamp
 - Native Windows 11 design language: DWM rounded corners, translucent background, anti-aliased pill buttons rendered with a 4x supersample
 - DPI-aware: tested at 100 %, 125 %, 150 %, 175 % and 200 % scaling; dialogs auto-size so nothing is clipped on high-DPI displays, and an account page taller than the screen scrolls, with its buttons always in view
@@ -274,7 +274,7 @@ Open it with **≡**, the **☰** button, or by right-clicking the bar in essent
 - **Refresh**, the **Normal / Essential** mode toggle and the **Ring / Bar layout** toggle (top level)
 - **Accounts**: opens the accounts window directly (add, switch, rename, remove, update each session key), with a link to the Claude.ai usage page
 - **What to show**: which bars appear (each with a colour swatch); with several accounts, which accounts are on the widget and which bars each one shows
-- **Appearance**: fixed or dynamic bar colours, the weekly split, the sync-time timestamp on/off, what the line **under the bars** carries (the reset time, the time left, both or neither), the countdown as a pulsing dot or a numeric value, and the dark or light theme with a restart button beside it. Hover any option for a short explanation.
+- **Appearance**: fixed or dynamic bar colours, the weekly split, the sync-time timestamp on/off, what the line **under the bars** carries (the reset time, the time left, both or neither), the countdown as a pulsing dot or a numeric value, and the dark or light theme, which restarts the widget to apply it. Hover any option for a short explanation.
 - **Refresh & alerts**: the two refresh intervals (session key: 10 to 3600 s; Claude Code login: 120 to 3600 s; the window shows how often each account is really updated), threshold notifications, and the connection self-test
 - **General**: language (EN / IT / JA / PT-BR), start with Windows, the taskbar icon and its Win11 progress overlay, check for updates, open `config.json`, open the GitHub repo
 - **Quit** (top level)
@@ -292,7 +292,7 @@ The widget manages its own config at `%LOCALAPPDATA%\Claude Usage\config.json`. 
   "theme": "dark",                       // "dark" | "light", applied at start-up
   "refresh_ms": 180000,                  // auto-refresh cadence, accounts read with a session key
   "refresh_login_ms": 180000,            // the same, accounts read through the Claude Code login (min 120000)
-  "countdown_display": "dot",            // "dot" (pulsing) | "full" (numeric)
+  "countdown_display": "dot",            // "dot" (green dot, last 3 s) | "full" (numeric)
   "show_sync_time": true,                // show the last-update timestamp
   "show_reset_time": true,               // the reset clock on the line under the bars
   "show_reset_left": true,               // the time left on that same line
