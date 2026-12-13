@@ -8532,9 +8532,10 @@ class Widget:
         default, as it always was drawn). A strip goes left to right, the
         other views top to bottom."""
         on_show = active_account(self.cfg)
+        every = self._every_account_view()
         shown = [a for a in self.cfg.get('accounts', [])
                  if isinstance(a, dict) and a.get('id')
-                 and (a is on_show or not a.get('hidden'))]
+                 and (every or a is on_show or not a.get('hidden'))]
         if on_show is not None and on_show in shown and self.cfg.get('active_first', True):
             shown.remove(on_show)
             shown.insert(0, on_show)
@@ -8552,13 +8553,24 @@ class Widget:
         for frame in (self.others_frame, self.others_above, self.active_head):
             frame.pack_forget()
 
+    def _every_account_view(self):
+        """Whether the view on screen shows every account, those taken off
+        What to show too: the views the expand dot opens, the bars' and the
+        rings'. Standard mode and the strips keep to the list (the user's
+        choice, 14/12)."""
+        return bool((self._essential and self._expanded)
+                    or (self._rings and self._rings_strip and self._rings_expanded))
+
     def _other_accounts(self):
         """Every account but the one on the bars, in the list's order, that
-        the user has not taken off the widget ("Accounts to show"). One taken
-        off is not read either."""
+        the user has not taken off the widget ("Accounts to show"), or every
+        one in a view the expand dot opened (_every_account_view). One taken
+        off is not read either, but there."""
         on_show = self.cfg.get('active_account')
+        every = self._every_account_view()
         return [a for a in self.cfg.get('accounts', [])
-                if a.get('id') and a.get('id') != on_show and not a.get('hidden')]
+                if a.get('id') and a.get('id') != on_show
+                and (every or not a.get('hidden'))]
 
     def _toggle_account_shown(self, acc_id):
         """Take an account off the widget, or put it back. The last one on
