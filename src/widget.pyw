@@ -9181,11 +9181,13 @@ class Widget:
                 self._bind_click(note, lambda aid=v['id']: self._ring_mark_clicked(aid))
             self._rings_rows[v['id']] = {'cells': cells, 'note': note, 'head': None,
                                          'note_hold': note_hold}
-        # The menu: one button as high as the rings, with the three lines of
-        # the bars' strip, clear of the mode dot in the corner. The user found
-        # the sign too small and too close to that dot (2.13); the refresh put
-        # under it made it small again, and went (13/12): the menu refreshes.
-        cv = tk.Canvas(row, width=self.dp(24), height=self.dp(30), bg=BG,
+        # The menu: one button as high as the rings, as narrow as the pill it
+        # was, its three lines as they were and centred, clear of the mode dot
+        # in the corner. The user found the sign too small and too close to
+        # that dot (2.13); the refresh put under it made it small again, and
+        # went (13/12). Made wider and its lines bolder too, it was "huge"
+        # (14/12): only its height changes.
+        cv = tk.Canvas(row, width=self.dp(22), height=self.dp(30), bg=BG,
                        highlightthickness=0, bd=0, cursor='hand2')
         cv.pack(side='left', padx=(0, self.dp(self.STRIP_DOT_ROOM)))
         cv._hover = False
@@ -9211,10 +9213,9 @@ class Widget:
         cv._tile = tile                 # Tk keeps no reference of its own
         cv.create_image(0, 0, image=tile, anchor='nw')
         cx, cy = w / 2, h / 2
-        half, gap, pen = self.dp(6), self.dp(5), max(1, self.dp(1.5))
+        half, gap, pen = self.dp(5), self.dp(3), max(1, self.dp(1))
         for dy in (-gap, 0, gap):
-            cv.create_line(cx - half, cy + dy, cx + half, cy + dy, fill=FG, width=pen,
-                           capstyle='round')
+            cv.create_line(cx - half, cy + dy, cx + half, cy + dy, fill=FG, width=pen)
 
     def _show_refreshing(self, on):
         """Every refresh button blue while a reading is on its way: the title
