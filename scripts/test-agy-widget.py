@@ -692,8 +692,13 @@ def script(root):
         widget._set_active_account('claude-1')
         yield 15, lambda: widget._has_usage
         yield 0.5, None
-        check('an account put on the bars is on show again',
-              'hidden' not in by_id('claude-1') and ids() == [agy_id], ids())
+        # Since 13/12 the list keeps saying it is off: drawn while it is on the
+        # bars, it goes again when another account takes them.
+        check('an account taken off and put on the bars is drawn while there, '
+              'still off the list',
+              by_id('claude-1').get('hidden') is True
+              and any(a['id'] == 'claude-1' for a in widget._display_accounts())
+              and ids() == [agy_id], ids())
         widget.cfg['accounts'] = [a for a in widget.cfg['accounts']
                                   if a.get('provider') != 'antigravity' and not a.get('cc_dir')]
         widget._refresh_others()
