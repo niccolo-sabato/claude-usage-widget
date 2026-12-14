@@ -4056,7 +4056,10 @@ def _ring_render(size, width, whole, color, track, bg, kind, ink, dot_r, dot_gap
     d.arc(box, 0, 360, fill=track, width=thick)
     c = o + (side - 1) / 2.0
     if whole:
-        mid = c - thick / 2.0
+        # The stroke's middle, from the centre: the ring's radius less half
+        # its width. Not from `c`, which counts the room round the ring
+        # too: the round ends were drawn outside the ring (14/12).
+        mid = (side - 1) / 2.0 - thick / 2.0
 
         def cap(angle):
             x = c + mid * math.cos(math.radians(angle))
