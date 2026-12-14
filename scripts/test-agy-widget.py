@@ -38,6 +38,9 @@ bench = load('agy_bench', os.path.join(HERE, 'test-agy-accounts.py'))
 bench.NOW = time.time()
 agy = bench.agy
 w = load('widget', os.path.join(HERE, '..', 'src', 'widget.pyw'))
+# A click elsewhere on the desk while this runs must not fold the views it
+# opens: every press counts as one on the widget.
+w._own_window_at = lambda x, y: True
 
 w.CFG = os.path.join(bench.BENCH, 'config.json')
 w.CFG_BAK = w.CFG + '.bak'

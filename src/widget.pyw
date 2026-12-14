@@ -1147,6 +1147,7 @@ LANG = {
         'agy_no_limit': 'No other limit',
         'others_switch_tip': 'Click to put this account on the main bars',
         'others_switch_tip_rings': 'Click to show this account first',
+        'reset_in': 'in {}',
         'agy_no_quota': 'The Antigravity CLI answered, but with no quota to show for this account.',
         'selftest_api_agy': 'Antigravity quota received',
         # Kept for legacy references - consolidated into dlg_step_* above
@@ -1524,6 +1525,7 @@ LANG = {
         'agy_no_limit': 'Nessun altro limite',
         'others_switch_tip': 'Clicca per mettere questo account sulle barre principali',
         'others_switch_tip_rings': 'Clicca per mostrare per primo questo account',
+        'reset_in': 'tra {}',
         'agy_no_quota': 'Antigravity CLI ha risposto, ma senza una quota da mostrare per questo account.',
         'selftest_api_agy': 'Quota di Antigravity ricevuta',
     },
@@ -1902,6 +1904,7 @@ LANG = {
         'agy_no_limit': '他の制限なし',
         'others_switch_tip': 'クリックすると、このアカウントをメインのバーに表示します',
         'others_switch_tip_rings': 'クリックすると、このアカウントを先頭に表示します',
+        'reset_in': '\u3042\u3068 {}',
         'agy_no_quota': 'Antigravity CLI から応答がありましたが、このアカウントに表示できる利用枠がありません。',
         'selftest_api_agy': 'Antigravity の利用枠を取得しました',
     },
@@ -2231,6 +2234,7 @@ LANG = {
         'agy_no_limit': 'Sem outro limite',
         'others_switch_tip': 'Clique para colocar esta conta nas barras principais',
         'others_switch_tip_rings': 'Clique para mostrar esta conta primeiro',
+        'reset_in': 'em {}',
         'agy_no_quota': 'O Antigravity CLI respondeu, mas sem cota para mostrar nesta conta.',
         'selftest_api_agy': 'Cota do Antigravity recebida',
         # 2.12 and 2.13: the reading, the intervals, the resets by kind.
@@ -4192,6 +4196,34 @@ class _RECT(ctypes.Structure):
 
 class _POINT(ctypes.Structure):
     _fields_ = [('x', ctypes.c_long), ('y', ctypes.c_long)]
+
+
+_OWN_U32 = []
+
+
+def _own_window_at(x, y):
+    """Whether the window at the screen point (x, y) is one of this
+    process's own: the widget, its menu, a tip, a dialog. In doubt, yes.
+    A user32 of its own, so that the types set here touch no other
+    caller of ctypes.windll.user32."""
+    try:
+        if not _OWN_U32:
+            u = ctypes.WinDLL('user32')
+            u.WindowFromPoint.argtypes = [_POINT]
+            u.WindowFromPoint.restype = ctypes.c_void_p
+            u.GetWindowThreadProcessId.argtypes = [ctypes.c_void_p,
+                                                   ctypes.POINTER(ctypes.c_ulong)]
+            u.GetWindowThreadProcessId.restype = ctypes.c_ulong
+            _OWN_U32.append(u)
+        u = _OWN_U32[0]
+        hwnd = u.WindowFromPoint(_POINT(x, y))
+        if not hwnd:
+            return False
+        pid = ctypes.c_ulong(0)
+        u.GetWindowThreadProcessId(hwnd, ctypes.byref(pid))
+        return pid.value == os.getpid()
+    except Exception:
+        return True
 
 
 class _MONITORINFOEXW(ctypes.Structure):
@@ -7389,6 +7421,9 @@ class Widget:
         self._rs_off = False        # the resize dot's gesture turned into a mode switch
         self._menu_win = None
         self._menu_click_job = None   # outside-click watcher while a menu is open
+        # The same for a view the expand dot opened (_watch_open_view).
+        self._open_watch_job = None
+        self._open_btn_down = False
         self._menu_btn_down = False
         self._flyout_win = None       # category side-flyout Toplevel
         self._dialogs = {}            # key -> the live dialog of that kind
@@ -7919,6 +7954,41 @@ class Widget:
         self._pack_rings()
         self._size_rings()
         self._save_geometry()
+        self._start_open_watch()
+
+    def _start_open_watch(self):
+        """Watch the presses while a view the expand dot opened is open
+        (_watch_open_view). The press that opened it is not one."""
+        if self._open_watch_job is None and self._every_account_view():
+            self._open_btn_down = self._any_mouse_down()
+            self._open_watch_job = self.root.after(50, self._watch_open_view)
+
+    def _watch_open_view(self):
+        """Fold a view the expand dot opened on a press outside the widget:
+        it is the strip opened for a look at every account, for a moment,
+        not a window that stays (the user, 14/12: it stayed open like the
+        standard view). A press on any window of the widget's own, its
+        menu, a tip, the accounts window, leaves it open. Polled, as the
+        menu's watcher is: the widget never takes the focus, so Tk is not
+        told of a press on another application."""
+        self._open_watch_job = None
+        if not self._every_account_view():
+            self._open_btn_down = False
+            return
+        try:
+            down = self._any_mouse_down()
+            if down and not self._open_btn_down and not self._reshaping:
+                pt = _POINT()
+                ctypes.windll.user32.GetCursorPos(ctypes.byref(pt))
+                if not _own_window_at(pt.x, pt.y):
+                    self._open_btn_down = down
+                    wlog('MODE   opened view folded by a press outside')
+                    self._toggle_expand()
+                    return
+            self._open_btn_down = down
+        except Exception:
+            pass
+        self._open_watch_job = self.root.after(50, self._watch_open_view)
 
     def _flip_expand(self):
         """Open the strip to every bar stacked, or fold it back (_reshape)."""
@@ -7931,6 +8001,7 @@ class Widget:
             self.btn_expand.config(fg=DOT_W)
             for sec in (self.s_session, self.s_weekly, self.s_sonnet):
                 self._bind_drag_section(sec)
+            self._start_open_watch()
         else:
             self.btn_expand.config(fg=DOT_W_D)
             self.bottom_pad.config(height=6)
@@ -8775,7 +8846,8 @@ class Widget:
         wrap = max(120, self.root.winfo_width() - 2 * PAD)
         for v in view:
             made = self._others_rows[v['id']]
-            made['head'].config(text=v['title'])
+            made['head'].config(text=v['title'], cursor=(
+                'hand2' if self._can_switch_to(v['id']) else 'arrow'))
             for code, label, pct, resets_at in v['rows']:
                 sec = made['rows'][code]
                 sec.lbl.config(text=label)
@@ -8962,6 +9034,7 @@ class Widget:
         """What the ring layout should say now: per account, the one on show
         first, a ring for every limit it has a number for, or a note."""
         on_show = active_account(self.cfg)
+        opened = self._rings_opened()
         view = []
         for acc in self._display_accounts():
             mine = acc is on_show
@@ -9004,8 +9077,16 @@ class Widget:
                     full = format_reset(resets_at, RESET_FULL, parts=(True, True)) or ''
                     tip = '\n'.join(x for x in (who, f'{labels[code]}: {int(pct)}%', full,
                                                  self._soft_note if mine else '') if x)
+                    sub = ' \u00b7 '.join(x for x in (short, when) if x)
+                    left = (format_reset(resets_at, RESET_NO_PREFIX, parts=(False, True))
+                            if opened else None)
+                    if left:
+                        # The strip opened shows every detail: the time left
+                        # too, under the reset (the user, 14/12).
+                        sub += '\n' + (left if left == t('soon')
+                                       else t('reset_in').format(left))
                     cells.append((code, self._ring_kind(acc, group), float(pct),
-                                  ' \u00b7 '.join(x for x in (short, when) if x), tip))
+                                  sub, tip))
             if cells:
                 note = ''
             elif error:
@@ -9047,15 +9128,19 @@ class Widget:
                     self._build_ring_row(v, first=(n == 0 and v['id'] == on_show_id),
                                          rule=n > 0)
             self._rings_shape = shape
-        size = self.dp(self.RING_STRIP_D if strip else self.RING_D)
-        width = self.dp(self.RING_STRIP_W if strip else self.RING_W)
+        opened = self._rings_opened()
+        size = self.dp(self.RING_STRIP_D if strip
+                       else self.RING_OPEN_D if opened else self.RING_D)
+        width = self.dp(self.RING_STRIP_W if strip
+                        else self.RING_OPEN_W if opened else self.RING_W)
         notes = []
         # The line of controls names the account on show, wherever its row is.
         self.rings_title.config(text=self._title_text())
         for n, v in enumerate(view):
             made = self._rings_rows[v['id']]
             if made['head'] is not None:
-                made['head'].config(text=v['who'])
+                made['head'].config(text=v['who'], cursor=(
+                    'hand2' if self._can_switch_to(v['id']) else 'arrow'))
             for code, kind, pct, sub, tip in v['cells']:
                 pic, number, line, hold = made['cells'][code]
                 # The colour of that bar, or the palette when the bars use it,
@@ -9120,6 +9205,14 @@ class Widget:
 
     RING_STRIP_D = 26
     RING_STRIP_W = 3
+    # The strip opened: smaller than the ring layout's own, the user found
+    # them too big there (14/12); the strip's are 26.
+    RING_OPEN_D = 36
+    RING_OPEN_W = 4
+
+    def _rings_opened(self):
+        """Whether the widget is the strip of rings opened by the expand dot."""
+        return self._rings and self._rings_strip and self._rings_expanded
 
     def _ring_strip(self):
         """Whether the widget is the ring layout's one line of rings: its
@@ -9297,10 +9390,12 @@ class Widget:
                             anchor='w', cursor='arrow' if mine else 'hand2', pady=0)
             head.pack(fill='x', padx=PAD, pady=(4, 0))
             if not mine:
-                head.bind('<Button-1>', lambda e, aid=v['id']: self._switch_account(aid))
+                head.bind('<Button-1>', lambda e, aid=v['id']: self._switch_shown(aid))
                 # The ring layout has no bars to put it on (second review of
-                # 2.13).
-                self._tooltip(head, lambda: t('others_switch_tip_rings'), delay=700)
+                # 2.13). None on an account that cannot be put on show.
+                self._tooltip(head, lambda aid=v['id']: (
+                    t('others_switch_tip_rings') if self._can_switch_to(aid) else ''),
+                    delay=700)
         row = tk.Frame(self.rings_body, bg=BG)
         row.pack(fill='x', padx=PAD, pady=(6, 0))
         self._bind_drag(row)
@@ -9347,8 +9442,9 @@ class Widget:
         head = tk.Label(block, text='', font=FT_B, fg=FG, bg=BG, anchor='w',
                         cursor='hand2')
         head.pack(fill='x', padx=PAD)
-        head.bind('<Button-1>', lambda e, aid=v['id']: self._switch_account(aid))
-        self._tooltip(head, lambda: t('others_switch_tip'), delay=700)
+        head.bind('<Button-1>', lambda e, aid=v['id']: self._switch_shown(aid))
+        self._tooltip(head, lambda aid=v['id']: (
+            t('others_switch_tip') if self._can_switch_to(aid) else ''), delay=700)
         rows = {}
         for code in (r[0] for r in v['rows']):
             # A Section packs itself, with the margins of the bars above.
@@ -17459,6 +17555,23 @@ class Widget:
         if self._set_active_account(acc_id) and rebuild:
             rebuild()
 
+    def _can_switch_to(self, acc_id):
+        """Whether a click on this account's name, in the blocks or the
+        rows of rings, puts it on show: another account the user shows. One
+        taken off What to show is in a view the expand dot opened to be
+        read only: put on show from there, it stayed on the strip when the
+        view folded, since the account on show is always drawn (the user,
+        14/12)."""
+        acc = next((a for a in self.cfg.get('accounts', [])
+                    if isinstance(a, dict) and a.get('id') == acc_id), None)
+        return (acc is not None and not acc.get('hidden')
+                and acc_id != self.cfg.get('active_account'))
+
+    def _switch_shown(self, acc_id):
+        """A click on another account's name (_can_switch_to)."""
+        if self._can_switch_to(acc_id):
+            self._switch_account(acc_id)
+
     def _add_account(self, rebuild):
         """Pick a way in, then run it. Both ways end on the same account model,
         and both check whether that account is already in the list."""
@@ -18061,7 +18174,7 @@ class Widget:
         except tk.TclError:
             pass
         for job in ('_job', '_countdown_job', '_topmost_job', '_pulse_job',
-                    '_sync_dots_job'):
+                    '_sync_dots_job', '_open_watch_job'):
             jid = getattr(self, job, None)
             if jid:
                 try:
