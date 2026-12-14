@@ -2,7 +2,7 @@
 
 **Claude Session Key** (Chrome extension) and **Claude Usage Widget** (desktop application).
 
-Last updated: 2026-12-10
+Last updated: 2026-12-12
 
 ## Summary
 

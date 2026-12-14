@@ -23,7 +23,7 @@ A lightweight desktop tool that shows your **Claude.ai session limit, weekly lim
 - **Multiple accounts:** save several Claude logins, switch instantly, each with its own name and colour
 - **Switch Claude Code between your accounts** from the widget, with each saved login renewed and checked before it goes live
 - **Bar colours your way:** a fixed colour per bar (with an in-app picker), or a dynamic palette that tracks the usage level
-- **Refresh countdown** shown as a green dot that breathes for the last 3 seconds before each reading and while it runs, or as a numeric value, your choice
+- **Refresh countdown** shown as a green dot that breathes for the last 3 seconds before each reading, or as a numeric value, your choice
 - **Threshold toast notifications** when session usage crosses 25 / 50 / 75 / 90 / 95 / 100 %
 - **Start with Windows:** one toggle in the menu (General) to launch the widget at sign-in
 - **Win11 taskbar progress overlay** under the app icon, colour-coded by usage
@@ -66,7 +66,7 @@ Essential mode is flexible. Show just the session bar for the smallest footprint
 - **The corner dots say what they do.** Hover the orange one and it tells you that dragging resizes the widget and a double-click switches mode; hover the white one and it says whether the click will open the full view or close it again.
 - **Reset labels that shrink with the widget.** A bar reads `reset Sat 11:00 (2d 5h)` when there is room, drops the word to `Sat 11:00 (2d 5h)` as you drag the widget narrower, and shows `11:00 (2d 5h)` under each bar of the side-by-side strip, so you always know when each one refreshes even in the tightest layout.
 - **Or decide what that line carries.** **Appearance > Under the bars** switches the reset time and the time left independently. Keep both, keep the one you actually read, or turn both off and let the strip come down to what the bars themselves need. Nothing is lost either way: hovering a bar shows the reset in full, along with the account the numbers belong to.
-- **Refresh countdown, your way.** A green dot breathes for the last 3 seconds before each reading (default), and on through the reading itself, one breath at least, so a refresh you ask for is seen: on the bars of the account on show, on the other accounts' bars at their own time, and beside the top right of each ring. An account not read yet says **Syncing…** while its first reading runs. Switch **Countdown** to **Numeric** for the time left as a number. A **Sync time** toggle shows or hides the timestamp of the last update.
+- **Refresh countdown, your way.** A green dot breathes for the last 3 seconds before each reading (default): on the bars of the account on show, on the other accounts' bars at their own time, and beside the top right of each ring. The rings and the other accounts' bars keep it through the reading, one breath at least, so a refresh you ask for is seen; the bars on show say ••• while theirs runs. An account not read yet says **Syncing…** while its first reading runs. Switch **Countdown** to **Numeric** for the time left as a number. A **Sync time** toggle shows or hides the timestamp of the last update.
 
 ## How narrow it goes
 
@@ -145,7 +145,7 @@ The widget connects to Claude.ai using the same browser session you are already 
 - **Dark or light theme**: the light one is a full palette, not an inverted dark one. Tk builds a widget with the colour it is given, so choosing a theme restarts the widget
 - **Weekly split**: the 7-day bar can be divided into 3 to 7 equal parts, for instance one for each day you work, so you can see how many days' worth of the week you have used. Off by default, under Appearance > Weekly split
 
-- **Countdown as a green dot** that breathes for the last 3 seconds before each reading and while it runs (default), or as a numeric value, your choice
+- **Countdown as a green dot** that breathes for the last 3 seconds before each reading (default), or as a numeric value, your choice
 - **Sync time** display toggle for the last-update timestamp
 - Native Windows 11 design language: DWM rounded corners, translucent background, anti-aliased pill buttons rendered with a 4x supersample
 - DPI-aware: tested at 100 %, 125 %, 150 %, 175 % and 200 % scaling; dialogs auto-size so nothing is clipped on high-DPI displays, and an account page taller than the screen scrolls, with its buttons always in view
