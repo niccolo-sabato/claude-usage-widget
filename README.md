@@ -23,7 +23,7 @@ A lightweight desktop tool that shows your **Claude.ai session limit, weekly lim
 - **Multiple accounts:** save several Claude logins, switch instantly, each with its own name and colour
 - **Switch Claude Code between your accounts** from the widget, with each saved login renewed and checked before it goes live
 - **Bar colours your way:** a fixed colour per bar (with an in-app picker), or a dynamic palette that tracks the usage level
-- **Refresh countdown** shown as a green dot that breathes for the last 3 seconds before each reading, or as a numeric value, your choice
+- **Refresh countdown** shown as a green dot that breathes for the last 3 seconds before each reading and while it runs, or as a numeric value, your choice
 - **Threshold toast notifications** when session usage crosses 25 / 50 / 75 / 90 / 95 / 100 %
 - **Start with Windows:** one toggle in the menu (General) to launch the widget at sign-in
 - **Win11 taskbar progress overlay** under the app icon, colour-coded by usage
@@ -66,7 +66,7 @@ Essential mode is flexible. Show just the session bar for the smallest footprint
 - **The corner dots say what they do.** Hover the orange one and it tells you that dragging resizes the widget and a double-click switches mode; hover the white one and it says whether the click will open the full view or close it again.
 - **Reset labels that shrink with the widget.** A bar reads `reset Sat 11:00 (2d 5h)` when there is room, drops the word to `Sat 11:00 (2d 5h)` as you drag the widget narrower, and shows `11:00 (2d 5h)` under each bar of the side-by-side strip, so you always know when each one refreshes even in the tightest layout.
 - **Or decide what that line carries.** **Appearance > Under the bars** switches the reset time and the time left independently. Keep both, keep the one you actually read, or turn both off and let the strip come down to what the bars themselves need. Nothing is lost either way: hovering a bar shows the reset in full, along with the account the numbers belong to.
-- **Refresh countdown, your way.** A green dot breathes for the last 3 seconds before each reading (default): on the bars of the account on show, on the other accounts' bars at their own time, and in the corner of each ring. Switch **Countdown** to **Numeric** for the time left as a number. A **Sync time** toggle shows or hides the timestamp of the last update.
+- **Refresh countdown, your way.** A green dot breathes for the last 3 seconds before each reading (default), and on through the reading itself, one breath at least, so a refresh you ask for is seen: on the bars of the account on show, on the other accounts' bars at their own time, and beside the top right of each ring. An account not read yet says **Syncing…** while its first reading runs. Switch **Countdown** to **Numeric** for the time left as a number. A **Sync time** toggle shows or hides the timestamp of the last update.
 
 ## How narrow it goes
 
@@ -145,7 +145,7 @@ The widget connects to Claude.ai using the same browser session you are already 
 - **Dark or light theme**: the light one is a full palette, not an inverted dark one. Tk builds a widget with the colour it is given, so choosing a theme restarts the widget
 - **Weekly split**: the 7-day bar can be divided into 3 to 7 equal parts, for instance one for each day you work, so you can see how many days' worth of the week you have used. Off by default, under Appearance > Weekly split
 
-- **Countdown as a green dot** that breathes for the last 3 seconds before each reading (default), or as a numeric value, your choice
+- **Countdown as a green dot** that breathes for the last 3 seconds before each reading and while it runs (default), or as a numeric value, your choice
 - **Sync time** display toggle for the last-update timestamp
 - Native Windows 11 design language: DWM rounded corners, translucent background, anti-aliased pill buttons rendered with a 4x supersample
 - DPI-aware: tested at 100 %, 125 %, 150 %, 175 % and 200 % scaling; dialogs auto-size so nothing is clipped on high-DPI displays, and an account page taller than the screen scrolls, with its buttons always in view
@@ -207,7 +207,7 @@ Some people keep two Claude Code logins on one computer, the second in a folder 
 - There is no title bar in this layout: a slim line at the top keeps the time the numbers were read (with the countdown, when it is shown), refresh and the menu, and the widget is dragged from anywhere on it
 - Each row is under the name of its account: the one on show on the top line, the others above their rings, where a click puts that account on show
 - Hovering a ring says at once whose account it is, which limit, and the reset in full. Another account that cannot be read says why in its row; the account on show says it in the panel under the rings, with the button that deals with it
-- **Essential mode** (the menu, or a click on the orange corner dot) folds the ring layout to one line for the taskbar: every account side by side, a small ring per limit with its percentage beside it, a rule between accounts, then the menu. About 36 px high at 100 % scaling, as wide as its line and no wider. Whose ring it is, which limit and when it resets are on hover; an account that cannot be read is named in red, says why on hover, and a click on its name leads to the error or puts that account on show
+- **Essential mode** (the menu, or a click on the orange corner dot) folds the ring layout to one line for the taskbar: every account side by side, a small ring per limit with its percentage beside it, a rule between accounts, then the menu, with the refresh button over the orange dot. About 36 px high at 100 % scaling, as wide as its line and no wider. Whose ring it is, which limit and when it resets are on hover; an account that cannot be read is named in red, says why on hover, and a click on its name leads to the error or puts that account on show
 - The white corner dot opens the strip to every account's rows, with every limit, and folds it back; so does a click anywhere outside the widget. Opened, it shows every account in the list, those taken off **Accounts to show** too (their names are not a switch there), in smaller rings, with the time left under each reset. The ring layout is as wide as its rings, so the orange dot does not resize it there: a click switches between the strip and the rows
 - The mode goes along when the layout changes: a strip of bars becomes the strip of rings, and back
 

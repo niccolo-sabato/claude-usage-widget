@@ -1148,6 +1148,7 @@ LANG = {
         'others_switch_tip': 'Click to put this account on the main bars',
         'others_switch_tip_rings': 'Click to show this account first',
         'reset_in': 'in {}',
+        'reading_note': 'Syncing\u2026',
         'agy_no_quota': 'The Antigravity CLI answered, but with no quota to show for this account.',
         'selftest_api_agy': 'Antigravity quota received',
         # Kept for legacy references - consolidated into dlg_step_* above
@@ -1526,6 +1527,7 @@ LANG = {
         'others_switch_tip': 'Clicca per mettere questo account sulle barre principali',
         'others_switch_tip_rings': 'Clicca per mostrare per primo questo account',
         'reset_in': 'tra {}',
+        'reading_note': 'Sincronizzazione in corso\u2026',
         'agy_no_quota': 'Antigravity CLI ha risposto, ma senza una quota da mostrare per questo account.',
         'selftest_api_agy': 'Quota di Antigravity ricevuta',
     },
@@ -1905,6 +1907,7 @@ LANG = {
         'others_switch_tip': 'クリックすると、このアカウントをメインのバーに表示します',
         'others_switch_tip_rings': 'クリックすると、このアカウントを先頭に表示します',
         'reset_in': '\u3042\u3068 {}',
+        'reading_note': '\u540c\u671f\u4e2d\u2026',
         'agy_no_quota': 'Antigravity CLI から応答がありましたが、このアカウントに表示できる利用枠がありません。',
         'selftest_api_agy': 'Antigravity の利用枠を取得しました',
     },
@@ -2235,6 +2238,7 @@ LANG = {
         'others_switch_tip': 'Clique para colocar esta conta nas barras principais',
         'others_switch_tip_rings': 'Clique para mostrar esta conta primeiro',
         'reset_in': 'em {}',
+        'reading_note': 'Sincronizando\u2026',
         'agy_no_quota': 'O Antigravity CLI respondeu, mas sem cota para mostrar nesta conta.',
         'selftest_api_agy': 'Cota do Antigravity recebida',
         # 2.12 and 2.13: the reading, the intervals, the resets by kind.
@@ -3933,7 +3937,29 @@ def _dot_image(diameter, color):
 
 
 _RING_IMG_CACHE = {}
+_RING_PIC_CACHE = {}
 RING_ICON_INK = {'claude': '#DA7756', 'gemini': '#8AB4F8'}
+
+
+def _ring_dot_at(size, rad, gap):
+    """The green dot of a ring `size` across, `rad` its radius and `gap`
+    what is left between it and the ring, in pixels: top right, on the
+    ring's diagonal, past the corner of the ring's picture when it needs
+    the room there is beside it. In that corner it touched the ring (the
+    user, 14/12). Returns its centre (x, y) from the picture's top left,
+    and its radius."""
+    rr = size / 2.0
+    far = (rr + gap + rad) / math.sqrt(2)
+    return rr + far, rr - far, rad
+
+
+def _ring_dot_room(size, rad, gap):
+    """How far the dot (_ring_dot_at) reaches past the ring's picture, up
+    and to the right, in whole pixels: one at least."""
+    x, y, rad = _ring_dot_at(size, rad, gap)
+    return max(1, int(math.ceil(max(x + rad - size, rad - y))))
+
+
 # How wide a service's logo is drawn inside its ring, as a share of the ring.
 RING_LOGO_SHARE = 0.46
 _LOGO_CACHE = {}
@@ -3955,7 +3981,7 @@ def _logo(kind, px):
     return _LOGO_CACHE[key]
 
 
-def _ring_image(size, width, pct, color, track, bg, kind, ink, dot=None):
+def _ring_image(size, width, pct, color, track, bg, kind, ink, dot_r, dot_gap, dot=None):
     """One limit of the ring layout as a PhotoImage: a ring `width` thick,
     filled clockwise from the top for `pct` percent, around the icon of whose
     limit it is ('claude', 'gemini', 'third' for the models another service
@@ -3969,7 +3995,7 @@ def _ring_image(size, width, pct, color, track, bg, kind, ink, dot=None):
     are drawn here. Cached by everything it is made of.
     """
     whole = None if pct is None else max(0, min(100, int(round(pct))))
-    key = (size, width, whole, color, track, bg, kind, ink, dot)
+    key = ('ring', size, width, whole, color, track, bg, kind, ink, dot_r, dot_gap, dot)
     img = _RING_IMG_CACHE.get(key)
     if img is not None:
         return img
@@ -3977,13 +4003,58 @@ def _ring_image(size, width, pct, color, track, bg, kind, ink, dot=None):
         # Every percentage and every breath of the dot is a picture: kept
         # from growing without end (the labels hold the ones they show).
         _RING_IMG_CACHE.clear()
+    room = _ring_dot_room(size, dot_r, dot_gap)
+    pic = _ring_render(size, width, whole, color, track, bg, kind, ink, dot_r, dot_gap, dot)
+    img = ImageTk.PhotoImage(pic.crop((room, room, room + size, room + size)))
+    _RING_IMG_CACHE[key] = img
+    return img
+
+
+def _ring_dot_piece(size, width, pct, color, track, bg, kind, ink, dot_r, dot_gap, dot):
+    """The piece of a ring's picture round its green dot, with the room
+    past the picture the dot reaches into: laid over the ring's label, at
+    (x, y) from its top left, it shows the whole dot and moves nothing
+    (_place_ring_dot). Returns (PhotoImage, x, y)."""
+    whole = None if pct is None else max(0, min(100, int(round(pct))))
+    key = ('dot', size, width, whole, color, track, bg, kind, ink, dot_r, dot_gap, dot)
+    got = _RING_IMG_CACHE.get(key)
+    if got is not None:
+        return got
+    if len(_RING_IMG_CACHE) > 800:
+        _RING_IMG_CACHE.clear()
+    room = _ring_dot_room(size, dot_r, dot_gap)
+    x, y, rad = _ring_dot_at(size, dot_r, dot_gap)
+    x0 = max(0, int(math.floor(x - rad)) - 1)
+    y1 = min(size, int(math.ceil(y + rad)) + 1)
+    pic = _ring_render(size, width, whole, color, track, bg, kind, ink, dot_r, dot_gap, dot)
+    img = ImageTk.PhotoImage(pic.crop((room + x0, 0, room + size + room, room + y1)))
+    got = (img, x0, -room)
+    _RING_IMG_CACHE[key] = got
+    return got
+
+
+def _ring_render(size, width, whole, color, track, bg, kind, ink, dot_r, dot_gap, dot):
+    """The ring of _ring_image as a PIL picture, with _ring_dot_room
+    pixels of the window's colour round it, where its dot reaches."""
+    key = (size, width, whole, color, track, bg, kind, ink, dot_r, dot_gap, dot)
+    im = _RING_PIC_CACHE.get(key)
+    if im is not None:
+        return im
+    if len(_RING_PIC_CACHE) > 400:
+        _RING_PIC_CACHE.clear()
     ss = 4
     side, thick = size * ss, width * ss
-    im = Image.new('RGB', (side, side), bg)
+    # Drawn with the room the dot reaches into round it: the ring's own
+    # picture and the piece of the dot past it are cut from this one
+    # render, so the two meet pixel for pixel.
+    room = _ring_dot_room(size, dot_r, dot_gap)
+    o = room * ss
+    total = size + 2 * room
+    im = Image.new('RGB', (total * ss, total * ss), bg)
     d = ImageDraw.Draw(im)
-    box = (0, 0, side - 1, side - 1)
+    box = (o, o, o + side - 1, o + side - 1)
     d.arc(box, 0, 360, fill=track, width=thick)
-    c = (side - 1) / 2.0
+    c = o + (side - 1) / 2.0
     if whole:
         mid = c - thick / 2.0
 
@@ -4001,25 +4072,21 @@ def _ring_image(size, width, pct, color, track, bg, kind, ink, dot=None):
             cap(-90)
             cap(end)
     if dot is not None:
-        # The green dot of a reading about to come, `dot` twelfths bright: in
-        # the top right corner of the ring's square, where the circle leaves
-        # room, clear of the ring and of the picture's edges (13/12).
-        rr = side / 2.0
-        rad = 0.15 * rr
-        off = 0.168 * rr
-        cx_, cy_ = side - off, off
+        # The green dot of a reading about to come or on its way, `dot`
+        # twelfths bright (_ring_dot_at).
+        x, y, rad = _ring_dot_at(size, dot_r, dot_gap)
+        cx_, cy_, rad = o + x * ss, o + y * ss, rad * ss
         d.ellipse((cx_ - rad, cy_ - rad, cx_ + rad, cy_ + rad),
                   fill=_lerp_hex(bg, DOT_GREEN, dot / 12.0))
     # A service's own logo is laid on the finished ring, at its final size:
     # scaled once from its large picture, it stays sharp.
     logo = _logo(kind, max(6, int(round(size * RING_LOGO_SHARE))))
     if logo is not None:
-        out = im.resize((size, size), Image.LANCZOS)
-        off = (size - logo.width) // 2
+        out = im.resize((total, total), Image.LANCZOS)
+        off = room + (size - logo.width) // 2
         out.paste(logo, (off, off), logo)
-        img = ImageTk.PhotoImage(out)
-        _RING_IMG_CACHE[key] = img
-        return img
+        _RING_PIC_CACHE[key] = out
+        return out
     # The icon: about two fifths of the ring across.
     r = side * 0.2
     pen = max(ss, int(round(side / 26.0)))
@@ -4055,9 +4122,9 @@ def _ring_image(size, width, pct, color, track, bg, kind, ink, dot=None):
     else:
         d.ellipse((c - 0.62 * r, c - 0.62 * r, c + 0.62 * r, c + 0.62 * r),
                   outline=tint, width=pen)
-    img = ImageTk.PhotoImage(im.resize((size, size), Image.LANCZOS))
-    _RING_IMG_CACHE[key] = img
-    return img
+    out = im.resize((total, total), Image.LANCZOS)
+    _RING_PIC_CACHE[key] = out
+    return out
 
 
 def _render_pill_image(w, h, color, radius=None, outline=None, outline_w=1):
@@ -7325,6 +7392,14 @@ class Widget:
         # are drawn from it under the bars (_refresh_others), and an account
         # that leaves the bars is still there the moment it does.
         self._others = {}
+        # The ids of the other accounts whose reading is on its way: their
+        # dots stay on and a row with nothing yet says it is syncing (the
+        # user, 14/12: an Antigravity reading took 25 s with nothing to see,
+        # and the view looked broken). Main thread only (_kick_others).
+        self._others_reading = set()
+        # When each account's reading began and ended, monotonic: its green
+        # dot breathes for it (_reading_phase).
+        self._reading_at = {}
         self._others_shape = None
         self._others_rows = {}
         # The same accounts in the bars' strip, after the bars on show
@@ -7849,6 +7924,17 @@ class Widget:
         self._tooltip(self.btn_resize,
                       lambda: t('tip_rings_mode' if self._rings else 'tip_resize'),
                       delay=500, persistent=True)
+        # The strip of rings' refresh, the bars' strip's own sign: over the
+        # mode dot, in the room the strip leaves above it, laid over it and
+        # moving nothing (the user, 14/12: a refresh from the menu could not
+        # be seen happening, and the strip had lost its button).
+        self.strip_refresh = tk.Label(self.main, text=ICON_REFRESH, font=FT_MDL2_TB,
+                                      fg=DIM, bg=BG, cursor='hand2',
+                                      bd=0, highlightthickness=0, padx=2, pady=0)
+        self.strip_refresh.bind('<Button-1>', lambda e: self._refresh_by_hand())
+        self.strip_refresh.bind('<Enter>', lambda e: self.strip_refresh.config(fg=BLUE))
+        self.strip_refresh.bind('<Leave>', lambda e: self.strip_refresh.config(
+            fg=BLUE if getattr(self, '_refreshing', False) else DIM))
 
         # Essential mode controls - dynamic stack, right-aligned
         # Visual order left to right: ✕ ↻ HH:MM [resize dot]
@@ -7958,7 +8044,13 @@ class Widget:
 
     def _start_open_watch(self):
         """Watch the presses while a view the expand dot opened is open
-        (_watch_open_view). The press that opened it is not one."""
+        (_watch_open_view). The press that opened it is not one. The
+        accounts it adds are read at once, not at the next round."""
+        if self._every_account_view():
+            try:
+                self._kick_others()
+            except Exception as e:
+                wlog(f'FETCH  the round of the other accounts: {_redact(str(e))}')
         if self._open_watch_job is None and self._every_account_view():
             self._open_btn_down = self._any_mouse_down()
             self._open_watch_job = self.root.after(50, self._watch_open_view)
@@ -8531,10 +8623,12 @@ class Widget:
     # ── The accounts not on the bars ────────────────
 
     # How often the accounts not on the bars are looked at: each is read only
-    # when its own interval has passed (_other_gap_s). Every second: the green
-    # dot of a reading about to come is shown in its last seconds (13/12), and
-    # at every ten the reading came up to ten seconds after it.
-    OTHERS_TICK_MS = 1000
+    # when its own interval has passed (_other_gap_s). Four times a second:
+    # the green dot of a reading about to come is shown in its last seconds
+    # (13/12), and at every ten the reading came up to ten seconds after it;
+    # at every second, up to a second after the dot had gone (14/12). A look
+    # reads nothing that is not due.
+    OTHERS_TICK_MS = 250
 
     def _other_gap_s(self, acc):
         """How long an account not on the bars is left between readings: the
@@ -8575,18 +8669,39 @@ class Widget:
         for a in due:
             self._others.setdefault(a['id'], {})['tried'] = now
         self._others_busy = True
+        ids = {a['id'] for a in due}
+        self._others_reading |= ids
+        for i in ids:
+            self._reading_began(i)
+        if any(not (self._others.get(i) or {}).get('data') for i in ids):
+            # A row with nothing to show says it is syncing, at once.
+            self._refresh_others()
 
         def work():
             try:
                 self._fetch_others(due, since=now)
             finally:
                 self._others_busy = False
+                # Each answer took its own off (_on_other); whatever a
+                # round cut short left goes here, after them.
+                try:
+                    self.root.after(0, self._others_round_over, ids)
+                except (tk.TclError, RuntimeError):
+                    pass
 
         try:
             threading.Thread(target=work, daemon=True).start()
         except Exception as e:
             self._others_busy = False
+            self._others_round_over(ids)
             wlog(f'FETCH  could not start the round of the other accounts: {e}')
+
+    def _others_round_over(self, ids):
+        """A round of the other accounts is over: whatever it cut short is
+        no longer on its way (each answer took its own off, _on_other)."""
+        for i in ids:
+            self._reading_ended(i)
+        self._others_reading.difference_update(ids)
 
     def _others_tick(self):
         try:
@@ -8736,6 +8851,8 @@ class Widget:
         account on show (_on_data), so that its page, the accounts list and
         the interval window say it. A wait that keeps the numbers of before
         is said under them: they were left with no sign of their age."""
+        self._others_reading.discard(aid)
+        self._reading_ended(aid)
         state = self._others.setdefault(aid, {})
         if data is not None:
             state.update(data=data, error=None, note=None)
@@ -8784,9 +8901,12 @@ class Widget:
                             if trouble and is_login_way(d.get('_read_via')) else '')
                         or ('' if rows else '-'))
             elif not note:
-                note = '\u2026'       # not read yet
+                # Not read yet: syncing while its reading is on its way.
+                note = (t('reading_note') if acc['id'] in self._others_reading
+                        else '\u2026')
             view.append({'id': acc['id'], 'title': self._account_label(acc, 32),
-                         'rows': rows, 'note': note, 'error': error})
+                         'rows': rows, 'note': note, 'error': error,
+                         'reading': not d and acc['id'] in self._others_reading})
         return view
 
     def _refresh_others(self, fit=True):
@@ -8861,7 +8981,8 @@ class Widget:
                 sec.update(pct, resets_at)
             if made['note'] is not None:
                 made['note'].config(text=v['note'], wraplength=wrap,
-                                    fg=RED if v.get('error') else DIM)
+                                    fg=RED if v.get('error')
+                                    else DOT_GREEN if v.get('reading') else DIM)
         stacked = not (self._essential and not self._expanded)
         under = [v for v in view if v['id'] not in above]
         if under and stacked and self.bottom_pad.winfo_manager():
@@ -9008,7 +9129,8 @@ class Widget:
             if made['note'] is not None:
                 mark = '!' if v['error'] else '…'
                 made['note'].config(text=f"{v['title']} {mark}",
-                                    fg=RED if v['error'] else DIM)
+                                    fg=RED if v['error']
+                                    else DOT_GREEN if v.get('reading') else DIM)
                 made['holds']['note']['text'] = '\n'.join(
                     x for x in (v['title'], v['note'] if v['error'] else '') if x)
         return changed
@@ -9095,9 +9217,15 @@ class Widget:
                 # Why is in the panel under the rings; the strip has no panel.
                 note = self._last_error if self._ring_strip() else ''
                 error = note
+            elif not mine and acc['id'] in self._others_reading:
+                # Not read yet, and its reading on its way: said, in the
+                # dot's green (the user, 14/12).
+                note = t('reading_note')
             else:
                 note = '\u2026'
             view.append({'id': acc['id'], 'cells': cells, 'note': note,
+                         'reading': not cells and not error
+                         and not mine and acc['id'] in self._others_reading,
                          'bad': bool(error) and not cells,
                          'who': self._title_text() if mine else self._account_label(acc)})
         return view
@@ -9133,6 +9261,9 @@ class Widget:
                        else self.RING_OPEN_D if opened else self.RING_D)
         width = self.dp(self.RING_STRIP_W if strip
                         else self.RING_OPEN_W if opened else self.RING_W)
+        dot_r, dot_gap = (self.RING_DOT_STRIP if strip
+                          else self.RING_DOT_OPEN if opened else self.RING_DOT)
+        dot_r, dot_gap = dot_r * self.dpi_scale, dot_gap * self.dpi_scale
         notes = []
         # The line of controls names the account on show, wherever its row is.
         self.rings_title.config(text=self._title_text())
@@ -9151,10 +9282,12 @@ class Widget:
                     track = derive_track(fill)
                 # What the ring is drawn from, kept for its green dot
                 # (_draw_sync_dots), which it keeps through a new reading.
-                pic._ring_args = (size, width, pct, fill, track, BG, kind, DIM)
+                pic._ring_args = (size, width, pct, fill, track, BG, kind, DIM,
+                                  dot_r, dot_gap)
                 img = _ring_image(*pic._ring_args, dot=getattr(pic, '_dot_q', None))
                 pic.config(image=img)
                 pic._img = img          # Tk keeps no reference of its own
+                self._place_ring_dot(pic)
                 number.config(text=f'{int(pct)}%')
                 if line is not None:
                     line.config(text=sub)
@@ -9164,7 +9297,8 @@ class Widget:
             if strip:
                 # No room to say why: who, and a mark; why is on hover.
                 mark = '!' if v['bad'] else '\u2026'
-                made['note'].config(text=f"{v['who']} {mark}", fg=RED if v['bad'] else DIM)
+                made['note'].config(text=f"{v['who']} {mark}", fg=(
+                    RED if v['bad'] else DOT_GREEN if v['reading'] else DIM))
                 made['note_hold']['text'] = '\n'.join(
                     x for x in (v['who'], v['note'] if v['bad'] else '') if x)
             else:
@@ -9176,7 +9310,7 @@ class Widget:
             wrap = max(120, self._rings_needed_w() - 2 * PAD)
             for note, v in notes:
                 note.config(text=v['note'], wraplength=wrap,
-                            fg=RED if v['bad'] else DIM)
+                            fg=RED if v['bad'] else DOT_GREEN if v['reading'] else DIM)
         if fit:
             self.root.update_idletasks()
             if strip:
@@ -9209,6 +9343,14 @@ class Widget:
     # them too big there (14/12); the strip's are 26.
     RING_OPEN_D = 36
     RING_OPEN_W = 4
+    # The green dot of each form's rings (_ring_dot_at): its radius and the
+    # gap it leaves to the ring, at 96 DPI. A size of its own for each, not a
+    # share of the ring: a little larger on the strip's small rings, and on
+    # the ring layout's large ones smaller than the share was, which the
+    # user found too big (14/12).
+    RING_DOT_STRIP = (2.4, 1.6)
+    RING_DOT_OPEN = (2.7, 2.0)
+    RING_DOT = (3.0, 2.4)
 
     def _rings_opened(self):
         """Whether the widget is the strip of rings opened by the expand dot."""
@@ -9259,6 +9401,7 @@ class Widget:
                 cell.pack(side='left', padx=(0, 8))
                 pic = tk.Label(cell, bg=BG, bd=0, padx=0, pady=0)
                 pic.pack(side='left')
+                pic._dot_over = self._ring_dot_label()
                 # As wide as what it says: the line is refitted when a number
                 # gains or loses a digit (_fit_ring_strip), which is rare, and
                 # a column for "100%" under every "7%" cost a fifth of the line.
@@ -9305,6 +9448,34 @@ class Widget:
     # What the strip of rings leaves at each end for the dot in that corner.
     STRIP_DOT_ROOM = 20
 
+    def _ring_dot_label(self):
+        """The label that shows a ring's green dot whole, laid over the
+        room past the ring's picture (_place_ring_dot). In the rings' body,
+        which holds every row: in the ring's own frame it was cut at the
+        frame's edge."""
+        lbl = tk.Label(self.rings_body, bg=BG, bd=0, padx=0, pady=0,
+                       highlightthickness=0)
+        self._bind_drag(lbl)
+        return lbl
+
+    def _place_ring_dot(self, pic):
+        """Show the ring's green dot whole, or take it away: the piece of
+        the picture round it, laid over the ring's label and the room past
+        it. Nothing else moves."""
+        over = getattr(pic, '_dot_over', None)
+        args = getattr(pic, '_ring_args', None)
+        if over is None or not over.winfo_exists():
+            return
+        q = getattr(pic, '_dot_q', None)
+        if q is None or args is None:
+            over.place_forget()
+            return
+        img, x, y = _ring_dot_piece(*args, dot=q)
+        over.config(image=img)
+        over._img = img             # Tk keeps no reference of its own
+        over.place(in_=pic, x=x, y=y, anchor='nw')
+        over.lift()
+
     def _draw_strip_menu(self):
         """The strip of rings' menu button: a rounded tile, anti-aliased, with
         three lines, as the bars' strip's pill."""
@@ -9324,10 +9495,19 @@ class Widget:
 
     def _show_refreshing(self, on):
         """Every refresh button blue while a reading is on its way: the title
-        bar's and the ring layout's line."""
+        bar's and the ring layout's line. The green dots of the account on
+        show breathe for it (_reading_phase)."""
+        aid = self.cfg.get('active_account')
+        if aid:
+            if on and not getattr(self, '_refreshing', False):
+                self._reading_began(aid)
+            elif not on:
+                self._reading_ended(aid)
         self._refreshing = on
         self.btn_r.config(fg=BLUE if on else DIM)
         self.rings_refresh.config(fg=BLUE if on else DIM)
+        if getattr(self, 'strip_refresh', None) is not None:
+            self.strip_refresh.config(fg=BLUE if on else DIM)
 
     def _put_size(self, w, h):
         """The window to this size from its bottom-right corner, where the
@@ -9407,6 +9587,7 @@ class Widget:
             cell.grid(row=0, column=n, sticky='n')
             pic = tk.Label(cell, bg=BG, bd=0, padx=0, pady=0)
             pic.pack()
+            pic._dot_over = self._ring_dot_label()
             number = tk.Label(cell, text='', font=FT_B, fg=FG, bg=BG, pady=0)
             number.pack(pady=(3, 0))
             line = tk.Label(cell, text='', font=FT_S, fg=DIM, bg=BG, pady=0)
@@ -9425,7 +9606,7 @@ class Widget:
         if v['note']:
             note = tk.Label(row, text='', font=FT_S, fg=DIM, bg=BG, anchor='w',
                             justify='left')
-            note.grid(row=1, column=0, columnspan=3, sticky='w')
+            note.grid(row=1, column=0, columnspan=3, sticky='w', pady=(0, self.dp(8)))
             self._bind_drag(note)
         self._rings_rows[v['id']] = {'cells': cells, 'note': note, 'head': head,
                                      'note_hold': None}
@@ -9638,6 +9819,7 @@ class Widget:
             self.bottom_pad.config(height=6)
             self.bottom_pad.pack(fill='x')
         self._refresh_others(fit=False)
+        self._place_strip_refresh()
         # The error panel under the rings again. Asked of the packer, not of
         # the screen: under the strip the panel is packed and out of sight.
         if self.err_frame.winfo_manager():
@@ -9728,6 +9910,19 @@ class Widget:
             self.btn_expand.place(x=6, rely=1.0, y=-4, anchor='sw')
         else:
             self.btn_expand.place_forget()
+        self._place_strip_refresh()
+
+    def _place_strip_refresh(self):
+        """The strip of rings' refresh over the mode dot, in the strip
+        only: opened, the line of controls has its own."""
+        btn = getattr(self, 'strip_refresh', None)
+        if btn is None:
+            return
+        if self._ring_strip():
+            btn.place(in_=self.btn_resize, relx=0.5, rely=0.0, anchor='s')
+            btn.lift()
+        else:
+            btn.place_forget()
 
     def _bind_drag(self, w):
         # Drag handlers only. The menu binding lives on root (_build) so
@@ -10530,11 +10725,44 @@ class Widget:
         self.ess_time.config(text=now)
 
     def _start_countdown(self):
-        """Start countdown timer to next refresh."""
+        """Start countdown timer to next refresh: the one that is set
+        (_schedule), which started its interval when the reading did. The
+        countdown started a whole interval when the answer came, a second
+        or so later, and the next reading came while it still said 1 or 2:
+        the green dot breathed once or twice of its three times (the user,
+        14/12). The first step is the part of a second over, so that every
+        tick after it falls on a whole second before the refresh."""
+        due = getattr(self, '_sched_due', None)
+        left = (due - time.monotonic()) if (due is not None
+                                            and getattr(self, '_job', None)) else None
+        if left is None or left <= 0:
+            left = self._effective_refresh_ms() // 1000
+        self._countdown_to(left)
+
+    def _countdown_to(self, left):
+        """Run the countdown to a reading `left` seconds away: what it says
+        now drawn at once (the second it is in), and every tick after it on
+        a whole second before that reading, the part of a second over
+        taken off the first step."""
         if self._countdown_job:
             self.root.after_cancel(self._countdown_job)
-        self._countdown_secs = self._effective_refresh_ms() // 1000
+            self._countdown_job = None
+        whole = int(left)
+        part = left - whole
+        if part < 0.02:
+            self._countdown_secs = whole
+            self._tick_countdown()
+            return
+        secs = whole + 1
+        self._countdown_secs = secs
         self._tick_countdown()
+        if self._countdown_job:
+            step = secs - self._countdown_secs
+            self.root.after_cancel(self._countdown_job)
+            wait = max(0.0, step - (1.0 - part))
+            self._countdown_due = time.monotonic() + wait
+            self._countdown_job = self.root.after(int(round(wait * 1000)),
+                                                  self._tick_countdown)
 
     def _reads_by_login(self, acc=None):
         """Whether `acc` (the account on show by default) is read through the
@@ -10807,9 +11035,35 @@ class Widget:
             return self._countdown_secs + max(0.0, due - time.monotonic())
         acc = next((a for a in self._other_accounts() if a.get('id') == acc_id), None)
         tried = (self._others.get(acc_id) or {}).get('tried')
-        if acc is None or not tried or getattr(self, '_others_busy', False):
+        if acc is None or not tried:
             return None
         return tried + self._other_gap_s(acc) - time.time()
+
+    def _reading_began(self, acc_id):
+        """A reading of the account starts: its dot breathes from now
+        (_reading_phase)."""
+        self._reading_at[acc_id] = [time.monotonic(), None]
+
+    def _reading_ended(self, acc_id):
+        at = self._reading_at.get(acc_id)
+        if at is not None and at[1] is None:
+            at[1] = time.monotonic()
+
+    def _reading_phase(self, acc_id):
+        """Seconds since the account's reading began, while its dot shows
+        for it: the whole reading, then to the end of the breath it is in,
+        and one breath at least, so that a reading of half a second, a
+        refresh asked from the menu, is seen (the user, 14/12: it looked
+        as if nothing happened). None otherwise."""
+        at = self._reading_at.get(acc_id)
+        if at is None:
+            return None
+        began, ended = at
+        gone = time.monotonic() - began
+        if ended is None:
+            # One that never said it ended is not drawn for ever.
+            return gone if gone < 180 else None
+        return gone if gone < max(1.0, math.ceil(ended - began)) else None
 
     def _draw_sync_dots(self):
         """The green dot of a reading about to come, in its last SYNC_DOT_S
@@ -10817,7 +11071,10 @@ class Widget:
         account's time, and on the other accounts' bars (the bars on show
         have theirs from the countdown, _tick_countdown). The user asked
         for it on the rings, in the room a ring leaves in the corner of its
-        square, moving nothing (13/12). True while one shows."""
+        square, moving nothing (13/12). It stays on, breathing, until the
+        reading has come: an Antigravity reading takes up to half a minute,
+        and with nothing to see the view looked broken (14/12). True while
+        one shows."""
         # Only with the dot as the countdown's form: its numeric form says
         # the same in words. Gone everywhere at once when that is chosen.
         allowed = self._countdown_mode() == 'dot'
@@ -10825,10 +11082,18 @@ class Widget:
         active = self.cfg.get('active_account')
         for acc in self._display_accounts():
             aid = acc['id']
-            left = self._next_reading_in(aid) if allowed else None
-            on = left is not None and 0 < left <= self.SYNC_DOT_S
-            level = ((1 - math.cos(2 * math.pi * ((self.SYNC_DOT_S - left) % 1.0))) / 2
-                     if on else 0.0)
+            gone = self._reading_phase(aid) if allowed else None
+            reading = gone is not None
+            left = self._next_reading_in(aid) if allowed and not reading else None
+            on = reading or (left is not None and 0 < left <= self.SYNC_DOT_S)
+            if reading:
+                # From dark, as the breaths before it end: one breath a
+                # second from the reading's start.
+                level = (1 - math.cos(2 * math.pi * (gone % 1.0))) / 2
+            elif on:
+                level = (1 - math.cos(2 * math.pi * ((self.SYNC_DOT_S - left) % 1.0))) / 2
+            else:
+                level = 0.0
             any_on = any_on or on
             if self._rings:
                 made = self._rings_rows.get(aid) or {}
@@ -10840,6 +11105,7 @@ class Widget:
                     img = _ring_image(*args, dot=q)
                     pic.config(image=img)
                     pic._img, pic._dot_q = img, q
+                    self._place_ring_dot(pic)
             elif aid != active:
                 secs = list(((self._others_rows.get(aid) or {}).get('rows') or {}).values())
                 secs += list(((self._strip_others.get(aid) or {}).get('bars') or {}).values())
@@ -10857,7 +11123,10 @@ class Widget:
         except Exception as e:
             wlog(f'DOTS   {e}')
         finally:
-            self._sync_dots_job = self.root.after(50 if busy else 250, self._sync_dots_tick)
+            # Between dots, a look every tenth of a second: at every quarter
+            # the first breath began up to a quarter of a second late (14/12).
+            # Nothing is drawn while no dot shows.
+            self._sync_dots_job = self.root.after(50 if busy else 100, self._sync_dots_tick)
 
     def _set_pulse(self, active):
         """Start/stop the breathing animation of the refresh dot(s)."""
@@ -11107,6 +11376,8 @@ class Widget:
         # The interval it was set with: a reading that changes what it should
         # be (_on_data) sets it again.
         self._armed_ms = ms
+        # When it comes: the countdown counts to it (_start_countdown).
+        self._sched_due = time.monotonic() + ms / 1000.0
         self._job = self.root.after(ms, self._schedule_tick)
 
     def _schedule_tick(self):
@@ -13518,12 +13789,13 @@ class Widget:
                 if self._rings:
                     self.rings_time.config(text='\u2022\u2022\u2022')
             return
-        self.root.after_cancel(self._countdown_job)
-        self._countdown_job = None
+        # Drawn again as it stands, to the part of a second: rounded to whole
+        # seconds it moved by up to half of one at every change of layout,
+        # and ended that much before the reading (14/12).
         due = getattr(self, '_countdown_due', None)
-        if due is not None:
-            self._countdown_secs += max(0, int(round(due - time.monotonic())))
-        self._tick_countdown()
+        left = self._countdown_secs + (max(0.0, due - time.monotonic())
+                                       if due is not None else 0.0)
+        self._countdown_to(left)
 
     # ── Refresh interval dialog ──────────────────────
 
