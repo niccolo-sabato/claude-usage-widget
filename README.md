@@ -11,7 +11,9 @@
 
 ![The widget on the Windows 11 taskbar showing the session and weekly bars](docs/images/taskbar-double.png)
 
-*A thin bar that drops into a free spot of your taskbar and shows your Claude usage at a glance, without stealing a single pixel from the windows you actually work in. Show one bar for the smallest footprint, or two or three side by side.*
+![The widget on the Windows 11 taskbar in the ring layout, with two accounts](docs/images/taskbar-rings.png)
+
+*A thin bar that drops into a free spot of your taskbar and shows your Claude usage at a glance, without stealing a single pixel from the windows you actually work in. Show one bar for the smallest footprint, two or three side by side, or every limit as a small ring.*
 
 A lightweight desktop tool that shows your **Claude.ai session limit, weekly limit and Sonnet limit** as live progress bars so you never get cut off mid-conversation. It is **designed to sit on a free spot of the Windows 11 taskbar** in its compact **essential mode**: low profile, never overflows the screen, never blocks your work. The position you choose is remembered across restarts, so once you place it you never have to touch it again.
 
