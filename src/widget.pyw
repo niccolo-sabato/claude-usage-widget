@@ -9269,6 +9269,18 @@ class Widget:
                         sub += '\n' + t('reset_in').format(left)
                     cells.append((code, self._ring_kind(acc, group), float(pct),
                                   sub, tip))
+            reading_now = (acc['id'] in self._others_reading if not mine
+                           else getattr(self, '_refreshing', False))
+            if not d and not error and not (mine and self._last_error):
+                # Not read yet: the rings it will have, empty, with its
+                # service's logo and no number; its green dot breathes on
+                # them while it is read. Its name and a mark in their place
+                # looked broken at start (the user, 14/12).
+                kind = 'gemini' if account_provider(acc) == PROVIDER_AGY else 'claude'
+                tip = '\n'.join(x for x in (who, t('reading_note') if reading_now else '')
+                                if x)
+                for code in self._bar_ids_of(acc):
+                    cells.append((code, kind, None, '', tip))
             if cells:
                 note = ''
             elif error:
@@ -9277,18 +9289,14 @@ class Widget:
                 # Why is in the panel under the rings; the strip has no panel.
                 note = self._last_error if self._ring_strip() else ''
                 error = note
-            elif (acc['id'] in self._others_reading if not mine
-                  else getattr(self, '_refreshing', False)):
-                # Not read yet, and its reading on its way: said, in the
-                # dot's green (the user, 14/12), the account on show's too
-                # (first review of 14/12).
+            elif reading_now:
+                # Read, but nothing to draw, and read again now: said, in
+                # the dot's green (the user, 14/12).
                 note = t('reading_note')
             else:
                 note = '\u2026'
             view.append({'id': acc['id'], 'cells': cells, 'note': note,
-                         'reading': not cells and not error
-                         and (acc['id'] in self._others_reading if not mine
-                              else getattr(self, '_refreshing', False)),
+                         'reading': not cells and not error and reading_now,
                          'bad': bool(error) and not cells,
                          'who': self._title_text() if mine else self._account_label(acc)})
         return view
@@ -9308,6 +9316,11 @@ class Widget:
             (v['id'], tuple(c[0] for c in v['cells']), bool(v['note'])) for v in view)
         body = self.rings_body
         before = self.rings_frame.winfo_reqheight()
+        # The width the rows ask for too, out of the strip: an account's
+        # first numbers widen its empty rings' cells without making them
+        # taller, and the window kept a width that cut them (fifth review
+        # of 14/12).
+        before_w = self._rings_needed_w() if (fit and not strip) else None
         if shape != self._rings_shape:
             for child in body.winfo_children():
                 child.destroy()
@@ -9342,7 +9355,7 @@ class Widget:
                 # The colour of that bar, or the palette when the bars use it,
                 # as on the bars: the rings always used the palette (2.13).
                 fill = self._bar_ft(code)[0]
-                if self.cfg.get('bar_dynamic', False):
+                if self.cfg.get('bar_dynamic', False) and pct is not None:
                     fill = dynamic_fill(pct)
                 # Lighter than a bar's in the dark theme (ring_track).
                 track = ring_track(fill)
@@ -9356,7 +9369,8 @@ class Widget:
                 pic.config(image=img)
                 pic._img = img          # Tk keeps no reference of its own
                 self._place_ring_dot(pic)
-                number.config(text=f'{int(pct)}%')
+                # An empty ring, not read yet: no number (_rings_view).
+                number.config(text='' if pct is None else f'{int(pct)}%')
                 if line is not None:
                     line.config(text=sub)
                 hold['text'] = tip
@@ -9383,7 +9397,8 @@ class Widget:
             self.root.update_idletasks()
             if strip:
                 self._fit_ring_strip()
-            elif self.rings_frame.winfo_reqheight() != before:
+            elif (self.rings_frame.winfo_reqheight() != before
+                    or self._rings_needed_w() != before_w):
                 self._update_minsize(keep_height=True)
                 self._fit_panel_height()
 
@@ -11333,8 +11348,22 @@ class Widget:
                     self._update_minsize()
                 if self._rings_opened():
                     # The time left under the opened rings (first review of
-                    # 14/12: written at a reading only, it went stale).
+                    # 14/12: written at a reading only, it went stale). A
+                    # line that comes or goes with the clock alone, past a
+                    # reset or at the 48 hours, refits the window (second
+                    # review): it kept an empty band, or a cut cell.
+                    size = (self.rings_frame.winfo_reqheight(), self._rings_needed_w())
                     self._refresh_rings(fit=False)
+                    # Measured once Tk has laid the new lines out: read at
+                    # once, the height was the one before (third review).
+                    self.root.update_idletasks()
+                    if (self.rings_frame.winfo_reqheight(),
+                            self._rings_needed_w()) != size:
+                        # As a reading refits it, the error panel's rules
+                        # kept (third review: _size_rings narrowed the
+                        # window under the panel).
+                        self._update_minsize(keep_height=True)
+                        self._fit_panel_height()
         except Exception as e:
             wlog(f'LIVE   tick error: {e}')
         finally:
